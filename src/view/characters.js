@@ -2,7 +2,8 @@
 // coat は模様の付いた体表、gloss はつやのある部品（鼻・小物）。目と口は表情の画像を貼る。
 import * as THREE from 'three';
 import { coat, gloss } from './materials.js';
-import { ball, box, cone, dome, merge, pill, ring, starGeometry, tube } from './shapes.js';
+import { ball, box, cone, dome, merge, pill, ring, starGeometry, tinted, tube } from './shapes.js';
+import { accessoryParts, skinOf } from './cosmetics.js';
 import { FACE, MOODS, faceTexture, mouthTexture } from './textures.js';
 
 const INK = '#241c2e';
@@ -146,8 +147,15 @@ function patch([rx, ry, rz], phi, top, bottom) {
   return new THREE.SphereGeometry(1, 20, 14, Math.PI / 2 - phi, phi * 2, top, bottom - top).scale(rx, ry, rz);
 }
 
-export function createCharacter(id) {
-  const s = LOOKS[id];
+// look: 着せ替え { skin, accessory }（cosmetics.js）
+export function createCharacter(id, look) {
+  const skin = skinOf(id, look);
+  const base = LOOKS[id];
+  const extra = accessoryParts(id, look);
+  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra));
+}
+
+function build(id, s, extra) {
   const root = new THREE.Group(); // 位置と向き
   const pose = new THREE.Group(); // 転倒などの姿勢
   const body = new THREE.Group(); // 弾み・傾き
@@ -170,6 +178,7 @@ export function createCharacter(id) {
 
   joint(body, [0, 18, 0], [ball(s.body, [13.5, 14, 12.5], [0, 0, 0], undefined, 30), ball(s.belly, [9.6, 11, 9], [0, -1, 4.6]), ...(s.torso?.coat?.() ?? [])], s.torso?.gloss?.());
   const head = joint(body, [0, HEAD_Y, 0], [ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])], s.head?.gloss?.());
+  if (extra.length) joint(head, [0, 0, 0], null, extra);
   const foot = () => [ball(s.foot, [6, 4.8, 8.4], [0, -3.4, 2.4])];
   const legs = [1, -1].map((k) => joint(body, [k * 6.6, 8, 0], foot()));
   const arm = () => [pill(s.body, 4.6, 8, [0, -5.5, 0]), ball(s.paw, [5, 4.8, 5], [0, -11.5, 0.6])];

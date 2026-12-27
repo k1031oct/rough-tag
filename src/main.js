@@ -7,6 +7,7 @@ import { createInput } from './view/input.js';
 import { KEYS, foulState, slotsOf } from './view/hud.js';
 import { unlockAudio } from './view/audio.js';
 import { requestAdBreak } from './view/platform.js';
+import { ACCESSORIES, SKINS, cleanLook, randomLook } from './view/cosmetics.js';
 import { record, remember, save } from './view/save.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
@@ -37,7 +38,7 @@ try {
   throw e;
 }
 
-// 画面の流れ：title → mode → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ custom）→ mode → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -57,16 +58,55 @@ function show(next, focus) {
 
 function showModes() {
   match = null;
+  dress(menuLooks());
   for (const b of $$('[data-mode]')) b.querySelector('em').textContent = save.cleared[b.dataset.mode] ? `★ ${T.clearMark}` : '';
   $('#points').textContent = `${T.points}  ${save.points}`;
   show('mode', $(`[data-mode=${mode}]`));
 }
 
+// 着せ替え。いま選べるのはピョコだけで、ほかのキャラを使うときは「いつもの」姿になる
+const DRESSABLE = 'pyoko';
+const ownLook = (id) => cleanLook(id, id === DRESSABLE ? save.looks[id] : null);
+let looks = {};
+function dress(next) {
+  looks = next;
+  renderer.dress(looks);
+}
+const menuLooks = () => ({ [DRESSABLE]: ownLook(DRESSABLE) });
+// AIのキャラは、プレイのたびにスキンとアクセサリーを抽選する
+const matchLooks = (playerId) => Object.fromEntries(CHARACTER_IDS.map((id) => [id, id === playerId ? ownLook(id) : randomLook(id)]));
+
+function showCustom() {
+  const id = DRESSABLE;
+  $('#dressWho').textContent = T.dressWho(T.names[id]);
+  const fill = (box, list, slot, mark) => $(box).replaceChildren(...list.map((o) => {
+    const b = el('button', { className: 'pick' }, mark(o), o.name[LANG]);
+    b.dataset[slot] = o.id;
+    b.setAttribute('aria-pressed', ownLook(id)[slot] === o.id);
+    b.onclick = () => {
+      remember({ looks: { ...save.looks, [id]: { ...ownLook(id), [slot]: o.id } } });
+      for (const c of $(box).children) c.setAttribute('aria-pressed', c === b);
+      dress(menuLooks());
+      renderer.showModel(id, true);
+    };
+    return b;
+  }));
+  fill('#skins', SKINS[id], 'skin', (o) => { const i = el('i'); i.style.background = o.swatch; return i; });
+  fill('#accessories', ACCESSORIES, 'accessory', (o) => el('span', { textContent: o.icon, ariaHidden: 'true' }));
+  renderer.showModel(id);
+  show('custom', $('#skins [aria-pressed=true]'));
+}
+function closeCustom() {
+  renderer.showModel(null);
+  show('title', $('#dress'));
+}
+
 const faces = {};
 const face = (id) => {
-  faces[id] ??= renderer.portrait(id);
-  const c = el('canvas', { width: faces[id].width, height: faces[id].height, className: 'face' });
-  c.getContext('2d').drawImage(faces[id], 0, 0);
+  const key = `${id}/${looks[id]?.skin}/${looks[id]?.accessory}`;
+  faces[key] ??= renderer.portrait(id);
+  const c = el('canvas', { width: faces[key].width, height: faces[key].height, className: 'face' });
+  c.getContext('2d').drawImage(faces[key], 0, 0);
   return c;
 };
 
@@ -92,6 +132,7 @@ function showChars() {
 
 function newMatch(playerId, firstOniId = null) {
   match = createMatch({ mode, playerId, firstOniId });
+  dress(matchLooks(playerId));
   showReady();
 }
 
@@ -178,9 +219,10 @@ function showFinal() {
 }
 
 const back = {
-  mode: () => show('title'), char: showModes, ready: () => (match.results.length ? showModes() : showChars()), final: showModes,
+  mode: () => show('title'), char: showModes, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, custom: closeCustom,
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
+$('#dress').onclick = () => { unlockAudio(); showCustom(); };
 for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showChars(); };
 for (const b of $$('.back')) b.onclick = () => back[state]();
 $('#go').onclick = go;
@@ -298,9 +340,10 @@ function frame(now) {
   renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);
   requestAnimationFrame(frame);
 }
+dress(menuLooks());
 show('title');
 checkOrientation();
 requestAnimationFrame(frame);
 
 // 動作確認用（?debug のときだけ）
-if (params.has('debug')) window.__rough = { get world() { return world; }, get match() { return match; }, getPlayer, renderer };
+if (params.has('debug')) window.__rough = { get world() { return world; }, get match() { return match; }, getPlayer, renderer, get looks() { return looks; } };

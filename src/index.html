@@ -26,13 +26,25 @@
   <h1 data-t="title"></h1>
   <p class="sub" data-t="subtitle"></p>
   <p class="catch" data-t="catch"></p>
-  <button id="start" class="go"><b data-t="start"></b></button>
+  <div class="row"><button id="start" class="go"><b data-t="start"></b></button><button id="dress" class="go sub"><b data-t="dress"></b></button></div>
   <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li></ul>
   <div class="keys">
     <span><kbd>WASD / ←↑↓→</kbd><i data-t="move"></i></span>
     <span><kbd>Shift</kbd><i data-t="dash"></i></span>
     <span><kbd>J K L</kbd><i data-t="common"></i></span>
     <span><kbd>U</kbd><i data-t="special"></i></span>
+  </div>
+</section>
+
+<section id="custom" class="screen">
+  <div class="panel">
+    <h2 id="dressWho"></h2>
+    <h3 data-t="skin"></h3>
+    <div id="skins" class="picks"></div>
+    <h3 data-t="accessory"></h3>
+    <div id="accessories" class="picks"></div>
+    <p data-t="dressNote"></p>
+    <button class="go back"><b data-t="done"></b></button>
   </div>
 </section>
 

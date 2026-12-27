@@ -59,14 +59,29 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   scene.add(ground.group, cone.group, effects.group, props.group);
 
   const cast = new Map();
-  const actor = (id, look = id) => {
+  let looks = {}; // キャラごとの着せ替え { [id]: { skin, accessory } }
+  const lookKey = (id) => `${looks[id]?.skin}/${looks[id]?.accessory}`;
+  const actor = (id, model = id) => {
     if (!cast.has(id)) {
-      const ch = createCharacter(look);
+      const ch = createCharacter(model, looks[model]);
+      Object.assign(ch, { model, key: lookKey(model) });
       cast.set(id, ch);
       scene.add(ch.root);
     }
     return cast.get(id);
   };
+
+  // 着せ替えを反映する。見た目が変わるキャラだけ作り直す
+  function dress(next) {
+    looks = next;
+    for (const [id, ch] of [...cast]) {
+      if (ch.key === lookKey(ch.model)) continue;
+      cast.delete(id);
+      actor(id, ch.model); // 先に作り、描画の準備を使い回してから古い方を片付ける
+      scene.remove(ch.root);
+      ch.root.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+    }
+  }
 
   // 足元の輪：プレイヤーは白、鬼は赤。物陰でも場所が分かるよう、隠れた部分も薄く出す
   const marker = (color) => {
@@ -203,6 +218,22 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const LINEUP = ['puko', 'dogu', 'pyoko', 'hariki', 'tanukeru', 'kuroe', 'hoo'];
   const SPOT = { x: 470, z: 474, gap: 58 };
   let titleClock = 1.2;
+
+  // 着せ替え画面：1体だけを画面の左側に大きく映し、ゆっくり回す
+  let model = null;
+  let cheer = 0;
+  function poseModel(dt) {
+    props.hide();
+    for (const [id, ch] of cast) ch.root.visible = id === model;
+    titleClock += dt;
+    cheer = Math.max(0, cheer - dt);
+    const a = Math.PI / 2 + Math.sin(titleClock * 0.8) * 1.15;
+    animate(actor(model), { x: SPOT.x, y: SPOT.z, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, act: null, mood: cheer > 0 ? 'happy' : 'normal' }, dt);
+    const width = 128 * Math.max(1.3, camera.aspect);
+    ground.front.visible = false;
+    scene.fog.far = 9000;
+    eye.showcase(SPOT.x + width * 0.25, SPOT.z, width, -0.06);
+  }
   function poseTitle(dt) {
     props.hide();
     for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
@@ -266,7 +297,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       eye.follow(me, me.moving, dt);
       ground.update([me], camera, dt);
     } else {
-      poseTitle(dt);
+      if (model) poseModel(dt);
+      else poseTitle(dt);
       ground.update([], camera, 1);
     }
     effects.update(dt);
@@ -304,7 +336,9 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   addEventListener('resize', resize);
   setQuality(forced ?? 0);
   return {
-    render, react, portrait,
+    render, react, portrait, dress,
+    // 着せ替え画面で映すキャラ（null で終わり）。happy: 選んだ直後に笑う
+    showModel(id, happy = false) { model = id; cheer = happy ? 1.2 : 0; if (!happy) titleClock = 0; },
     heading: eye.heading,
     // ラウンドの始まり：プレイヤーの背後から鬼（自分が鬼なら場の中央）の方を見る
     reset(world) {
@@ -314,7 +348,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       for (const ch of cast.values()) ch.sly = ch.mad = 0;
       floats = []; bubbles = new Map(); banner = null; effects.reset(); props.reset(); actor('decoy0', 'tanukeru').root.visible = false;
     },
-    info: () => ({ level: quality.level, calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
+    info: () => ({ level: quality.level, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
     debug: { cast, camera, scene, TUNE },
   };
 }

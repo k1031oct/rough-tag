@@ -16,6 +16,17 @@ function scaleUv(g, scale) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * along);
 }
 
+// build の間だけ、部品の色を map（元の色 → 新しい色）で置き換える。スキンの色違いに使う
+let tint = null;
+export function tinted(map, build) {
+  tint = map;
+  try {
+    return build();
+  } finally {
+    tint = null;
+  }
+}
+
 // at: 位置, rot: 角度（度）, scale: 拡大
 export function part(geometry, color, at = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
   const g = geometry;
@@ -26,7 +37,7 @@ export function part(geometry, color, at = [0, 0, 0], rot = [0, 0, 0], scale = [
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D)),
     new THREE.Vector3(...scale),
   ));
-  const c = new THREE.Color(color);
+  const c = new THREE.Color(tint?.[color] ?? color);
   const n = g.attributes.position.count;
   const colors = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
