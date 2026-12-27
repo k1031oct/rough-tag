@@ -15,11 +15,11 @@ export function aiInput(world, a, dt) {
   b.think -= dt;
   if (b.think > 0) return { ...b.input, foul: null };
   b.think = THINK * (0.8 + world.rng() * 0.4);
-  if (a.motion?.kind === 'burrow' && a.role === 'runner') { // 地中：鬼に隙がなければ足元へ、あれば離れる
+  if (a.motion?.kind === 'burrow' && a.role === 'runner') { // 地中：必ず2秒後に出る。鬼が転ばせられる状態なら足元に付いて待ち、そうでなければ離れる
     const oni = getOni(world);
     const open = !oni.lock && oni.guard <= 0;
     const dir = norm(oni.x - a.x, oni.y - a.y);
-    return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, foul: open && dist(a, oni) < 28 ? 'special' : null });
+    return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, foul: null });
   }
   b.input = a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
   return b.input;

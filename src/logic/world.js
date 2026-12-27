@@ -6,7 +6,7 @@ import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
 import { dist, norm } from './geometry.js';
 import { createReferee, stepInfamy, stepReferee } from './referee.js';
-import { collide, creditCapture, disable, emerge, getOni, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
+import { collide, creditCapture, disable, getOni, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
 import { aiInput, createBrain } from './ai.js';
 
 export const STEP = 1 / 60;
@@ -132,8 +132,7 @@ function act(world, a, input, dt) {
   a.dashing = false;
   if (!a.lock && !waiting) {
     if (!a.motion && (dir.x || dir.y)) a.face = dir;
-    if (input.foul === 'special' && a.motion?.kind === 'burrow') emerge(a);
-    else if (input.foul) useFoul(world, a, input.foul);
+    if (input.foul) useFoul(world, a, input.foul);
     if (world.phase === 'over') return;
   }
   if (a.lock || waiting) dir = { x: 0, y: 0 };

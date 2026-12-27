@@ -35,7 +35,7 @@ export function record(mode, id, { points, stars, won }) {
   const better = points > (save.best[key]?.points ?? 0);
   save.points += points;
   if (better) save.best[key] = { points, stars };
-  if (won > 0) save.cleared[mode] = true; // クリア＝1ラウンドでも逃げ切り／全員捕獲（仮）
+  if (won > 0) save.cleared[mode] = true; // クリア＝1ラウンドでも逃げ切り／全員捕獲
   store();
   return better;
 }

@@ -64,20 +64,29 @@ function showModes() {
   show('mode', $(`[data-mode=${mode}]`));
 }
 
-// 着せ替え。いま選べるのはピョコだけで、ほかのキャラを使うときは「いつもの」姿になる
-const DRESSABLE = 'pyoko';
-const ownLook = (id) => cleanLook(id, id === DRESSABLE ? save.looks[id] : null);
+// 着せ替え。姿はキャラごとに保存し、そのキャラを自分で使うときに反映する
+const ownLook = (id) => cleanLook(id, save.looks[id]);
+const lastChar = () => (CHARACTER_IDS.includes(save.lastChar) ? save.lastChar : 'pyoko');
 let looks = {};
 function dress(next) {
   looks = next;
   renderer.dress(looks);
 }
-const menuLooks = () => ({ [DRESSABLE]: ownLook(DRESSABLE) });
+const menuLooks = () => Object.fromEntries(CHARACTER_IDS.map((id) => [id, ownLook(id)]));
 // AIのキャラは、プレイのたびにスキンとアクセサリーを抽選する
 const matchLooks = (playerId) => Object.fromEntries(CHARACTER_IDS.map((id) => [id, id === playerId ? ownLook(id) : randomLook(id)]));
 
-function showCustom() {
-  const id = DRESSABLE;
+// 対象は選択中のキャラ。左下の顔で切り替えられ、キャラ選択画面の初期位置にもなる
+function showCustom(focusTab = false) {
+  const id = lastChar();
+  renderer.showModel(null);
+  $('#who').replaceChildren(...CHARACTER_IDS.map((c) => {
+    const b = el('button', { className: 'who', ariaLabel: T.names[c] }, face(c));
+    b.dataset.who = c;
+    b.setAttribute('aria-pressed', c === id);
+    b.onclick = () => { remember({ lastChar: c }); showCustom(true); };
+    return b;
+  }));
   $('#dressWho').textContent = T.dressWho(T.names[id]);
   const fill = (box, list, slot, mark) => $(box).replaceChildren(...list.map((o) => {
     const b = el('button', { className: 'pick' }, mark(o), o.name[LANG]);
@@ -94,7 +103,7 @@ function showCustom() {
   fill('#skins', SKINS[id], 'skin', (o) => { const i = el('i'); i.style.background = o.swatch; return i; });
   fill('#accessories', ACCESSORIES, 'accessory', (o) => el('span', { textContent: o.icon, ariaHidden: 'true' }));
   renderer.showModel(id);
-  show('custom', $('#skins [aria-pressed=true]'));
+  show('custom', $(`${focusTab ? '#who' : '#skins'} [aria-pressed=true]`));
 }
 function closeCustom() {
   renderer.showModel(null);
@@ -127,7 +136,7 @@ function showChars() {
     };
     return card;
   }));
-  show('char', $(`[data-id=${CHARACTER_IDS.includes(save.lastChar) ? save.lastChar : 'pyoko'}]`));
+  show('char', $(`[data-id=${lastChar()}]`));
 }
 
 function newMatch(playerId, firstOniId = null) {

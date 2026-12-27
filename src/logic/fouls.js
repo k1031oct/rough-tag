@@ -294,11 +294,6 @@ export function stepMotion(world, a, push, dt) {
   if (m.foul) finishFoul(world, m.foul);
 }
 
-// 地中から早めに出る（もう一度ボタンを押したとき）。潜った直後は出られない
-export function emerge(a) {
-  if (a.motion.left < FOULS.burrow.time - 0.35) a.motion.left = 0;
-}
-
 // 捕獲がロケットダッシュによるものなら成功に数える
 export function creditCapture(world, oni, target) {
   if (oni.motion?.kind === 'rocket') succeed(world, oni.motion.foul, target);

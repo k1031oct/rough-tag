@@ -284,6 +284,20 @@ test('ドグ：地中では捕まらない。出た瞬間だけが目撃の対�
   assert.ok(me.infamy > 29);
 });
 
+test('ドグ：地中でボタンを押しても出られず、必ず2秒後に出る', () => {
+  const { w, foe } = arena({ playerId: 'dogu' });
+  const me = getPlayer(w);
+  foe.x = 900;
+  useFoul(w, me, 'special');
+  let t = 0;
+  while (me.motion?.kind === 'burrow') {
+    step(w, { x: 0, y: 0, foul: 'special' });
+    t += STEP;
+    assert.ok(t < 3);
+  }
+  assert.ok(Math.abs(t - FOULS.burrow.time) < 0.03, `${t}`);
+});
+
 test('ピョコ：続けて2回滑れる。2回目は悪名+40。3回目は出せない', () => {
   const { w, me, foe } = arena({ seen: true });
   foe.y = 90;
