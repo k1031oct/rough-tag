@@ -11,8 +11,7 @@ export function fuzzMesh(geometry, options, quality) {
   for (let i = 0; i < quality.maxLayers; i++) mesh.setMatrixAt(i, id);
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
-  // 層の数は画質に合わせて毎回決める。影は1層分だけ描く
-  mesh.onBeforeRender = () => {};
+  // 影は1層分だけ描く
   mesh.onBeforeShadow = () => { mesh.count = 1; };
   mesh.onAfterShadow = () => { mesh.count = quality.layers.value; };
   quality.meshes.push(mesh);
@@ -216,7 +215,7 @@ function surroundings(b, quality) {
   for (let i = 0; i < 34; i++) {
     const side = i % 3;
     const x = side === 0 ? l - 45 - rng() * 230 : side === 1 ? r + 45 + rng() * 230 : l + rng() * (r - l);
-    const z = side === 2 ? bt + 60 + rng() * 60 : t - 60 + rng() * (bt - t + 120);
+    const z = side === 2 ? bt + 95 + rng() * 70 : t - 60 + rng() * (bt - t + 120);
     const s = 16 + rng() * 18;
     bush.push(ball(rng() < 0.5 ? '#569c49' : '#66ad52', [s * 1.2, s, s], [x, s * 0.6, z], undefined, 14));
   }

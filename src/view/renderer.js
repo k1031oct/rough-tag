@@ -44,7 +44,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   Object.assign(sun.shadow.camera, { left: -560, right: 560, top: 420, bottom: -420, near: 200, far: 1500 });
   scene.add(sun, sun.target);
 
-  const { camera, fit, follow } = createCamera(b);
+  const { camera, fit, follow, showcase } = createCamera(b);
   const ground = createStage(stage, quality);
   const cone = createCone(EYE_HEIGHT);
   const effects = createEffects();
@@ -148,6 +148,28 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     return me;
   }
 
+  // タイトル画面の顔見せ。ピョコが隣のハリキを殴って、どんなゲームかを一目で伝える
+  const LINEUP = ['puko', 'dogu', 'pyoko', 'hariki', 'tanukeru', 'kuroe', 'hoo'];
+  const SPOT = { x: 470, z: 474, gap: 58 };
+  let titleClock = 1.2;
+  function poseTitle(dt) {
+    const before = titleClock;
+    titleClock = (titleClock + dt) % 3.4;
+    const punch = Math.max(0, TUNE.punchShow * (1 - titleClock / 0.4));
+    LINEUP.forEach((id, i) => {
+      const ch = actor(id);
+      const hit = id === 'hariki' && titleClock > 0.12 && titleClock < 2;
+      const hitter = id === 'pyoko' && (titleClock < 0.5 || titleClock > 3.1);
+      const x = SPOT.x + (i - 3) * SPOT.gap;
+      animate(ch, { x, y: SPOT.z, face: hitter ? { x: 1, y: 0.35 } : { x: 0, y: 1 }, moving: false, dashing: false, act: hit ? 'stun' : hitter && punch ? 'punch' : null, punch: hitter ? punch : 0 }, dt);
+      if (hit && before <= 0.12) effects.burst(x, SPOT.z);
+    });
+    // 背の低い画面では文字の場所を優先する（#cast の高さと揃える）
+    const tall = innerHeight >= 600;
+    const width = camera.aspect < 1 ? 7.6 : (tall ? 6.2 : 8.4) * camera.aspect;
+    showcase(SPOT.x, SPOT.z, SPOT.gap * width, tall ? 0.34 : 0.56);
+  }
+
   const v = new THREE.Vector3();
   const project = (id, height) => {
     const p = actor(id).root.position;
@@ -172,11 +194,17 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
 
   function render(world, dt, overlay = true, raw = dt) {
     if (overlay) watchSpeed(raw);
-    const me = poseAll(world, dt);
-    cone.update(world);
+    cone.group.visible = meRing.visible = oniRing.visible = overlay;
+    if (overlay) {
+      const me = poseAll(world, dt);
+      cone.update(world);
+      follow(me, dt);
+      ground.update([...world.actors, world.referee], camera, dt);
+    } else {
+      poseTitle(dt);
+      ground.update([], camera, 1);
+    }
     effects.update(dt);
-    follow(me, dt);
-    ground.update([...world.actors, world.referee], camera, dt);
     gl.render(scene, camera);
 
     hud.clear();

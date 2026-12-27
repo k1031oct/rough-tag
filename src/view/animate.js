@@ -37,7 +37,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, oni =
     Object.assign(p, { tip: -1.02, lift: 3, shift: 22, lean: 0, roll: 0, bob: 0, headX: 0.62, headZ: 0, armX: [0.5, -2.2], armZ: 0.8, legX: [-0.55, -0.1], squash: 1 });
   } else if (act === 'punch' || act === 'stiff') {
     const k = act === 'punch' ? 1 : 0.4;
-    Object.assign(p, { lean: 0.3 * k + (act === 'stiff' ? 0.35 : 0), armX: [-1.35 * k, 0.7], headX: -0.15 });
+    Object.assign(p, { lean: 0.3 * k + (act === 'stiff' ? 0.12 : 0), armX: [-1.35 * k, 0.7], headX: -0.2 });
   } else if (act === 'stun') { // ふらふら回る
     Object.assign(p, { lean: sin(t * 5) * 0.16, roll: cos(t * 5) * 0.2, headX: sin(t * 5 + 1) * 0.2, headZ: cos(t * 5 + 1) * 0.24, armX: [0.2, 0.2], armZ: 0.75, legX: [0, 0] });
   } else if (act === 'fall') { // あおむけに転ぶ。着地で一度弾む

@@ -13,8 +13,8 @@ export function createCamera(bounds) {
   let baseZ = 0;
   let span = 1; // 画面に収めるアリーナの横幅の割合
 
-  function place(x, z) {
-    camera.position.set(x, Math.sin(PITCH) * distance, z + Math.cos(PITCH) * distance);
+  function place(x, z, pitch = PITCH) {
+    camera.position.set(x, Math.sin(pitch) * distance, z + Math.cos(pitch) * distance);
     camera.lookAt(x, 0, z);
     camera.updateMatrixWorld();
   }
@@ -56,5 +56,15 @@ export function createCamera(bounds) {
     look.z += (gz - look.z) * k;
     place(center.x + look.x, center.z + baseZ + look.z);
   }
-  return { camera, fit, follow };
+
+  // タイトル画面：幅 width の顔ぶれ (x, z) を、画面の高さ level（-1〜1）の位置に大きく映す
+  function showcase(x, z, width, level) {
+    const keep = distance;
+    const half = Math.tan((camera.fov * Math.PI) / 360);
+    distance = Math.max(width / (2 * half * camera.aspect), 420);
+    const pitch = 0.5;
+    place(x, z + (level * half * distance) / Math.sin(pitch), pitch);
+    distance = keep;
+  }
+  return { camera, fit, follow, showcase };
 }
