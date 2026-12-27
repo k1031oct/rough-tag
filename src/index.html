@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>ROUGH Tag / rough 鬼ごっこ</title>
+<link rel="icon" href="data:,">
+<style>/*CSS*/</style>
+</head>
+<body data-state="title">
+<main><canvas id="game"></canvas></main>
+
+<div id="touch">
+  <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
+  <button class="act dash" data-act="dash" data-t="dash"></button>
+  <button class="act punch" data-act="punch" data-t="punch"></button>
+  <button class="act slide" data-act="slide" data-t="slide"></button>
+</div>
+<button id="pauseBtn" aria-label="Pause">II</button>
+
+<section id="title" class="screen">
+  <div id="cast" aria-hidden="true"></div>
+  <h1 data-t="title"></h1>
+  <p class="sub" data-t="subtitle"></p>
+  <p class="catch" data-t="catch"></p>
+  <button id="start" class="go"><b data-t="mode"></b><span data-t="modeNote"></span></button>
+  <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li></ul>
+  <div class="keys">
+    <span><kbd data-key data-touch="◉">WASD / ←↑↓→</kbd><i data-t="move"></i></span>
+    <span><kbd data-key data-touch="●">Shift</kbd><i data-t="dash"></i></span>
+    <span><kbd data-key data-touch="●">Space</kbd><i data-t="slide"></i></span>
+    <span><kbd data-key data-touch="●">E / J</kbd><i data-t="punch"></i></span>
+  </div>
+</section>
+
+<section id="pause" class="screen">
+  <h2 data-t="paused"></h2>
+  <button id="resume" class="go"><b data-t="resume"></b></button>
+  <button id="quit" class="plain" data-t="toTitle"></button>
+</section>
+
+<section id="result" class="screen">
+  <h2 id="outcome"></h2>
+  <dl id="stats"></dl>
+  <button id="again" class="go"><b data-t="again"></b></button>
+  <button id="home" class="plain" data-t="toTitle"></button>
+</section>
+<script>/*JS*/</script>
+</body>
+</html>
