@@ -59,7 +59,7 @@ const LOOKS = {
     },
     front(g) { g.rect(8, 22, 14, 3, '#d8343f'); g.rect(8, 24, 14, 1, '#a92431'); g.rect(21, 18, 1, 1, '#f08a9b'); },
   },
-  ponte: {
+  tanukeru: {
     body: '#c98f35', head: '#c98f35', belly: '#fff6e3', feet: '#6b4a22',
     back(g) {
       g.ell(4, 25, 4, 4, '#c98f35'); g.rect(1, 24, 2, 5, '#6b4a22');
@@ -114,7 +114,7 @@ const LOOKS = {
   },
 };
 
-const DARK_FACE = new Set(['puko', 'kuroe', 'ponte']);
+const DARK_FACE = new Set(['puko', 'kuroe', 'tanukeru']);
 
 function face(g, id, mood) {
   const L = 12;

@@ -13,9 +13,9 @@ const STRINGS = {
     escaped: 'You got away!', caught: 'Tagged!',
     survived: 'Survived', sec: (s) => `${s} s`, rank: 'Place', rankOf: (r, n) => `${r} of ${n}`,
     fouls: 'Fouls landed', unseenFouls: 'Unseen', penalties: 'Penalties',
-    names: { dogu: 'Dogu', pyoko: 'Pyoko', ponte: 'Ponte', hariki: 'Hariki', puko: 'Puko', kuroe: 'Kuroe' },
+    names: { dogu: 'Dogu', pyoko: 'Pyoko', tanukeru: 'Tanukeru', hariki: 'Hariki', puko: 'Puko', kuroe: 'Kuroe' },
     lines: {
-      dogu: "...I didn't do anything.", pyoko: 'Ha! Did you see that slide?', ponte: 'A misunderstanding, sir.',
+      dogu: "...I didn't do anything.", pyoko: 'Ha! Did you see that slide?', tanukeru: 'A misunderstanding, sir.',
       hariki: 'Come on! Who needs fair?', puko: 'Hehe, sorry. ...Not really.', kuroe: 'Yeah, yeah. I saw it all.',
     },
   },
@@ -33,9 +33,9 @@ const STRINGS = {
     escaped: '逃げ切り！', caught: 'つかまった！',
     survived: '生存時間', sec: (s) => `${s}秒`, rank: '生き残り順位', rankOf: (r, n) => `${n}体中 ${r}位`,
     fouls: '犯則成功', unseenFouls: '目撃ゼロ', penalties: 'ペナルティ',
-    names: { dogu: 'ドグ', pyoko: 'ピョコ', ponte: 'ポンテ', hariki: 'ハリキ', puko: 'プーコ', kuroe: 'クロエ' },
+    names: { dogu: 'ドグ', pyoko: 'ピョコ', tanukeru: 'タヌケル', hariki: 'ハリキ', puko: 'プーコ', kuroe: 'クロエ' },
     lines: {
-      dogu: '……ぼくは何もしてないよ。', pyoko: 'あはっ、見えた？', ponte: '誤解でございまして。',
+      dogu: '……ぼくは何もしてないよ。', pyoko: 'あはっ、見えた？', tanukeru: '誤解でございまして。',
       hariki: '正々堂々なんて知るか！', puko: 'えへへ、ごめんねー。', kuroe: 'はいはい、見てたよ。',
     },
   },

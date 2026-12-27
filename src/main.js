@@ -73,7 +73,7 @@ addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
 
 const cast = $('#cast');
-for (const id of ['dogu', 'pyoko', 'ponte', 'hariki', 'puko', 'kuroe', 'hoo']) {
+for (const id of ['dogu', 'pyoko', 'tanukeru', 'hariki', 'puko', 'kuroe', 'hoo']) {
   const cv = sprite(id, id === 'hoo' ? 'normal' : 'foul');
   cast.append(cv);
 }
