@@ -3,7 +3,6 @@ import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
 import { unlockAudio } from './view/audio.js';
 import { requestAdBreak } from './view/platform.js';
-import { sprite } from './view/sprites.js';
 import { LANG, T } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
@@ -16,9 +15,19 @@ for (const el of document.querySelectorAll('[data-key]')) {
   if (touch) el.textContent = el.dataset.touch;
 }
 
-const renderer = createRenderer($('#game'));
+const params = new URLSearchParams(location.search);
 const input = createInput($('#touch'));
 let world = createWorld({ seed: 5 }); // タイトルの背景用
+let renderer;
+try {
+  // ?quality=0|1|2 で画質を固定できる（0が最高。指定なしなら実測で自動調整）
+  const quality = params.has('quality') ? Number(params.get('quality')) : undefined;
+  renderer = createRenderer({ view: $('#game'), hud: $('#hud'), stage: world.stage, quality });
+} catch (e) {
+  $('#nogl').textContent = T.noWebgl;
+  document.body.dataset.state = 'nogl';
+  throw e;
+}
 let state = 'title'; // title | play | pause | result
 let last = 0;
 let owed = 0;
@@ -72,15 +81,10 @@ addEventListener('keydown', (e) => {
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
 
-const cast = $('#cast');
-for (const id of ['dogu', 'pyoko', 'tanukeru', 'hariki', 'puko', 'kuroe', 'hoo']) {
-  const cv = sprite(id, id === 'hoo' ? 'normal' : 'foul');
-  cast.append(cv);
-}
-
 let overFor = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const raw = (now - last) / 1000;
+  const dt = Math.min(0.1, raw);
   last = now;
   if (state === 'play') {
     owed += dt;
@@ -92,11 +96,11 @@ function frame(now) {
     overFor = world.phase === 'over' ? overFor + dt : 0;
     if (overFor > 1.1) showResult();
   }
-  renderer.render(world, state === 'play' ? dt : 0, state !== 'title');
+  renderer.render(world, state === 'pause' ? 0 : dt, state !== 'title', raw);
   requestAnimationFrame(frame);
 }
 show('title');
 requestAnimationFrame(frame);
 
 // 動作確認用（?debug のときだけ）
-if (new URLSearchParams(location.search).has('debug')) window.__rough = { sprite, get world() { return world; }, getPlayer };
+if (params.has('debug')) window.__rough = { get world() { return world; }, getPlayer, renderer };

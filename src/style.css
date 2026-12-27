@@ -1,13 +1,12 @@
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #2b2233; color: #fff; overscroll-behavior: none; }
 body { font-family: 'Trebuchet MS', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', Meiryo, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-main { position: fixed; inset: 0; display: grid; place-items: center; }
-canvas { display: block; }
+main canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 3px; }
 
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 14px; overflow: auto; text-align: center; background: rgba(43, 34, 51, .86); }
-[data-state=title] #title, [data-state=pause] #pause, [data-state=result] #result { display: flex; }
+[data-state=title] #title, [data-state=pause] #pause, [data-state=result] #result, [data-state=nogl] #nogl { display: flex; }
 #cast { display: flex; justify-content: center; }
 #cast canvas { width: clamp(38px, 9.5vmin, 90px); image-rendering: pixelated; margin: 0 -2px; }
 h1 { font-size: clamp(30px, 10vmin, 76px); line-height: 1.05; color: #ffe14d; text-shadow: 0 4px 0 #d8343f; }
@@ -43,4 +42,3 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .act.dash { right: 18px; bottom: 112px; background: rgba(40, 130, 85, .8); }
 .act.punch { right: 18px; bottom: 20px; background: rgba(216, 52, 63, .85); }
 .act.slide { right: 108px; bottom: 20px; background: rgba(47, 111, 176, .85); font-size: 11px; }
-@media (orientation: portrait) { .touch main { place-items: start center; padding-top: 12vh; } }
