@@ -1,6 +1,6 @@
 // 1ラウンドの状態と進行。描画・入力・音には依存しない。
 // 表現層へは world.events（直前の step で起きたこと）と状態の読み取りだけで伝える。
-import { ONI_FOULS, RUNNER_FOULS, SPEC, TUNE } from './config.js';
+import { ONI_FOULS, RUNNER_KIT, SPEC, TUNE } from './config.js';
 import { CHARACTERS, CHARACTER_IDS } from './characters.js';
 import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
@@ -10,10 +10,10 @@ import { collide, creditCapture, disable, emerge, getOni, stepMotion, stepThings
 import { aiInput, createBrain } from './ai.js';
 
 export const STEP = 1 / 60;
-const IDLE = { x: 0, y: 0, dash: false, common: false, special: false };
+const IDLE = { x: 0, y: 0, dash: false, foul: null };
 
 // mode: 'run'（にげろ：鬼は交代制） / 'oni'（おに：プレイヤーが鬼。捕まった相手は抜ける）
-// common: プレイヤーが選んだ共通犯則。grudges: 前のラウンドのうらみ { [id]: 相手のid }
+// common: おにモードで、プレイヤーが選んだ鬼の共通犯則。grudges: 前のラウンドのうらみ { [id]: 相手のid }
 export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId = null, common = null, grudges = {}, stage = SCHOOLYARD } = {}) {
   const rng = createRng(seed);
   const others = CHARACTER_IDS.filter((id) => id !== playerId);
@@ -28,11 +28,10 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
     const [x, y] = id === firstOniId ? stage.spawns[0] : spots.pop();
     const isPlayer = id === playerId;
     const grudge = isPlayer ? null : grudges[id] ?? null;
-    const loadout = { runner: grudge ? 'push' : pick(RUNNER_FOULS), oni: pick(ONI_FOULS) };
-    if (isPlayer) {
-      loadout.runner = RUNNER_FOULS.includes(common) ? common : 'punch';
-      loadout.oni = ONI_FOULS.includes(common) ? common : 'rocket';
-    }
+    // 使える共通犯則。AIの鬼はロケットダッシュとわなを必ず持ち、残りの1つは毎回変わる
+    const loadout = isPlayer
+      ? { runner: RUNNER_KIT, oni: [ONI_FOULS.includes(common) ? common : 'rocket'] }
+      : { runner: [...RUNNER_KIT, 'kick'], oni: ['rocket', 'trap', pick(ONI_FOULS.slice(2))] };
     return {
       id, x, y, isPlayer, loadout, grudge,
       nextGrudge: null,
@@ -53,7 +52,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       wobble: 0,
       lured: null,
       lureGuard: 0,
-      cooldown: { common: 0, special: 0 },
+      cooldown: {}, // 犯則ごとの待ち時間 { special, punch, … }
       caughtAt: null, // 最初に捕まった時刻
       brain: isPlayer ? null : createBrain(CHARACTERS[id]),
       stats: { fouls: 0, unseenFouls: 0, penalties: 0 },
@@ -133,9 +132,8 @@ function act(world, a, input, dt) {
   a.dashing = false;
   if (!a.lock && !waiting) {
     if (!a.motion && (dir.x || dir.y)) a.face = dir;
-    if (input.special && a.motion?.kind === 'burrow') emerge(a);
-    else if (input.special) useFoul(world, a, 'special');
-    else if (input.common) useFoul(world, a, 'common');
+    if (input.foul === 'special' && a.motion?.kind === 'burrow') emerge(a);
+    else if (input.foul) useFoul(world, a, input.foul);
     if (world.phase === 'over') return;
   }
   if (a.lock || waiting) dir = { x: 0, y: 0 };
@@ -199,7 +197,6 @@ function capture(world, oni, a) {
   // 鬼の交代
   oni.role = 'runner';
   a.role = 'oni';
-  a.cooldown.common = 0;
   a.lured = null;
   if (a.lock?.kind !== 'penalty' || a.lock.left < TUNE.newOniFreeze) disable(world, a, 'count', TUNE.newOniFreeze);
   world.lastOniId = oni.id;

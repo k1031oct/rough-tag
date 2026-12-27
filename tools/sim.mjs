@@ -4,7 +4,7 @@ import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { aiInput, createBrain } from '../src/logic/ai.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
-import { ONI_FOULS, RUNNER_FOULS } from '../src/logic/config.js';
+import { ONI_FOULS, RUNNER_KIT } from '../src/logic/config.js';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
 
 const N = Number(process.argv[2] ?? 120);
@@ -15,14 +15,13 @@ for (const mode of process.argv[3] ? [process.argv[3]] : ['run', 'oni']) {
   CASES.push([mode, '視界を避ける', { brain: CAREFUL }]);
   CASES.push([mode, '視界を無視', { brain: { aggression: 0.8, caution: 0 } }]);
   for (const id of CHARACTER_IDS) CASES.push([mode, `固有のみ ${id}`, { brain: CAREFUL, playerId: id, only: 'special' }]);
-  for (const common of mode === 'run' ? RUNNER_FOULS : ONI_FOULS) CASES.push([mode, `共通のみ ${common}`, { brain: CAREFUL, common, only: 'common' }]);
+  for (const common of mode === 'run' ? RUNNER_KIT : ONI_FOULS) CASES.push([mode, `共通のみ ${common}`, { brain: CAREFUL, common, only: common }]);
 }
 
 function run([mode, , c], from, every) {
   const t = { win: 0, caught: 0, survived: 0, fouls: 0, unseenFouls: 0, penalties: 0, aiPenalties: 0 };
   for (let seed = from; seed <= N; seed += every) {
-    const commons = mode === 'run' ? RUNNER_FOULS : ONI_FOULS;
-    const w = createWorld({ seed, mode, playerId: c.playerId, common: c.common ?? commons[seed % 5] });
+    const w = createWorld({ seed, mode, playerId: c.playerId, common: c.common ?? ONI_FOULS[seed % 5] });
     const me = getPlayer(w);
     const brain = createBrain({ ...c.brain, only: c.only });
     while (w.phase !== 'over') {

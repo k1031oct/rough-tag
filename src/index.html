@@ -14,7 +14,9 @@
 <div id="touch">
   <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
   <button class="act dash" data-act="dash" data-t="dash"></button>
-  <button class="act common" data-act="common"></button>
+  <button class="act foul0" data-act="foul0"></button>
+  <button class="act foul1" data-act="foul1"></button>
+  <button class="act foul2" data-act="foul2"></button>
   <button class="act special" data-act="special"></button>
 </div>
 <button id="pauseBtn" aria-label="Pause">II</button>
@@ -29,8 +31,8 @@
   <div class="keys">
     <span><kbd>WASD / ←↑↓→</kbd><i data-t="move"></i></span>
     <span><kbd>Shift</kbd><i data-t="dash"></i></span>
-    <span><kbd>Space</kbd><i data-t="special"></i></span>
-    <span><kbd>E / J</kbd><i data-t="common"></i></span>
+    <span><kbd>J K L</kbd><i data-t="common"></i></span>
+    <span><kbd>U</kbd><i data-t="special"></i></span>
   </div>
 </section>
 
@@ -57,7 +59,7 @@
   <p id="oniNews"><span id="oniFace"></span><b id="oniName"></b></p>
   <p id="grudge"></p>
   <div id="pick">
-    <h3 data-t="chooseFoul"></h3>
+    <h3 id="pickHead"></h3>
     <div id="fouls" class="cards"></div>
   </div>
   <button id="go" class="go"><b data-t="startRound"></b></button>

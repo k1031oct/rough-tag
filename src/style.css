@@ -46,7 +46,9 @@ h3 { font-size: 16px; margin-bottom: 8px; }
 .char strong { font-size: 14px; color: #a3202c; margin-top: 2px; }
 .char span { font-size: 12px; }
 .char .face { width: 96px; height: 96px; flex: none; }
-#fouls { grid-template-columns: repeat(5, 1fr); }
+#fouls { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.foul kbd { background: #2b2233; color: #fff; margin-right: 6px; font-size: 13px; }
+div.foul:hover { background: #fff6e4; }
 #pick { width: 100%; max-width: 940px; }
 .foul b { font-size: 16px; }
 .foul span { font-size: 12px; flex: 1; }
@@ -80,12 +82,13 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .stick-zone { position: fixed; left: 0; bottom: 0; width: 50%; height: 75%; }
 .stick { position: absolute; left: 90px; top: calc(100% - 90px); width: 112px; height: 112px; margin: -56px; border-radius: 50%; background: rgba(43, 34, 51, .35); border: 3px solid rgba(255, 255, 255, .6); pointer-events: none; }
 .knob { position: absolute; inset: 27px; border-radius: 50%; background: rgba(255, 255, 255, .8); }
-.act { position: fixed; width: 78px; height: 78px; border-radius: 50%; font-size: 13px; font-weight: 800; line-height: 1.1; border: 3px solid rgba(255, 255, 255, .7); padding: 2px; overflow-wrap: anywhere; opacity: .62; }
+.act { position: fixed; width: 68px; height: 68px; border-radius: 50%; font-size: 11px; font-weight: 800; line-height: 1.1; border: 3px solid rgba(255, 255, 255, .7); padding: 2px; overflow-wrap: anywhere; opacity: .66; background-color: rgba(216, 52, 63, .85); }
 .act:active { opacity: 1; }
-.act.dash { right: 18px; bottom: 112px; background: rgba(40, 130, 85, .8); }
-.act.common { right: 18px; bottom: 20px; background: rgba(216, 52, 63, .85); }
-.act.special { right: 108px; bottom: 20px; background: rgba(47, 111, 176, .85); }
-.act.common, .act.special { font-size: 11px; box-shadow: inset 0 0 0 100px transparent; }
+.act.dash { right: 14px; bottom: 14px; width: 80px; height: 80px; font-size: 13px; background-color: rgba(40, 130, 85, .85); }
+.act.foul0 { right: 102px; bottom: 12px; }
+.act.foul1 { right: 86px; bottom: 88px; }
+.act.foul2 { right: 10px; bottom: 102px; }
+.act.special { right: 178px; bottom: 12px; background-color: rgba(47, 111, 176, .88); }
 .act.wait { opacity: .4; background-image: linear-gradient(rgba(20, 14, 26, .75) var(--wait, 0%), transparent 0); }
 @media (max-width: 700px) {
   #fouls { grid-template-columns: 1fr; gap: 6px; }

@@ -7,14 +7,17 @@ import { LANG, T, foulName } from './strings.js';
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
 const INK = '#2b2233';
 
-const KEY_LABEL = { special: 'Space', common: 'E' };
+export const KEYS = ['J', 'K', 'L']; // 共通犯則のキー（固有は U）
+
+// ボタンの並び：共通犯則（最大3つ）と固有犯則
+export const slotsOf = (me) => [...(me.loadout[me.role] ?? []), 'special'];
 
 // 犯則の準備状況。ボタン（タッチ）と画面下の札（PC）で共用する
 export function foulState(world, me, slot) {
   const kind = slotKind(me, slot);
   return {
     kind,
-    wait: kind === 'slide2' ? 0 : me.cooldown[slot] / FOULS[kind].cooldown,
+    wait: kind === 'slide2' ? 0 : (me.cooldown[slot] ?? 0) / FOULS[kind].cooldown,
     tired: me.stamina < FOULS[kind].stamina,
     ready: canFoul(world, me, slot),
   };
@@ -81,16 +84,16 @@ export function createHud(canvas) {
   }
 
   // 画面下の札：キー、犯則名、クールダウン
-  function chip(x, world, me, slot) {
+  function chip(x, key, world, me, slot) {
     const f = foulState(world, me, slot);
-    const w = 210;
+    const w = 172;
     const y = H - 40;
     c.globalAlpha = f.ready ? 1 : 0.62;
     block(x, y, w, 30, INK);
     if (f.wait > 0) block(x, y + 26, w * (1 - f.wait), 4, '#ffe14d');
-    block(x, y, slot === 'special' ? 54 : 28, 26, slot === 'special' ? '#2f6fb0' : '#d8343f');
-    text(KEY_LABEL[slot], x + (slot === 'special' ? 27 : 14), y + 14, 13, '#fff', 'center', null);
-    text(foulName(f.kind), x + (slot === 'special' ? 62 : 36), y + 14, 14, f.tired ? '#ff9c8f' : '#fff', 'left', null);
+    block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : '#d8343f');
+    text(key, x + 13, y + 14, 13, '#fff', 'center', null);
+    text(foulName(f.kind), x + 33, y + 14, 13, f.tired ? '#ff9c8f' : '#fff', 'left', null);
     c.globalAlpha = 1;
   }
 
@@ -108,6 +111,8 @@ export function createHud(canvas) {
       if (Math.abs(x - cx) > (r - l) / 2 - 1) y += y > cy ? -48 : 48;
       else x += x > cx ? -60 : 60;
     }
+    // タッチのスティックとボタンに重ならないよう、下の両端では上へ逃がす
+    if (touch && (x < 170 / unit || x > W - 260 / unit)) y = Math.min(y, H - 200 / unit);
     arrows.push({ x, y });
     const size = hot ? 19 + Math.sin(performance.now() / 70) * 3 : 14;
     c.save();
@@ -193,8 +198,8 @@ export function createHud(canvas) {
       const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 58, 15, '#fff');
       if (!touch) {
-        chip(W / 2 - 216, world, me, 'special');
-        chip(W / 2 + 6, world, me, 'common');
+        const slots = slotsOf(me);
+        slots.forEach((slot, i) => chip(W / 2 - slots.length * 89 + 3 + i * 178, slot === 'special' ? 'U' : KEYS[i], world, me, slot));
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {

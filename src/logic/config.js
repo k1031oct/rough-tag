@@ -19,10 +19,9 @@ export const SPEC = {
 // 仮の項目：range / time / speed / cooldown（パンチの3秒を除く）と、固有犯則の stamina
 export const FOULS = {
   // 共通：逃げる側
-  punch: { side: 'runner', stamina: 30, infamy: 35, stun: 2, missStiff: 0.4, cooldown: 3, range: 66 },
+  punch: { side: 'runner', stamina: 30, infamy: 35, stun: 2, missStiff: 0.4, cooldown: 3, range: 66, halfAngle: 1.05, knock: 260, knockTime: 0.3 /* 仮 */ },
   slide: { side: 'runner', stamina: 25, infamy: 30, stun: 1.5, wallFall: 0.8, cooldown: 2.5, range: 38, time: 0.45, speed: 340 },
   sand: { side: 'runner', stamina: 15, infamy: 20, blind: 3, cooldown: 4, range: 130, halfAngle: 0.6 },
-  push: { side: 'runner', stamina: 20, infamy: 25, cooldown: 4, range: 62, time: 0.32, speed: 320, missStiff: 0.3 /* 仮 */ },
   kick: { side: 'runner', stamina: 10, infamy: 15, cooldown: 3, range: 34, speed: 270, rollTime: 1.1, restTime: 4, stagger: 0.5 /* 仮 */ },
   // 共通：鬼側
   rocket: { side: 'oni', stamina: 40, infamy: 30, wallStun: 1.2, cooldown: 4, time: 0.55, speed: 420 },
@@ -39,7 +38,8 @@ export const FOULS = {
   cloud: { side: 'any', stamina: 25, infamy: 30, time: 3, wobble: 2, cooldown: 8, range: 52 },
   dive: { side: 'any', stamina: 25, infamy: 35, stun: 1, cooldown: 4, range: 36, time: 0.5, speed: 400, aim: 210, missStiff: 0.3 /* 仮 */ },
 };
-export const RUNNER_FOULS = ['punch', 'slide', 'sand', 'push', 'kick'];
+// 逃げる側がいつも持っている共通犯則（ボタンの並び順）
+export const RUNNER_KIT = ['punch', 'slide', 'sand'];
 export const ONI_FOULS = ['rocket', 'trap', 'phase', 'lure', 'reach'];
 
 // 指示書に値がないため補った仮の値（REPORT.md に一覧あり）

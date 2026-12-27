@@ -9,6 +9,8 @@ export const getOni = (world) => world.actors.find((a) => a.role === 'oni');
 export const intangible = (a) => a.motion?.kind === 'burrow';
 const vulnerable = (a) => a.role !== 'out' && !a.lock && a.guard <= 0 && !intangible(a) && a.motion?.kind !== 'roll';
 export const enemiesOf = (world, a) => world.actors.filter((o) => (a.role === 'oni' ? o.role === 'runner' : o.role === 'oni'));
+// パンチとスライディングは、鬼にも逃走者にも当たる（ホー先生は actors に入らないので対象外）
+const anyoneBut = (world, a) => world.actors.filter((o) => o !== a && o.role !== 'out');
 
 function nearest(a, list, range) {
   let best = null;
@@ -23,9 +25,9 @@ function nearest(a, list, range) {
   return best;
 }
 
-// slot: 'common'（ラウンド前に選んだ1つ） / 'special'（キャラ固有）
+// slot: 'special'（キャラ固有）か、共通犯則の種類。使えないものは null
 export function slotKind(a, slot) {
-  if (slot === 'common') return a.loadout[a.role] ?? null;
+  if (slot !== 'special') return a.loadout[a.role]?.includes(slot) ? slot : null;
   const kind = CHARACTERS[a.id].signature;
   return kind === 'double' && a.again > 0 ? 'slide2' : kind;
 }
@@ -110,13 +112,32 @@ function kickable(world, a) {
   return null;
 }
 
+const facing = (a, o) => Math.abs(angleDiff(Math.atan2(o.y - a.y, o.x - a.x), Math.atan2(a.face.y, a.face.x)));
+
+// パンチの相手：正面にいる一番近い者。正面に誰もいなければ、射程内の鬼へ振り向いて殴る
+export function punchTarget(world, a) {
+  const f = FOULS.punch;
+  const list = anyoneBut(world, a).filter((o) => !intangible(o) && sightClear(world.stage, a, o));
+  return nearest(a, list.filter((o) => facing(a, o) <= f.halfAngle), f.range)
+    ?? nearest(a, list.filter((o) => o.role !== a.role), f.range);
+}
+
+// 味方に当てられた逃走者は、次のラウンドで仕返しに来る。仕返しを果たせば気が済む
+function resent(a, target) {
+  if (target.role === a.role) target.nextGrudge = a.id;
+  if (a.grudge === target.id) a.grudge = null;
+}
+
 const START = {
   punch(world, a, foul) {
     const f = FOULS.punch;
-    const target = nearest(a, enemiesOf(world, a).filter((o) => sightClear(world.stage, a, o)), f.range);
-    if (target) a.face = toward(a, target); // 射程内なら自動で向く
+    const target = punchTarget(world, a);
+    if (target) a.face = toward(a, target);
     if (target && vulnerable(target)) {
       disable(world, target, 'stun', f.stun);
+      // 殴った向きへ突き飛ばす。味方を鬼の側へ飛ばせば「身代わり」になる
+      target.motion = { kind: 'shoved', foul: null, dir: { ...a.face }, left: f.knockTime, speed: f.knock };
+      resent(a, target);
       succeed(world, foul, target);
     } else a.lock = { kind: 'stiff', left: f.missStiff };
     instant(world, a, foul);
@@ -133,28 +154,10 @@ const START = {
     if (near) a.face = toward(a, near);
     a.gesture.face = { ...a.face };
     for (const o of enemiesOf(world, a)) {
-      const off = Math.abs(angleDiff(Math.atan2(o.y - a.y, o.x - a.x), Math.atan2(a.face.y, a.face.x)));
-      if (dist(a, o) > f.range || off > f.halfAngle || intangible(o) || !sightClear(world.stage, a, o)) continue;
+      if (dist(a, o) > f.range || facing(a, o) > f.halfAngle || intangible(o) || !sightClear(world.stage, a, o)) continue;
       o.blind = f.blind;
       succeed(world, foul, o);
     }
-    instant(world, a, foul);
-  },
-  push(world, a, foul) {
-    const f = FOULS.push;
-    const oni = getOni(world);
-    const allies = world.actors.filter((o) => o !== a && o.role === 'runner' && !intangible(o) && (!o.isPlayer || a.grudge === o.id));
-    const ally = nearest(a, allies.filter((o) => a.grudge === o.id), f.range) ?? nearest(a, allies, f.range);
-    if (ally) {
-      stopMotion(world, ally);
-      ally.motion = { kind: 'shoved', foul: null, dir: toward(ally, oni), left: f.time, speed: f.speed };
-      ally.nextGrudge = a.id; // 次のラウンドで仕返しに来る
-      succeed(world, foul, ally);
-      const away = toward(oni, a);
-      a.motion = { kind: 'sprint', foul: null, dir: away, left: f.time, speed: f.speed };
-      a.gesture.face = toward(a, ally);
-      a.face = away;
-    } else a.lock = { kind: 'stiff', left: f.missStiff };
     instant(world, a, foul);
   },
   kick(world, a, foul) {
@@ -233,9 +236,10 @@ export function stepMotion(world, a, push, dt) {
   m.left -= dt;
   const f = FOULS[m.kind];
   const crashed = push.x * m.dir.x + push.y * m.dir.y < -0.5;
-  const strike = (lockKind, time) => {
-    const t = nearest(a, enemiesOf(world, a).filter(vulnerable), f.range);
+  const strike = (lockKind, time, list = enemiesOf(world, a)) => {
+    const t = nearest(a, list.filter(vulnerable), f.range);
     if (!t) return false;
+    resent(a, t);
     disable(world, t, lockKind, time);
     succeed(world, m.foul, t);
     return true;
@@ -249,7 +253,7 @@ export function stepMotion(world, a, push, dt) {
   switch (m.kind) {
     case 'slide':
     case 'slide2':
-      if (!m.foul.hit) strike('fall', f.stun);
+      strike('fall', f.stun, anyoneBut(world, a)); // 通り道にいた全員を転ばせる。成功は1回と数える
       if (crashed) crash('fall', f.wallFall);
       over ||= crashed;
       break;

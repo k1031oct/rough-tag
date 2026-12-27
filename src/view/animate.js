@@ -5,7 +5,7 @@ const { sin, cos, abs, min, max, PI, atan2, exp } = Math;
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - exp(-rate * dt));
 const turn = (from, to, rate, dt) => from + atan2(sin(to - from), cos(to - from)) * (1 - exp(-rate * dt));
 
-const QUICK = new Set(['slide', 'slide2', 'punch', 'reach', 'roll', 'dive', 'rocket', 'sand', 'push', 'kick']);
+const QUICK = new Set(['slide', 'slide2', 'punch', 'reach', 'roll', 'dive', 'rocket', 'sand', 'kick']);
 
 // 半透明にする（壁すり抜け中）。戻すときは元の不透明に直す
 function ghost(ch, on) {
@@ -77,8 +77,6 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
     Object.assign(p, { lean: -0.35, armX: [-2.2 + sin(t * 30) * 0.4, -2.2 - sin(t * 30) * 0.4], armZ: 0.9, legX: [sin(t * 40), -sin(t * 40)], headX: 0.3 });
   } else if (act === 'sand' || act === 'kick') { // 片足をけり上げる
     Object.assign(p, { lean: -0.3, armX: [0.7, -0.6], armZ: 0.9, legX: [-1.6, 0.25] });
-  } else if (act === 'push') {
-    Object.assign(p, { lean: 0.4, armX: [-1.5, -1.5], armZ: 0.12 });
   } else if (act === 'trap' || act === 'decoy' || act === 'cloud') { // しゃがんで置く
     Object.assign(p, { lift: -4, lean: 0.45, squash: 0.8, armX: [-0.9, -0.9], armZ: 0.3 });
   } else if (act === 'lure') { // 口に手を当てて呼ぶ
@@ -124,7 +122,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
   if (ch.tail) ch.tail.rotation.set(ch.lag * 0.16, sin(t * 3 + ch.stride * 0.5) * (0.16 + 0.16 * min(1, s)), 0);
   if (ch.cape) ch.cape.rotation.set(-1.05 + ch.lag * 0.85 + sin(t * 11) * 0.13 * min(1, s), sin(t * 7) * 0.2 * min(1, s) + 0.25, 0);
 
-  ch.setMood(down || wobble ? 'dizzy' : mood);
+  ch.setMood(down || wobble || act === 'shoved' ? 'dizzy' : mood);
   ch.horns.visible = oni;
 
   ch.glove.visible = punch > 0;

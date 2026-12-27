@@ -167,7 +167,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         x: at.x, y: at.y,
         face: out ? TO_CAMERA : g?.face ?? a.face,
         moving: a.moving, dashing: a.dashing,
-        act: out ? 'out' : a.motion && !(g?.kind === 'push') ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' ? g.kind : lock,
+        act: out ? 'out' : a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' ? g.kind : lock,
         punch: g && (g.kind === 'punch' || g.kind === 'reach') ? g.left / TUNE.gestureTime : 0,
         reach: g?.kind === 'reach' ? g.length ?? FOULS.reach.range : 62,
         oni: a.role === 'oni', wobble: a.wobble > 0 && !out, mood: moodOf(world, a, oni),

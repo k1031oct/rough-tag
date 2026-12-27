@@ -1,8 +1,9 @@
-// キーボードとタッチを、ロジックが受け取る { x, y, dash, special, common } にまとめる。
+// キーボードとタッチを、ロジックが受け取る { x, y, dash } と、押された犯則ボタン act にまとめる。
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'special', KeyE: 'common', KeyJ: 'common',
+  ShiftLeft: 'dash', ShiftRight: 'dash', 
+  KeyJ: 'foul0', KeyK: 'foul1', KeyL: 'foul2', KeyU: 'special',
 };
 
 export function createInput(touchRoot) {
@@ -78,7 +79,7 @@ export function createInput(touchRoot) {
       let x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       let y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
-      const out = { x, y, dash: held.has('dash'), special: pressed.has('special'), common: pressed.has('common') };
+      const out = { x, y, dash: held.has('dash'), act: ['special', 'foul0', 'foul1', 'foul2'].find((k) => pressed.has(k)) ?? null };
       pressed.clear();
       return out;
     },

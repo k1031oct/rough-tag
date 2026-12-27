@@ -28,7 +28,6 @@ export const SFX = {
   slide2: () => tone('sawtooth', 900, 220, 0.3, 0.07),
   slide: () => tone('sawtooth', 700, 180, 0.3, 0.06),
   sand: () => tone('sawtooth', 1800, 500, 0.16, 0.05),
-  push: () => tone('triangle', 200, 420, 0.14, 0.2),
   kick: () => tone('triangle', 320, 90, 0.16, 0.22),
   rocket: () => tone('sawtooth', 160, 900, 0.45, 0.07),
   trap: () => tone('sine', 420, 180, 0.16, 0.16),

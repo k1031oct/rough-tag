@@ -1,10 +1,10 @@
-import { FOULS, ONI_FOULS, RUNNER_FOULS, SPEC } from './logic/config.js';
+import { FOULS, ONI_FOULS, RUNNER_KIT, SPEC } from './logic/config.js';
 import { CHARACTERS, CHARACTER_IDS } from './logic/characters.js';
 import { createWorld, getPlayer, step, STEP } from './logic/world.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
-import { foulState } from './view/hud.js';
+import { KEYS, foulState, slotsOf } from './view/hud.js';
 import { unlockAudio } from './view/audio.js';
 import { requestAdBreak } from './view/platform.js';
 import { record, remember, save } from './view/save.js';
@@ -125,12 +125,16 @@ function showReady() {
   if (!over) {
     $('#oniFace').replaceChildren(face(match.nextOniId));
     $('#oniName').textContent = mode === 'oni' ? T.youOni : T.nextOni(T.names[match.nextOniId]);
-    const list = mode === 'oni' ? ONI_FOULS : RUNNER_FOULS;
-    common = list.includes(common) ? common : list.includes(save.lastCommon[mode]) ? save.lastCommon[mode] : list[0];
-    $('#fouls').replaceChildren(...list.map((kind) => {
-      const card = el('button', { className: 'card foul' },
-        el('b', { textContent: foulName(kind) }), el('span', { textContent: foulNote(kind) }),
+    // 逃げる側は共通犯則を3つとも使えるので、一覧を見せるだけ。鬼は1つ選ぶ
+    const pick = mode === 'oni';
+    $('#pickHead').textContent = T.chooseFoul[mode];
+    if (pick && !ONI_FOULS.includes(common)) common = ONI_FOULS.includes(save.lastCommon.oni) ? save.lastCommon.oni : ONI_FOULS[0];
+    const list = pick ? ONI_FOULS : [...RUNNER_KIT, CHARACTERS[match.playerId].signature];
+    $('#fouls').replaceChildren(...list.map((kind, i) => {
+      const card = el(pick ? 'button' : 'div', { className: 'card foul' },
+        el('b', {}, ...(pick || touch ? [] : [el('kbd', { textContent: KEYS[i] ?? 'U' })]), foulName(kind)), el('span', { textContent: foulNote(kind) }),
         el('em', { textContent: T.cost(FOULS[kind].stamina, FOULS[kind].infamy) }));
+      if (!pick) return card;
       card.dataset.foul = kind;
       card.setAttribute('aria-pressed', kind === common);
       card.onclick = () => {
@@ -149,7 +153,7 @@ function go() {
     showFinal();
     return;
   }
-  remember({ lastCommon: { ...save.lastCommon, [mode]: common } });
+  if (mode === 'oni') remember({ lastCommon: { ...save.lastCommon, oni: common } });
   world = startRound(match, common);
   renderer.reset(world);
   owed = 0;
@@ -244,14 +248,16 @@ function checkOrientation() {
 portrait.addEventListener('change', checkOrientation);
 
 // 状況に応じて変わる表示：タッチボタンの名前と待ち時間、砂で目がくらんだときのぼかし
-const buttons = { special: $('.act.special'), common: $('.act.common') };
+const foulButtons = [0, 1, 2].map((i) => $(`.act.foul${i}`));
 function syncControls() {
   const me = getPlayer(world);
   $('#game').classList.toggle('blind', me.blind > 0 && state !== 'final');
   if (!touch) return;
-  for (const slot in buttons) {
+  const slots = slotsOf(me);
+  foulButtons.forEach((b, i) => { b.hidden = i >= slots.length - 1; });
+  for (const [i, slot] of slots.entries()) {
     const f = foulState(world, me, slot);
-    const b = buttons[slot];
+    const b = slot === 'special' ? $('.act.special') : foulButtons[i];
     const name = foulName(f.kind);
     if (b.textContent !== name) b.textContent = name;
     b.classList.toggle('wait', !f.ready);
@@ -259,11 +265,13 @@ function syncControls() {
   }
 }
 
-// 入力の上下左右を、カメラから見た前後左右に直す（ロジックは場の座標だけを扱う）
+// 入力をロジックの形に直す：上下左右はカメラから見た前後左右、ボタンは今の立場で使える犯則
 function steer(i) {
   const a = renderer.heading();
   const [c, s] = [Math.cos(a), Math.sin(a)];
-  return { ...i, x: -i.y * c - i.x * s, y: -i.y * s + i.x * c };
+  const me = getPlayer(world);
+  const foul = i.act?.startsWith('foul') ? me.loadout[me.role]?.[Number(i.act[4])] ?? null : i.act;
+  return { x: -i.y * c - i.x * s, y: -i.y * s + i.x * c, dash: i.dash, foul };
 }
 
 let overFor = 0;

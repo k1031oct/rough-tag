@@ -1,7 +1,7 @@
 // 単純な状態遷移のAI。state: chase / wander / flee / lured / revenge
 import { FOULS, TUNE } from './config.js';
 import { clamp, dist, norm, pathClear, sightClear, steerPoint } from './geometry.js';
-import { canFoul, getOni, slotKind, taggable } from './fouls.js';
+import { canFoul, getOni, punchTarget, slotKind, taggable } from './fouls.js';
 import { canSee } from './referee.js';
 
 const THINK = 0.18;
@@ -13,13 +13,13 @@ export function createBrain(personality) {
 export function aiInput(world, a, dt) {
   const b = a.brain;
   b.think -= dt;
-  if (b.think > 0) return { ...b.input, common: false, special: false };
+  if (b.think > 0) return { ...b.input, foul: null };
   b.think = THINK * (0.8 + world.rng() * 0.4);
   if (a.motion?.kind === 'burrow' && a.role === 'runner') { // 地中：鬼に隙がなければ足元へ、あれば離れる
     const oni = getOni(world);
     const open = !oni.lock && oni.guard <= 0;
     const dir = norm(oni.x - a.x, oni.y - a.y);
-    return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, special: open && dist(a, oni) < 28 });
+    return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, foul: open && dist(a, oni) < 28 ? 'special' : null });
   }
   b.input = a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
   return b.input;
@@ -30,11 +30,14 @@ export function aiInput(world, a, dt) {
 function decideFoul(world, a, b, input, rules, ctx) {
   const will = b.aggression * (canSee(world, a) ? 1 - b.caution : 1);
   if (will <= 0) return;
-  for (const slot of world.rng() < 0.5 ? ['common', 'special'] : ['special', 'common']) {
-    if ((b.only && b.only !== slot) || !canFoul(world, a, slot)) continue; // only: 計測用に片方だけ使わせる
+  const slots = [...a.loadout[a.role], 'special'];
+  const from = Math.floor(world.rng() * slots.length);
+  for (let i = 0; i < slots.length; i++) {
+    const slot = slots[(from + i) % slots.length];
+    if ((b.only && b.only !== slot) || !canFoul(world, a, slot)) continue; // only: 計測用に1つだけ使わせる
     const plan = rules[slotKind(a, slot)]?.(ctx);
     if (!plan || world.rng() >= will * plan.p) continue;
-    Object.assign(input, plan.dir, { [slot]: true });
+    Object.assign(input, plan.dir, { foul: slot });
     return;
   }
 }
@@ -85,14 +88,16 @@ function chase(world, a, b) {
 const DIRS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), y: Math.sin((i * Math.PI) / 8) }));
 
 const RUNNER_RULES = {
-  punch: ({ d, open }) => open && d < FOULS.punch.range && { p: 1 },
+  punch: ({ d, to, open, ally, allyTo }) => {
+    if (open && d < FOULS.punch.range && !ally) return { p: 1, dir: to };
+    return ally && d < 170 && { p: ally.isPlayer ? 0.12 : 0.35, dir: allyTo }; // 目の前の味方を殴って、身代わりにする（プレイヤーは狙われすぎないよう控えめに）
+  },
   slide: ({ d, to, clear, away, open }) => {
     if (!open) return null;
     if (d > 45 && clear && d < 120) return { p: 0.35, dir: to }; // 正面から転ばせに行く
     return away && d < 120 && { p: 0.5 }; // 逃げる向きに滑って距離をかせぐ
   },
   sand: ({ d, clear, blind }) => clear && !blind && d < FOULS.sand.range - 15 && { p: 0.5 },
-  push: ({ d, ally }) => ally && d < 130 && { p: 0.6 },
   kick: ({ d, clear }) => clear && d > 45 && d < 230 && { p: 0.5 },
   burrow: ({ d }) => d < 80 && { p: 0.7 },
   decoy: ({ d }) => d < 190 && { p: 0.3 },
@@ -111,16 +116,16 @@ function run(world, a, b) {
     const p = steerPoint(world.stage, a, a.lured, TUNE.radius);
     return dist(a, a.lured) > 20 ? { ...norm(p.x - a.x, p.y - a.y), dash: false } : { x: 0, y: 0, dash: false };
   }
-  // 前のラウンドの仕返し：鬼が遠いうちは、うらみの相手にまとわりついて押しにかかる
+  // 前のラウンドの仕返し：鬼が遠いうちは、うらみの相手にまとわりついて殴りにかかる
   const foe = a.grudge && world.actors.find((o) => o.id === a.grudge && o.role === 'runner');
   if (foe && real > 110 && real < 420) {
     b.state = 'revenge';
     const p = steerPoint(world.stage, a, foe, TUNE.radius);
-    const near = dist(a, foe) < FOULS.push.range - 8;
-    return {
-      ...(near ? { x: 0, y: 0 } : norm(p.x - a.x, p.y - a.y)), dash: false,
-      common: near && dist(foe, oni) < 240 && canFoul(world, a, 'common') && world.rng() < 0.5,
-    };
+    const near = dist(a, foe) < FOULS.punch.range - 8;
+    if (near && dist(foe, oni) < 240 && !foe.lock && foe.guard <= 0 && canFoul(world, a, 'punch') && world.rng() < 0.5) {
+      return { ...norm(foe.x - a.x, foe.y - a.y), dash: false, foul: 'punch' };
+    }
+    return { ...(near ? { x: 0, y: 0 } : norm(p.x - a.x, p.y - a.y)), dash: false };
   }
   // 鬼が置いた葉っぱ人形も、本物の鬼と見分けがつかない
   let threat = oni;
@@ -161,6 +166,8 @@ function run(world, a, b) {
     dash: d < 130 && !oni.lock && (a.stamina > 40 || d < 60),
   };
   if (!oni.lock && real < 240) {
+    const hit = punchTarget(world, a);
+    const ally = hit && hit !== oni && !hit.lock && hit.guard <= 0 ? hit : null;
     decideFoul(world, a, b, input, RUNNER_RULES, {
       d: real,
       to: norm(oni.x - a.x, oni.y - a.y),
@@ -168,7 +175,8 @@ function run(world, a, b) {
       blind: oni.blind > 0,
       clear: pathClear(world.stage, a, oni, TUNE.radius),
       away: pathClear(world.stage, a, { x: a.x + dir.x * 170, y: a.y + dir.y * 170 }, TUNE.radius),
-      ally: world.actors.some((o) => o !== a && o.role === 'runner' && !o.isPlayer && dist(a, o) < FOULS.push.range),
+      ally,
+      allyTo: ally ? norm(hit.x - a.x, hit.y - a.y) : null,
     });
   }
   return input;
