@@ -1,7 +1,7 @@
-// 単純な状態遷移のAI。state: chase / wander / flee
-import { SPEC, TUNE } from './config.js';
+// 単純な状態遷移のAI。state: chase / wander / flee / lured / revenge
+import { FOULS, TUNE } from './config.js';
 import { clamp, dist, norm, pathClear, sightClear, steerPoint } from './geometry.js';
-import { canFoul } from './fouls.js';
+import { canFoul, getOni, slotKind, taggable } from './fouls.js';
 import { canSee } from './referee.js';
 
 const THINK = 0.18;
@@ -13,36 +13,119 @@ export function createBrain(personality) {
 export function aiInput(world, a, dt) {
   const b = a.brain;
   b.think -= dt;
-  if (b.think > 0) return { ...b.input, punch: false, slide: false };
+  if (b.think > 0) return { ...b.input, common: false, special: false };
   b.think = THINK * (0.8 + world.rng() * 0.4);
+  if (a.motion?.kind === 'burrow' && a.role === 'runner') { // 地中：鬼に隙がなければ足元へ、あれば離れる
+    const oni = getOni(world);
+    const open = !oni.lock && oni.guard <= 0;
+    const dir = norm(oni.x - a.x, oni.y - a.y);
+    return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, special: open && dist(a, oni) < 28 });
+  }
   b.input = a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
   return b.input;
 }
+
+// 犯則判断：使える犯則が今の状況に合っていれば、性格に応じた率で踏み切る。
+// ホー先生に見られている間は、慎重な性格ほど我慢する。
+function decideFoul(world, a, b, input, rules, ctx) {
+  const will = b.aggression * (canSee(world, a) ? 1 - b.caution : 1);
+  if (will <= 0) return;
+  for (const slot of world.rng() < 0.5 ? ['common', 'special'] : ['special', 'common']) {
+    if ((b.only && b.only !== slot) || !canFoul(world, a, slot)) continue; // only: 計測用に片方だけ使わせる
+    const plan = rules[slotKind(a, slot)]?.(ctx);
+    if (!plan || world.rng() >= will * plan.p) continue;
+    Object.assign(input, plan.dir, { [slot]: true });
+    return;
+  }
+}
+
+const ONI_RULES = {
+  rocket: ({ d, to, clear }) => clear && d > 45 && d < 210 && { p: 0.5, dir: to },
+  trap: ({ d }) => d < 260 && { p: 0.1 },
+  phase: ({ d, to, clear }) => !clear && d < 200 && { p: 0.5, dir: to },
+  lure: ({ d }) => d > 170 && d < 280 && { p: 0.25 },
+  reach: ({ d, clear }) => clear && d < FOULS.reach.range - 6 && { p: 0.7 },
+  burrow: ({ d }) => d > 70 && d < 200 && { p: 0.15 },
+  double: ({ d, to, clear }) => clear && d < 170 && { p: 0.35, dir: to },
+  slide2: ({ d, to, clear }) => clear && d < 170 && { p: 0.5, dir: to },
+  decoy: ({ d }) => d < 220 && { p: 0.06 },
+  roll: ({ d, to, clear }) => clear && d < 150 && { p: 0.4, dir: to },
+  cloud: ({ d }) => d < 60 && { p: 0.3 },
+  dive: ({ d, clear }) => clear && d < 190 && { p: 0.35 },
+};
 
 function chase(world, a, b) {
   b.state = 'chase';
   let target = null;
   let best = Infinity;
-  for (const o of world.actors) {
-    if (o.role !== 'runner' || (o.id === world.lastOniId && world.noTagBack > 0)) continue;
-    const cost = dist(a, o) - (o.id === b.targetId ? 60 : 0) - (o.lock ? 80 : 0);
+  for (const o of taggable(world)) {
+    const cost = dist(a, o) - (o.id === b.targetId ? 60 : 0) - (o.lock ? 80 : 0) - (o.id === a.grudge ? 150 : 0);
     if (cost < best) {
       best = cost;
       target = o;
     }
   }
+  // 葉っぱ人形が近くにあれば、本人だと思って追う
+  const decoy = world.decoys.find((d) => d.side === 'runner' && dist(a, d) < FOULS.decoy.range);
+  if (decoy) target = decoy;
   if (!target) return { x: 0, y: 0, dash: false };
   b.targetId = target.id;
-  const p = steerPoint(world.stage, a, target, TUNE.radius);
+  const to = norm(target.x - a.x, target.y - a.y);
   const d = dist(a, target);
-  return { ...norm(p.x - a.x, p.y - a.y), dash: d < 160 && (a.stamina > 60 || (a.dashing && a.stamina > 5)) };
+  if (a.blind > 0) { // 砂で見えない：見当違いの方へふらつく
+    const t = Math.atan2(to.y, to.x) + (world.rng() - 0.5) * 3.4;
+    return { x: Math.cos(t) * 0.7, y: Math.sin(t) * 0.7, dash: false };
+  }
+  const p = steerPoint(world.stage, a, target, TUNE.radius);
+  const input = { ...norm(p.x - a.x, p.y - a.y), dash: d < 160 && (a.stamina > 60 || (a.dashing && a.stamina > 5)) };
+  if (!decoy && !target.lock) decideFoul(world, a, b, input, ONI_RULES, { d, to, clear: pathClear(world.stage, a, target, TUNE.radius - 1) });
+  return input;
 }
 
 const DIRS = Array.from({ length: 16 }, (_, i) => ({ x: Math.cos((i * Math.PI) / 8), y: Math.sin((i * Math.PI) / 8) }));
 
+const RUNNER_RULES = {
+  punch: ({ d, open }) => open && d < FOULS.punch.range && { p: 1 },
+  slide: ({ d, to, clear, away, open }) => {
+    if (!open) return null;
+    if (d > 45 && clear && d < 120) return { p: 0.35, dir: to }; // 正面から転ばせに行く
+    return away && d < 120 && { p: 0.5 }; // 逃げる向きに滑って距離をかせぐ
+  },
+  sand: ({ d, clear, blind }) => clear && !blind && d < FOULS.sand.range - 15 && { p: 0.5 },
+  push: ({ d, ally }) => ally && d < 130 && { p: 0.6 },
+  kick: ({ d, clear }) => clear && d > 45 && d < 230 && { p: 0.5 },
+  burrow: ({ d }) => d < 80 && { p: 0.7 },
+  decoy: ({ d }) => d < 190 && { p: 0.3 },
+  roll: ({ d, to, clear, open }) => open && clear && d < 125 && { p: 0.6, dir: to },
+  cloud: ({ d }) => d < 100 && { p: 0.4 },
+  dive: ({ d, clear, open }) => open && clear && d < 150 && { p: 0.4 },
+};
+RUNNER_RULES.double = RUNNER_RULES.slide;
+RUNNER_RULES.slide2 = RUNNER_RULES.slide;
+
 function run(world, a, b) {
-  const oni = world.actors.find((o) => o.role === 'oni');
-  const d = dist(a, oni);
+  const oni = getOni(world);
+  const real = dist(a, oni);
+  if (a.lured && real > FOULS.lure.giveUp) { // 助けを呼ぶ声にだまされて寄っていく
+    b.state = 'lured';
+    const p = steerPoint(world.stage, a, a.lured, TUNE.radius);
+    return dist(a, a.lured) > 20 ? { ...norm(p.x - a.x, p.y - a.y), dash: false } : { x: 0, y: 0, dash: false };
+  }
+  // 前のラウンドの仕返し：鬼が遠いうちは、うらみの相手にまとわりついて押しにかかる
+  const foe = a.grudge && world.actors.find((o) => o.id === a.grudge && o.role === 'runner');
+  if (foe && real > 110 && real < 420) {
+    b.state = 'revenge';
+    const p = steerPoint(world.stage, a, foe, TUNE.radius);
+    const near = dist(a, foe) < FOULS.push.range - 8;
+    return {
+      ...(near ? { x: 0, y: 0 } : norm(p.x - a.x, p.y - a.y)), dash: false,
+      common: near && dist(foe, oni) < 240 && canFoul(world, a, 'common') && world.rng() < 0.5,
+    };
+  }
+  // 鬼が置いた葉っぱ人形も、本物の鬼と見分けがつかない
+  let threat = oni;
+  for (const q of world.decoys) if (q.side === 'oni' && dist(a, q) < dist(a, threat)) threat = q;
+  const d = dist(a, threat);
   b.state = d < 260 ? 'flee' : 'wander';
   const area = world.stage.bounds;
   let dir = DIRS[0];
@@ -58,11 +141,12 @@ function run(world, a, b) {
       const edge = Math.min(p.x - area.x, area.x + area.w - p.x, p.y - area.y, area.y + area.h - p.y);
       s -= clamp((80 - edge) / 80, 0, 1) * 0.35;
       if (!pathClear(world.stage, a, p, TUNE.radius - 1)) s -= reach < 100 ? 0.8 : 0.3;
+      for (const t of world.traps) if (reach < 100 && dist(p, t) < 40) s -= 0.4;
       if (b.state === 'flee') {
         // 途中で鬼に最も近づく距離も見て、鬼の脇へ突っ込むのを避ける
         const mid = { x: (a.x + p.x) / 2, y: (a.y + p.y) / 2 };
-        s += Math.min(dist(p, oni) - d, 1.5 * (dist(mid, oni) - d) + 30) / reach * 0.8;
-        if (!sightClear(world.stage, p, oni)) s += 0.15;
+        s += Math.min(dist(p, threat) - d, 1.5 * (dist(mid, threat) - d) + 30) / reach * 0.8;
+        if (!sightClear(world.stage, p, threat)) s += 0.15;
       }
     }
     if (s > best) {
@@ -74,20 +158,18 @@ function run(world, a, b) {
   const input = {
     x: lazy ? 0 : dir.x,
     y: lazy ? 0 : dir.y,
-    dash: d < 130 && !oni.lock && (a.stamina > SPEC.punch.stamina + 10 || d < 60),
-    punch: false,
-    slide: false,
+    dash: d < 130 && !oni.lock && (a.stamina > 40 || d < 60),
   };
-  // 犯則判断：ホー先生に見られている間は、慎重な性格ほど我慢する
-  if (!oni.lock && oni.guard <= 0 && d < 120) {
-    const will = b.aggression * (canSee(world, a) ? 1 - b.caution : 1);
-    if (d < TUNE.punchRange && canFoul(world, a, 'punch')) input.punch = world.rng() < will;
-    else if (d > 45 && canFoul(world, a, 'slide') && pathClear(world.stage, a, oni, TUNE.radius) && world.rng() < will * 0.35) {
-      Object.assign(input, norm(oni.x - a.x, oni.y - a.y), { slide: true }); // 正面から転ばせに行く
-    } else if (canFoul(world, a, 'slide') && world.rng() < will * 0.5
-      && pathClear(world.stage, a, { x: a.x + dir.x * 170, y: a.y + dir.y * 170 }, TUNE.radius)) {
-      input.slide = true; // 逃げる向きに滑って距離をかせぐ
-    }
+  if (!oni.lock && real < 240) {
+    decideFoul(world, a, b, input, RUNNER_RULES, {
+      d: real,
+      to: norm(oni.x - a.x, oni.y - a.y),
+      open: oni.guard <= 0,
+      blind: oni.blind > 0,
+      clear: pathClear(world.stage, a, oni, TUNE.radius),
+      away: pathClear(world.stage, a, { x: a.x + dir.x * 170, y: a.y + dir.y * 170 }, TUNE.radius),
+      ally: world.actors.some((o) => o !== a && o.role === 'runner' && !o.isPlayer && dist(a, o) < FOULS.push.range),
+    });
   }
   return input;
 }

@@ -11,10 +11,11 @@ export function norm(x, y) {
 export function segRect(a, b, r, pad = 0) {
   let t0 = 0;
   let t1 = 1;
-  for (const [p, d, lo, hi] of [
-    [a.x, b.x - a.x, r.x - pad, r.x + r.w + pad],
-    [a.y, b.y - a.y, r.y - pad, r.y + r.h + pad],
-  ]) {
+  for (let axis = 0; axis < 2; axis++) {
+    const p = axis ? a.y : a.x;
+    const d = axis ? b.y - a.y : b.x - a.x;
+    const lo = (axis ? r.y : r.x) - pad;
+    const hi = (axis ? r.y + r.h : r.x + r.w) + pad;
     if (Math.abs(d) < 1e-9) {
       if (p <= lo || p >= hi) return null;
       continue;
@@ -41,6 +42,7 @@ export function resolveCollision(stage, c, r) {
   let nx = 0;
   let ny = 0;
   for (const o of stage.obstacles) {
+    if (c.x < o.x - r || c.x > o.x + o.w + r || c.y < o.y - r || c.y > o.y + o.h + r) continue;
     const px = clamp(c.x, o.x, o.x + o.w);
     const py = clamp(c.y, o.y, o.y + o.h);
     let dx = c.x - px;

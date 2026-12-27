@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
-import { REFEREE, SPEC, TUNE } from '../src/logic/config.js';
+import { FOULS, REFEREE, SPEC, TUNE } from '../src/logic/config.js';
 import { canSee, stepInfamy, witness } from '../src/logic/referee.js';
-import { punch } from '../src/logic/fouls.js';
+import { useFoul } from '../src/logic/fouls.js';
 import { pathClear } from '../src/logic/geometry.js';
 import { SCHOOLYARD } from '../src/logic/stages.js';
 
@@ -29,10 +29,10 @@ const run = (w, sec, input = idle) => { for (let t = 0; t < sec - 1e-9; t += STE
 
 test('パンチ命中：鬼が2秒スタン、スタミナ30消費、視界外なら悪名なし', () => {
   const { w, me, oni } = arena();
-  punch(w, me);
+  useFoul(w, me, 'common');
   assert.deepEqual(oni.lock, { kind: 'stun', left: 2 });
   assert.equal(me.stamina, 70);
-  assert.equal(me.cooldown.punch, 3);
+  assert.equal(me.cooldown.common, 3);
   assert.equal(me.infamy, 0);
   assert.equal(me.stats.unseenFouls, 1);
 });
@@ -40,7 +40,7 @@ test('パンチ命中：鬼が2秒スタン、スタミナ30消費、視界外�
 test('パンチ空振り：0.4秒硬直。見られていれば空振りでも悪名+35', () => {
   const { w, me, oni } = arena({ seen: true });
   oni.x = 800;
-  punch(w, me);
+  useFoul(w, me, 'common');
   assert.deepEqual(me.lock, { kind: 'stiff', left: 0.4 });
   assert.equal(me.infamy, 35);
   assert.equal(oni.lock, null);
@@ -50,31 +50,31 @@ test('スライディング：鬼を1.5秒転倒させる。曲がれず、壁�
   const { w, me, oni } = arena();
   oni.x = 600;
   me.face = { x: 1, y: 0 };
-  step(w, { x: 0, y: 0, slide: true });
+  step(w, { x: 0, y: 0, special: true });
   assert.equal(me.stamina, 75);
   let peak = 0;
   for (let i = 0; i < 40; i++) {
     step(w, { x: 0, y: 1 });
-    if (me.slide) assert.equal(me.y, 400);
+    if (me.motion) assert.equal(me.y, 400);
     if (oni.lock) peak = Math.max(peak, oni.lock.left);
-    if (!me.slide) break;
+    if (!me.motion) break;
   }
   assert.ok(peak > 1.4 && oni.lock.kind === 'fall');
 
   const b = arena();
   b.me.x = b.w.stage.bounds.x + 40;
   b.me.face = { x: -1, y: 0 };
-  step(b.w, { x: 0, y: 0, slide: true });
+  step(b.w, { x: 0, y: 0, special: true });
   run(b.w, 0.2);
   assert.equal(b.me.lock?.kind, 'fall');
-  assert.ok(b.me.lock.left <= SPEC.slide.wallFall);
+  assert.ok(b.me.lock.left <= FOULS.slide.wallFall);
 });
 
 test('スライディングは目撃されると悪名+30（1回だけ）', () => {
   const { w, me, oni } = arena({ seen: true });
   oni.x = 850;
   let n = 0;
-  step(w, { x: 0, y: 0, slide: true });
+  step(w, { x: 0, y: 0, special: true });
   for (let i = 0; i < 40; i++) {
     n += w.events.filter((e) => e.type === 'witness').length;
     step(w, idle);

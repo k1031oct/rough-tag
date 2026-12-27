@@ -1,0 +1,53 @@
+// 1プレイ＝3ラウンドの進行、星評価、わるだくみポイント。
+import { SCORE, SPEC } from './config.js';
+import { CHARACTER_IDS } from './characters.js';
+import { createWorld } from './world.js';
+
+export function createMatch({ mode, playerId, rng = Math.random }) {
+  const match = { mode, playerId, rng, results: [], grudges: {}, nextOniId: null };
+  drawOni(match);
+  return match;
+}
+
+// 次のラウンドの最初の鬼。にげろモードではプレイヤー以外から選び、続けて同じ鬼にはしない
+function drawOni(match) {
+  if (match.mode === 'oni') {
+    match.nextOniId = match.playerId;
+    return;
+  }
+  const pool = CHARACTER_IDS.filter((id) => id !== match.playerId && id !== match.nextOniId);
+  match.nextOniId = pool[Math.floor(match.rng() * pool.length)];
+}
+
+export const isMatchOver = (match) => match.results.length >= SPEC.rounds;
+
+export function startRound(match, common) {
+  return createWorld({
+    seed: Math.floor(match.rng() * 2 ** 32), mode: match.mode, playerId: match.playerId,
+    oniId: match.nextOniId, common, grudges: match.grudges,
+  });
+}
+
+export function endRound(match, result) {
+  match.results.push(result);
+  match.grudges = result.grudges;
+  drawOni(match);
+}
+
+export function evaluate(match) {
+  const sum = (k) => match.results.reduce((n, r) => n + r[k], 0);
+  const t = { fouls: sum('fouls'), unseenFouls: sum('unseenFouls'), penalties: sum('penalties') };
+  const run = match.mode === 'run';
+  const won = match.results.filter((r) => r.outcome === (run ? 'escaped' : 'sweep')).length;
+  const caught = sum('caught');
+  const rounds = run ? won : match.results.reduce((n, r) => n + r.caught / r.runners, 0);
+  const value = rounds * SCORE.roundWeight + Math.min(t.fouls, SCORE.foulCap) * SCORE.foul
+    + Math.min(t.unseenFouls, SCORE.foulCap) * SCORE.unseen - t.penalties * SCORE.penalty;
+  const stars = value >= SCORE.star3 ? 3 : value >= SCORE.star2 ? 2 : 1;
+  const base = run
+    ? won * SCORE.escapePoints + sum('survived') * SCORE.perSecond
+    : caught * SCORE.catchPoints + won * SCORE.sweepPoints + sum('timeLeft') * SCORE.perSecond;
+  const points = Math.max(0, Math.round(base + t.fouls * SCORE.foulPoints + t.unseenFouls * SCORE.unseenPoints
+    - t.penalties * SCORE.penaltyPoints + stars * SCORE.starPoints));
+  return { ...t, won, caught, value, stars, points };
+}

@@ -1,5 +1,5 @@
 // ホー先生（巡回・視界・目撃）と悪名メーター・ペナルティ。
-import { REFEREE as R, SPEC, TUNE } from './config.js';
+import { FOULS, REFEREE as R, SPEC, TUNE } from './config.js';
 import { angleDiff, clamp, dist, norm, resolveCollision, sightClear, steerPoint } from './geometry.js';
 
 export function createReferee(stage) {
@@ -7,12 +7,13 @@ export function createReferee(stage) {
   return { x, y, waypoint: 1, heading: Math.PI / 2, view: Math.PI / 2, markedId: null, markLeft: 0, clock: 0 };
 }
 
-export function canSee(world, p) {
+// flying: 飛んでいるキャラは背の高い障害物ごしにも見える
+export function canSee(world, p, flying = false) {
   const h = world.referee;
   const d = dist(h, p);
   if (d > R.viewRange) return false;
   if (d > 1 && Math.abs(angleDiff(Math.atan2(p.y - h.y, p.x - h.x), h.view)) > R.viewHalfAngle) return false;
-  return sightClear(world.stage, h, p);
+  return flying || sightClear(world.stage, h, p);
 }
 
 export function stepReferee(world, dt) {
@@ -41,7 +42,9 @@ export function stepReferee(world, dt) {
   resolveCollision(world.stage, h, TUNE.radius);
   if (speed && (dir.x || dir.y)) h.heading = Math.atan2(dir.y, dir.x);
 
-  const want = marked
+  // 葉っぱ人形が見えているあいだは、マーク中でもそちらに気を取られる
+  const decoy = world.decoys.find((d) => dist(h, d) < R.viewRange && sightClear(world.stage, h, d));
+  const want = decoy ? Math.atan2(decoy.y - h.y, decoy.x - h.x) : marked
     ? Math.atan2(marked.y - h.y, marked.x - h.x)
     : scanCenter(world) + Math.sin(h.clock * R.scanFreq) * R.scanSwing;
   h.view += clamp(angleDiff(want, h.view), -R.turnRate * dt, R.turnRate * dt);
@@ -68,15 +71,19 @@ export function stepInfamy(actor, dt) {
 
 // 実行中の犯則が視界内なら目撃扱いにする。1回の犯則につき目撃は1度だけ。
 export function witness(world, actor, foul) {
-  if (foul.seen || !canSee(world, actor)) return;
+  if (foul.seen || !canSee(world, actor, foul.kind === 'dive')) return;
   foul.seen = true;
-  actor.infamy = Math.min(SPEC.infamyMax, actor.infamy + SPEC[foul.kind].infamy);
+  addInfamy(world, actor, FOULS[foul.kind].infamy, true);
+}
+
+export function addInfamy(world, actor, amount, seen) {
+  actor.infamy = Math.min(SPEC.infamyMax, actor.infamy + amount);
   actor.infamyHold = SPEC.infamyDecayDelay;
-  world.events.push({ type: 'witness', id: actor.id, amount: SPEC[foul.kind].infamy });
+  world.events.push({ type: seen ? 'witness' : 'rumor', id: actor.id, amount });
   if (actor.infamy >= SPEC.penaltyAt) {
     actor.infamy = SPEC.penaltyReset;
     actor.lock = { kind: 'penalty', left: SPEC.penaltyTime };
-    actor.slide = null;
+    actor.motion = null;
     actor.stats.penalties += 1;
     if (world.referee.markedId === actor.id) clearMark(world);
     world.events.push({ type: 'penalty', id: actor.id });
