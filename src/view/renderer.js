@@ -202,7 +202,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     });
     // 背の低い画面では文字の場所を優先する（#cast の高さと揃える）
     const tall = innerHeight >= 600;
-    const width = camera.aspect < 1 ? 7.6 : (tall ? 6.2 : 8.4) * camera.aspect;
+    const width = (tall ? 6.2 : 8.4) * camera.aspect;
     showcase(SPOT.x, SPOT.z, SPOT.gap * width, tall ? 0.34 : 0.56);
   }
 

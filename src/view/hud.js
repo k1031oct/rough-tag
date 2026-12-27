@@ -1,4 +1,4 @@
-// 3D画面の上に重ねる2D表示：ゲージ、残り時間、名札、吹き出し、画面外の矢印。
+// 3D画面の上に重ねる2D表示：ゲージ、残り時間、名札、吹き出し。
 import { FOULS, SPEC } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
 import { slotKind, canFoul } from '../logic/fouls.js';
@@ -94,14 +94,6 @@ export function createHud(canvas) {
     c.globalAlpha = 1;
   }
 
-  // 画面外にいる相手の方向
-  function pointer(p, label, color) {
-    const x = Math.max(34, Math.min(W - 34, p.x));
-    const y = Math.max(96, Math.min(H - 30, p.y));
-    if (Math.abs(x - p.x) < 20 && Math.abs(y - p.y) < 40) return;
-    pill(x, y, p.x < x ? `◀ ${label}` : p.x > x ? `${label} ▶` : label, color);
-  }
-
   return {
     barRatio: () => 44 / H,
     resize(w, h, dpr) {
@@ -125,13 +117,12 @@ export function createHud(canvas) {
         const p = at(a.id, 84);
         if (a.role === 'oni') {
           pill(p.x, p.y - 8, T.it, '#e02f3c');
-          if (!a.isPlayer) pointer(p, T.it, '#e02f3c');
         }
         if (a.isPlayer) {
           const up = a.role === 'oni' ? 24 : 0;
           text(T.you, p.x, p.y - 14 - up, 14, '#fff');
           if (!up) text('▼', p.x, p.y, 13, '#fff');
-        } else if (world.mode === 'oni') pointer(p, T.names[a.id], '#4d5f8f');
+        }
         if (a.infamy > 0 && !a.isPlayer) {
           const f = at(a.id, 0);
           block(f.x - 17, f.y + 12, 34, 6, INK);
@@ -139,7 +130,6 @@ export function createHud(canvas) {
         }
         if (world.referee.markedId === a.id) text('!', p.x + 30, p.y + 14, 28, '#ff5a45', 'center', '#fff');
       }
-      pointer(at('hoo', 60), T.hoo, '#2f6b4f');
       for (const f of floats) {
         const p = at(f.id, 94);
         c.globalAlpha = Math.min(1, (1 - f.age / f.life) * 2);

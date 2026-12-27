@@ -215,6 +215,7 @@ function moveFocus([dx, dy]) {
   best?.focus();
 }
 addEventListener('keydown', (e) => {
+  if (portrait.matches) return;
   if (state !== 'play' && ARROWS[e.code]) {
     e.preventDefault();
     moveFocus(ARROWS[e.code]);
@@ -226,6 +227,22 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
+
+// 縦向きでは遊べない：案内（#rotate）を出し、遊んでいる途中なら一時停止する。
+// 横向きに戻すと一時停止の画面になり、「つづける」で再開できる
+const portrait = matchMedia('(orientation: portrait)');
+$('#rotateMsg').textContent = touch ? T.rotate : T.widen;
+let focusBefore = null;
+function checkOrientation() {
+  const tall = portrait.matches;
+  if (tall) {
+    if (state === 'play') show('pause');
+    focusBefore = document.activeElement;
+  }
+  for (const e of $$('body > :not(#rotate, script)')) e.inert = tall;
+  if (!tall) focusBefore?.focus({ preventScroll: true });
+}
+portrait.addEventListener('change', checkOrientation);
 
 // 状況に応じて変わる表示：タッチボタンの名前と待ち時間、砂で目がくらんだときのぼかし
 const buttons = { special: $('.act.special'), common: $('.act.common') };
@@ -268,6 +285,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 show('title');
+checkOrientation();
 requestAnimationFrame(frame);
 
 // 動作確認用（?debug のときだけ）

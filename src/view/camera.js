@@ -1,9 +1,8 @@
-// 斜め見下ろしのカメラ。横長の画面ではアリーナ全体を収め、ごくゆるくプレイヤーを追う。
-// 縦長の画面では全体を収めるとキャラが小さすぎるため、寄せて追いかける。
+// 斜め見下ろしのカメラ。常にアリーナ全体を収め、ごくゆるくプレイヤーを追う。
+// 縦向きの画面では遊べない（main.js が横向きの案内を出す）ので、寄せて追う表示は持たない。
 import * as THREE from 'three';
 
 const PITCH = (58 * Math.PI) / 180;
-const MIN_ASPECT = 1.35; // これより縦長なら寄せる
 
 export function createCamera(bounds) {
   const camera = new THREE.PerspectiveCamera(17, 16 / 9, 300, 6000);
@@ -11,7 +10,6 @@ export function createCamera(bounds) {
   const look = { x: 0, z: 0 }; // 中心からのずれ
   let distance = 1800;
   let baseZ = 0;
-  let span = 1; // 画面に収めるアリーナの横幅の割合
 
   function place(x, z, pitch = PITCH) {
     camera.position.set(x, Math.sin(pitch) * distance, z + Math.cos(pitch) * distance);
@@ -23,8 +21,7 @@ export function createCamera(bounds) {
   function fit(aspect, hud) {
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
-    span = Math.min(1, aspect / MIN_ASPECT);
-    const halfW = (bounds.w / 2 + 10) * span;
+    const halfW = bounds.w / 2 + 10;
     const top = 1 - hud * 2;
     const v = new THREE.Vector3();
     baseZ = 0;
@@ -48,8 +45,7 @@ export function createCamera(bounds) {
   }
 
   function follow(target, dt) {
-    const slack = (bounds.w / 2) * (1 - span);
-    const gx = span < 1 ? Math.max(-slack, Math.min(slack, target.x - center.x)) : (target.x - center.x) * 0.02;
+    const gx = (target.x - center.x) * 0.02;
     const gz = (target.y - center.z) * 0.02;
     const k = Math.min(1, dt * 3);
     look.x += (gx - look.x) * k;
