@@ -6,7 +6,6 @@ const ease = (from, to, rate, dt) => from + (to - from) * (1 - exp(-rate * dt));
 const turn = (from, to, rate, dt) => from + atan2(sin(to - from), cos(to - from)) * (1 - exp(-rate * dt));
 
 const QUICK = new Set(['slide', 'slide2', 'punch', 'reach', 'roll', 'dive', 'rocket', 'sand', 'push', 'kick']);
-const SLY = new Set([...QUICK, 'stiff', 'phase', 'trap', 'lure', 'decoy', 'cloud', 'sprint']);
 
 // 半透明にする（壁すり抜け中）。戻すときは元の不透明に直す
 function ghost(ch, on) {
@@ -14,15 +13,16 @@ function ghost(ch, on) {
   ch.ghost = on;
   ch.root.traverse((o) => {
     if (!o.material) return;
-    o.material.transparent = on;
+    o.material.userData.clear ??= o.material.transparent;
+    o.material.transparent = on || o.material.userData.clear;
     o.material.opacity = on ? 0.4 : 1;
     o.material.needsUpdate = true;
   });
 }
 
 // face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out
-// punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か
-export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false }, dt) {
+// punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
+export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, mood = 'normal' }, dt) {
   ch.t += dt;
   const t = ch.t;
   if (act === 'slide2') act = 'slide';
@@ -106,8 +106,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
   ch.body.rotation.x = ease(ch.body.rotation.x, p.lean, r, dt);
   ch.body.rotation.z = ease(ch.body.rotation.z, p.roll, r, dt);
   ch.body.scale.set(1 / Math.sqrt(p.squash), p.squash, 1 / Math.sqrt(p.squash));
-  // カメラが上から見るので、顔が見えるよう常に少し見上げる
-  ch.head.rotation.x = ease(ch.head.rotation.x, p.headX - 0.32, 14, dt);
+  ch.head.rotation.x = ease(ch.head.rotation.x, p.headX - 0.1, 14, dt);
   ch.head.rotation.z = ease(ch.head.rotation.z, p.headZ, 14, dt);
   ch.arms.forEach((a, i) => {
     const side = i ? -1 : 1;
@@ -125,8 +124,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
   if (ch.tail) ch.tail.rotation.set(ch.lag * 0.16, sin(t * 3 + ch.stride * 0.5) * (0.16 + 0.16 * min(1, s)), 0);
   if (ch.cape) ch.cape.rotation.set(-1.05 + ch.lag * 0.85 + sin(t * 11) * 0.13 * min(1, s), sin(t * 7) * 0.2 * min(1, s) + 0.25, 0);
 
-  const mood = down || wobble ? 'dizzy' : SLY.has(act) ? 'foul' : 'normal';
-  for (const k in ch.face) ch.face[k].visible = k === mood;
+  ch.setMood(down || wobble ? 'dizzy' : mood);
   ch.horns.visible = oni;
 
   ch.glove.visible = punch > 0;

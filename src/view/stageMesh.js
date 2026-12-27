@@ -2,22 +2,8 @@
 // 障害物の足元は当たり判定の矩形と一致させ、tall のものはホー先生の目より高くする。
 import * as THREE from 'three';
 import { createRng } from '../logic/rng.js';
-import { fuzzMaterial, gloss, matte } from './materials.js';
+import { coat, gloss, matte } from './materials.js';
 import { ball, box, merge, ring, tube, cone } from './shapes.js';
-
-export function fuzzMesh(geometry, options, quality) {
-  const mesh = new THREE.InstancedMesh(geometry, fuzzMaterial({ ...options, layers: quality.layers }), quality.maxLayers);
-  const id = new THREE.Matrix4();
-  for (let i = 0; i < quality.maxLayers; i++) mesh.setMatrixAt(i, id);
-  mesh.frustumCulled = false;
-  mesh.castShadow = mesh.receiveShadow = true;
-  // 影は1層分だけ描く
-  mesh.onBeforeShadow = () => { mesh.count = 1; };
-  mesh.onAfterShadow = () => { mesh.count = quality.layers.value; };
-  quality.meshes.push(mesh);
-  mesh.count = quality.layers.value;
-  return mesh;
-}
 
 function solid(geometry, material) {
   const m = new THREE.Mesh(geometry, material);
@@ -107,14 +93,14 @@ const BUILD = {
     return { matte: wall };
   },
   hedge(o, w, d) {
-    const fuzz = [box('#4f9d48', [w, 50, d], [0, 25, 0], undefined, 8)];
+    const leaf = [box('#4f9d48', [w, 50, d], [0, 25, 0], undefined, 8)];
     const flowers = [];
     const rng = createRng(o.x);
     for (let i = 0; i < 14; i++) {
       const at = [(rng() - 0.5) * (w - 12), 50.5, (rng() - 0.5) * (d - 12)];
       flowers.push(ball(i % 3 ? '#ffffff' : '#ff9fb2', [2.6, 1.8, 2.6], at, undefined, 8));
     }
-    return { fuzz, matte: flowers, options: { length: 5, density: 0.42, rim: 0.2 } };
+    return { leaf, matte: flowers };
   },
   tree(o, w, d) {
     return {
@@ -122,11 +108,10 @@ const BUILD = {
         box('#c98a5a', [w, 16, d], [0, 8, 0], undefined, 3), box('#6d4a30', [w - 8, 2, d - 8], [0, 16, 0]),
         tube('#8a5c3b', 9, 12, 36, [0, 32, 0]), tube('#8a5c3b', 4, 5, 20, [9, 44, 2], [0, 0, -40]),
       ],
-      fuzz: [
+      leaf: [
         ball('#58a94c', [30, 25, 27], [0, 66, 0]), ball('#6cbb58', [19, 16, 18], [-9, 84, -2]),
         ball('#63b152', [18, 15, 17], [16, 76, 4]), ball('#4d9b46', [17, 14, 16], [-18, 60, 8]),
       ],
-      options: { length: 6, density: 0.4, rim: 0.2 },
     };
   },
   gym(o, w, d) {
@@ -168,22 +153,22 @@ const BUILD = {
   },
 };
 
-function buildObstacle(o, quality) {
+const foliage = () => coat({ base: 'leaf', rim: 0.25, bump: 3 });
+
+function buildObstacle(o) {
   const group = new THREE.Group();
   group.position.set(o.x + o.w / 2, 0, o.y + o.h / 2);
   const parts = BUILD[o.kind](o, o.w, o.h);
   if (parts.matte) group.add(solid(merge(parts.matte), matte()));
   if (parts.gloss) group.add(solid(merge(parts.gloss), gloss({ roughness: 0.35 })));
-  if (parts.fuzz) group.add(fuzzMesh(merge(parts.fuzz), parts.options, quality));
+  if (parts.leaf) group.add(solid(merge(parts.leaf), foliage()));
   const bounds = new THREE.Box3().setFromObject(group);
-  // 毛足の層は計算に入らないので少し広げる
-  bounds.expandByScalar(2);
   return { o, group, bounds, fade: 1 };
 }
 
-function surroundings(b, quality) {
+function surroundings(b) {
   const group = new THREE.Group();
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(4200, 3200), new THREE.MeshStandardMaterial({ color: '#79b65c', roughness: 1 }));
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200), new THREE.MeshStandardMaterial({ color: '#79b65c', roughness: 1 }));
   grass.rotation.x = -Math.PI / 2;
   grass.position.set(b.x + b.w / 2, -1.5, b.y + b.h / 2);
   grass.receiveShadow = true;
@@ -209,45 +194,78 @@ function surroundings(b, quality) {
   for (let i = -6; i <= 6; i++) if (i) for (const y of [38, 88]) p.push(box('#7fb4d8', [28, 30, 3], [cx + i * 44 + Math.sign(i) * 22, y, t - 104], undefined, 1));
   group.add(solid(merge(p), matte()));
 
-  // まわりの茂み
+  // まわりの木と茂み。どちらを向いているか分かるよう、奥は校舎、手前は並木、左右は茂みにする
   const rng = createRng(11);
   const bush = [];
-  for (let i = 0; i < 34; i++) {
-    const side = i % 3;
-    const x = side === 0 ? l - 45 - rng() * 230 : side === 1 ? r + 45 + rng() * 230 : l + rng() * (r - l);
-    const z = side === 2 ? bt + 95 + rng() * 70 : t - 60 + rng() * (bt - t + 120);
-    const s = 16 + rng() * 18;
+  const trunk = [];
+  const crown = [];
+  for (let i = 0; i < 46; i++) {
+    const side = i % 2;
+    const x = side ? l - 110 - rng() * 330 : r + 110 + rng() * 330;
+    const z = t - 160 + rng() * (bt - t + 380);
+    const s = 18 + rng() * 26;
     bush.push(ball(rng() < 0.5 ? '#569c49' : '#66ad52', [s * 1.2, s, s], [x, s * 0.6, z], undefined, 14));
   }
-  group.add(fuzzMesh(merge(bush), { length: 6, density: 0.4, rim: 0.2 }, quality));
-  return group;
+  for (let i = 0; i < 15; i++) {
+    const [x, z] = [l - 60 + ((r - l + 120) * i) / 14, bt + 135 + rng() * 70];
+    const s = 34 + rng() * 14;
+    trunk.push(tube('#8a5c3b', 8, 11, 60, [x, 30, z]));
+    crown.push(ball('#5aa64c', [s, s * 1.1, s], [x, 78, z], undefined, 16), ball('#74bd5c', [s * 0.6, s * 0.6, s * 0.6], [x - 8, 108, z], undefined, 14));
+  }
+  const front = new THREE.Group(); // 手前の並木（タイトル画面では隠す）
+  front.add(solid(merge(crown), foliage()), solid(merge(trunk), matte()));
+  group.add(solid(merge(bush), foliage()), front);
+
+  // 遠くの丘と空
+  const hills = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    hills.push(ball(i % 2 ? '#8cc77a' : '#7dba74', [420, 120 + (i % 3) * 50, 260], [cx + Math.cos(a) * 1750, -20, cz + Math.sin(a) * 1500], [0, 90 - (a * 180) / Math.PI, 0], 20));
+  }
+  group.add(new THREE.Mesh(merge(hills), matte()));
+  const sky = new THREE.SphereGeometry(2600, 24, 16);
+  const [low, high] = [new THREE.Color('#d9f0f7'), new THREE.Color('#5fb4ea')];
+  const tint = [];
+  for (let i = 0; i < sky.attributes.position.count; i++) {
+    const c = low.clone().lerp(high, Math.min(1, Math.max(0, sky.attributes.position.getY(i) / 1500)));
+    tint.push(c.r, c.g, c.b);
+  }
+  sky.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  const dome = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false }));
+  dome.position.set(cx, 0, cz);
+  group.add(dome);
+  return { group, front };
 }
 
-export function createStage(stage, quality) {
+export function createStage(stage) {
   const b = stage.bounds;
   const group = new THREE.Group();
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(b.x + b.w / 2, 0, b.y + b.h / 2);
   floor.receiveShadow = true;
-  group.add(floor, surroundings(b, quality));
-  const obstacles = stage.obstacles.map((o) => buildObstacle(o, quality));
+  const around = surroundings(b);
+  group.add(floor, around.group);
+  const obstacles = stage.obstacles.map((o) => buildObstacle(o));
   for (const o of obstacles) group.add(o.group);
 
   const ray = new THREE.Ray();
   const hit = new THREE.Vector3();
   return {
     group,
+    front: around.front,
     obstacles,
-    // カメラから見て障害物の陰に入ったキャラがいれば、その障害物を透かす
+    // カメラとプレイヤーの間に入った障害物を透かす。ほかのキャラが隠れている分は透かさない
     update(points, camera, dt) {
       for (const ob of obstacles) {
         const covers = points.some((p) => {
-          ray.origin.set(p.x, 22, p.y);
-          ray.direction.copy(camera.position).sub(ray.origin).normalize();
-          return ray.intersectBox(ob.bounds, hit) !== null;
+          ray.origin.set(p.x, 36, p.y);
+          ray.direction.copy(camera.position).sub(ray.origin);
+          const reach = ray.direction.length();
+          ray.direction.normalize();
+          return ray.intersectBox(ob.bounds, hit) !== null && hit.distanceTo(ray.origin) < reach;
         });
-        ob.fade += ((covers ? 0.42 : 1) - ob.fade) * Math.min(1, dt * 9);
+        ob.fade += ((covers ? 0.28 : 1) - ob.fade) * Math.min(1, dt * 9);
         for (const m of ob.group.children) {
           m.material.transparent = ob.fade < 0.98;
           m.material.opacity = m.material.transparent ? ob.fade : 1;

@@ -59,6 +59,9 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       stats: { fouls: 0, unseenFouls: 0, penalties: 0 },
     };
   });
+  // 始まりは互いに向き合う（プレイヤーの視界に鬼が入るように）
+  const first = actors.find((a) => a.role === 'oni');
+  for (const a of actors) a.face = a === first ? { x: 0, y: 1 } : norm(first.x - a.x, first.y - a.y);
   const world = {
     mode, rng, actors, playerId, firstOniId,
     stage: { ...stage, obstacles: [...stage.obstacles] }, // 蹴った玉が障害物として増減する

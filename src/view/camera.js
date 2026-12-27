@@ -1,66 +1,79 @@
-// 斜め見下ろしのカメラ。常にアリーナ全体を収め、ごくゆるくプレイヤーを追う。
-// 縦向きの画面では遊べない（main.js が横向きの案内を出す）ので、寄せて追う表示は持たない。
+// プレイヤーの背後から追う三人称カメラと、タイトル画面用の固定カメラ。
+// 向きは角度 yaw で持つ。前方は、ロジックの平面で (cos yaw, sin yaw)。
 import * as THREE from 'three';
+import { angleDiff } from '../logic/geometry.js';
 
-const PITCH = (58 * Math.PI) / 180;
+const FOV = 54;
+const BACK = 262; // プレイヤーからの距離
+const HEIGHT = 122;
+const AHEAD = 92; // 注視点をプレイヤーの前方へずらす量
+const TURN = 2; // 横へ動くときに回り込む速さ（毎秒ラジアン）
+const MARGIN = 62; // 柵の外へ出てよい距離
 
 export function createCamera(bounds) {
-  const camera = new THREE.PerspectiveCamera(17, 16 / 9, 300, 6000);
-  const center = { x: bounds.x + bounds.w / 2, z: bounds.y + bounds.h / 2 };
-  const look = { x: 0, z: 0 }; // 中心からのずれ
-  let distance = 1800;
-  let baseZ = 0;
+  const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 6, 5200);
+  const at = { x: 0, z: 0 };
+  let yaw = 0;
+  let back = BACK;
+  let snap = true;
 
-  function place(x, z, pitch = PITCH) {
-    camera.position.set(x, Math.sin(pitch) * distance, z + Math.cos(pitch) * distance);
-    camera.lookAt(x, 0, z);
+  function lens(fov) {
+    if (camera.fov === fov) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+
+  function resize(aspect) {
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  }
+
+  // 柵の外へ出すぎないよう、壁際では距離を詰める
+  function room(dx, dz) {
+    let t = 1;
+    const limit = (p, d, lo, hi) => {
+      if (d > 0) t = Math.min(t, (hi + MARGIN - p) / d);
+      if (d < 0) t = Math.min(t, (lo - MARGIN - p) / d);
+    };
+    limit(at.x, dx * BACK, bounds.x, bounds.x + bounds.w);
+    limit(at.z, dz * BACK, bounds.y, bounds.y + bounds.h);
+    return Math.max(0.3, t) * BACK;
+  }
+
+  // steer: プレイヤーが自分で動いているか
+  function follow(me, steer, dt) {
+    lens(FOV);
+    const k = snap ? 1 : 1 - Math.exp(-12 * dt);
+    at.x += (me.x - at.x) * k;
+    at.z += (me.y - at.z) * k;
+    // 横へ動くと背後へ回り込む。手前（カメラ側）へ走るときは回らず、追ってくる鬼を見ながら逃げられる
+    if (steer) yaw += Math.sin(angleDiff(Math.atan2(me.face.y, me.face.x), yaw)) * TURN * dt;
+    const [fx, fz] = [Math.cos(yaw), Math.sin(yaw)];
+    back += (room(-fx, -fz) - back) * (snap ? 1 : 1 - Math.exp(-6 * dt));
+    snap = false;
+    const near = BACK - back; // 詰めたぶん高くして、足元と前方を見せる
+    camera.position.set(at.x - fx * back, HEIGHT + near * 0.34, at.z - fz * back);
+    camera.lookAt(at.x + fx * AHEAD, 42 - near * 0.12, at.z + fz * AHEAD);
     camera.updateMatrixWorld();
   }
 
-  // 四隅（奥は柵、手前は足元）がちょうど収まる距離と前後位置を求める。hud は上部の表示が占める割合
-  function fit(aspect, hud) {
-    camera.aspect = aspect;
-    camera.updateProjectionMatrix();
-    const halfW = bounds.w / 2 + 10;
-    const top = 1 - hud * 2;
-    const v = new THREE.Vector3();
-    baseZ = 0;
-    for (let i = 0; i < 40; i++) {
-      place(center.x, center.z + baseZ);
-      let mx = 0;
-      let lo = 1e9;
-      let hi = -1e9;
-      for (const [z, y] of [[bounds.y - 6, 20], [bounds.y + bounds.h + 8, 0]]) {
-        v.set(center.x + halfW, y, z).project(camera);
-        mx = Math.max(mx, v.x);
-        lo = Math.min(lo, v.y);
-        hi = Math.max(hi, v.y);
-      }
-      const over = Math.max(mx / 0.95, (hi - lo) / (top + 0.98));
-      distance *= 1 + (over - 1) * 0.6;
-      baseZ -= ((hi + lo) / 2 - (top - 0.98) / 2) * distance * 0.25;
-    }
-    look.x = look.z = 0;
-    place(center.x, center.z + baseZ);
-  }
-
-  function follow(target, dt) {
-    const gx = (target.x - center.x) * 0.02;
-    const gz = (target.y - center.z) * 0.02;
-    const k = Math.min(1, dt * 3);
-    look.x += (gx - look.x) * k;
-    look.z += (gz - look.z) * k;
-    place(center.x + look.x, center.z + baseZ + look.z);
+  // 次のコマで、me の背後から target を見る位置へ置き直す
+  function reset(me, target) {
+    yaw = Math.atan2(target.y - me.y, target.x - me.x);
+    snap = true;
   }
 
   // タイトル画面：幅 width の顔ぶれ (x, z) を、画面の高さ level（-1〜1）の位置に大きく映す
   function showcase(x, z, width, level) {
-    const keep = distance;
-    const half = Math.tan((camera.fov * Math.PI) / 360);
-    distance = Math.max(width / (2 * half * camera.aspect), 420);
-    const pitch = 0.5;
-    place(x, z + (level * half * distance) / Math.sin(pitch), pitch);
-    distance = keep;
+    lens(17);
+    const half = Math.tan((17 * Math.PI) / 360);
+    const distance = Math.max(width / (2 * half * camera.aspect), 420);
+    const pitch = 0.3;
+    const y = 30 - level * half * distance * Math.cos(pitch);
+    const lz = z + level * half * distance * Math.sin(pitch);
+    camera.position.set(x, y + Math.sin(pitch) * distance, lz + Math.cos(pitch) * distance);
+    camera.lookAt(x, y, lz);
+    camera.updateMatrixWorld();
   }
-  return { camera, fit, follow, showcase };
+  return { camera, resize, follow, reset, showcase, heading: () => yaw };
 }

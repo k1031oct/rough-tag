@@ -94,8 +94,43 @@ export function createHud(canvas) {
     c.globalAlpha = 1;
   }
 
+  let arrows = [];
+  // 画面外の相手の方向：画面の縁に矢印を出す。hot なら大きく点滅させる
+  function pointer(p, b, label, color, hot = false) {
+    const [l, r, t, bt] = [30, W - 30, 92, H - 66];
+    if (p.front && p.x > 0 && p.x < W && p.y > 44 && p.y < H) return;
+    const d = Math.hypot(b.x, b.y) || 1;
+    const [dx, dy] = [b.x / d, -b.y / d];
+    const [cx, cy] = [(l + r) / 2, (t + bt) / 2];
+    const k = Math.min((r - l) / 2 / Math.max(1e-6, Math.abs(dx)), (bt - t) / 2 / Math.max(1e-6, Math.abs(dy)));
+    let [x, y] = [cx + dx * k, cy + dy * k];
+    if (arrows.some((q) => Math.hypot(q.x - x, q.y - y) < 46)) { // 重なったら縁に沿ってずらす
+      if (Math.abs(x - cx) > (r - l) / 2 - 1) y += y > cy ? -48 : 48;
+      else x += x > cx ? -60 : 60;
+    }
+    arrows.push({ x, y });
+    const size = hot ? 19 + Math.sin(performance.now() / 70) * 3 : 14;
+    c.save();
+    c.translate(x, y);
+    c.rotate(Math.atan2(dy, dx));
+    c.beginPath();
+    c.moveTo(size * 1.25, 0);
+    c.lineTo(-size * 0.7, size);
+    c.lineTo(-size * 0.3, 0);
+    c.lineTo(-size * 0.7, -size);
+    c.closePath();
+    c.fillStyle = color;
+    c.strokeStyle = '#fff';
+    c.lineWidth = 3;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.fill();
+    c.restore();
+    const wide = 24 + label.length * 5;
+    pill(Math.max(wide, Math.min(W - wide, x - dx * (size + wide * 0.8))), y - dy * (size + 16), label, color);
+  }
+
   return {
-    barRatio: () => 44 / H,
     resize(w, h, dpr) {
       unit = Math.max(0.62, Math.min(1.6, Math.min(w / 960, h / 540)));
       ratio = dpr;
@@ -110,19 +145,14 @@ export function createHud(canvas) {
       c.setTransform(unit * ratio, 0, 0, unit * ratio, 0, 0);
     },
     // project(id, height) は、そのキャラの頭上の画面位置（0〜1）を返す
-    draw(world, project, { floats, bubbles, banner }) {
-      const at = (id, h) => { const p = project(id, h); return { x: p.x * W, y: p.y * H }; };
+    draw(world, project, bearing, { floats, bubbles, banner }) {
+      const at = (id, h) => { const p = project(id, h); return { x: p.x * W, y: p.y * H, front: p.front }; };
+      const me = world.actors.find((a) => a.isPlayer);
       for (const a of world.actors) {
         if (a.role === 'out') continue;
         const p = at(a.id, 84);
-        if (a.role === 'oni') {
-          pill(p.x, p.y - 8, T.it, '#e02f3c');
-        }
-        if (a.isPlayer) {
-          const up = a.role === 'oni' ? 24 : 0;
-          text(T.you, p.x, p.y - 14 - up, 14, '#fff');
-          if (!up) text('▼', p.x, p.y, 13, '#fff');
-        }
+        if (!p.front) continue;
+        if (a.role === 'oni' && !a.isPlayer) pill(p.x, p.y - 8, T.it, '#e02f3c');
         if (a.infamy > 0 && !a.isPlayer) {
           const f = at(a.id, 0);
           block(f.x - 17, f.y + 12, 34, 6, INK);
@@ -132,16 +162,29 @@ export function createHud(canvas) {
       }
       for (const f of floats) {
         const p = at(f.id, 94);
+        if (!p.front) continue;
         c.globalAlpha = Math.min(1, (1 - f.age / f.life) * 2);
         text(f.str, p.x, p.y - 14 - f.age * 26 - (f.lift ?? 0), 19, f.color);
       }
       c.globalAlpha = 1;
       for (const [id, b] of bubbles) {
         const p = at(id, 88);
+        if (!p.front) continue;
         bubble(p.x, Math.max(64, p.y - 30), b.text);
       }
 
-      const me = world.actors.find((a) => a.isPlayer);
+      // 画面の外にいる鬼（自分が鬼なら一番近い逃走者）とホー先生の方向
+      const watched = canSee(world, me);
+      arrows = [];
+      pointer(at('hoo', 40), bearing('hoo'), T.hoo, watched ? '#c98a00' : '#2f6b4f', watched);
+      if (me.role === 'oni') {
+        const near = world.actors.filter((a) => a.role === 'runner').map((a) => [bearing(a.id).far, a]).sort((p, q) => p[0] - q[0])[0]?.[1];
+        if (near) pointer(at(near.id, 40), bearing(near.id), T.names[near.id], '#4d5f8f');
+      } else {
+        const oni = world.actors.find((a) => a.role === 'oni');
+        pointer(at(oni.id, 40), bearing(oni.id), T.it, '#e02f3c', bearing(oni.id).far < 170);
+      }
+
       block(0, 0, W, 44, 'rgba(43,34,51,0.82)');
       gauge(14, T.stamina, me.stamina / SPEC.staminaMax, me.exhausted ? '#9a93a5' : '#5fd18a');
       gauge(W - 164 - (LANG === 'ja' ? 66 : 78), T.infamy, me.infamy / SPEC.infamyMax, me.infamy >= SPEC.markAt ? '#ff5a45' : '#ffc93d', SPEC.markAt / SPEC.infamyMax);
@@ -154,14 +197,14 @@ export function createHud(canvas) {
         chip(W / 2 + 6, world, me, 'common');
       }
       const marked = world.referee.markedId === me.id;
-      if (marked || canSee(world, me)) {
+      if (marked || watched) {
         const wide = W > 860;
         text(marked ? `⚠ ${T.marked}` : T.watched, wide ? W - 262 : W - 14, wide ? 23 : 62, 15, marked ? '#ff8b78' : '#ffe14d', 'right');
       }
       if (world.phase === 'countdown') {
         const oni = world.actors.find((a) => a.role === 'oni');
-        text(oni.isPlayer ? T.oni : T.itIs(T.names[oni.id]), W / 2, H * 0.53, 30, '#fff');
-        text(String(Math.ceil(world.countdown)), W / 2, H * 0.53 + 58, 72, '#ffe14d');
+        text(oni.isPlayer ? T.oni : T.itIs(T.names[oni.id]), W / 2, H * 0.27, 30, '#fff');
+        text(String(Math.ceil(world.countdown)), W / 2, H * 0.27 + 54, 66, '#ffe14d');
       } else if (banner?.left > 0) text(banner.str, W / 2, 92, 34, '#ffe14d');
     },
   };

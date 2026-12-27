@@ -92,7 +92,6 @@ function showChars() {
 
 function newMatch(playerId, firstOniId = null) {
   match = createMatch({ mode, playerId, firstOniId });
-  renderer.reset();
   showReady();
 }
 
@@ -152,7 +151,7 @@ function go() {
   }
   remember({ lastCommon: { ...save.lastCommon, [mode]: common } });
   world = startRound(match, common);
-  renderer.reset();
+  renderer.reset(world);
   owed = 0;
   overFor = 0;
   show('play');
@@ -260,6 +259,13 @@ function syncControls() {
   }
 }
 
+// 入力の上下左右を、カメラから見た前後左右に直す（ロジックは場の座標だけを扱う）
+function steer(i) {
+  const a = renderer.heading();
+  const [c, s] = [Math.cos(a), Math.sin(a)];
+  return { ...i, x: -i.y * c - i.x * s, y: -i.y * s + i.x * c };
+}
+
 let overFor = 0;
 function frame(now) {
   const raw = (now - last) / 1000;
@@ -269,7 +275,7 @@ function frame(now) {
     owed += dt;
     while (owed >= STEP) {
       owed -= STEP;
-      step(world, input.read());
+      step(world, steer(input.read()));
       renderer.react(world);
     }
     overFor = world.phase === 'over' ? overFor + dt : 0;

@@ -1,14 +1,25 @@
 // 基本形状を色つきの部品として並べ、1つのジオメトリにまとめるための小道具。
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { TILE } from './textures.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 const D = Math.PI / 180;
 
+// 模様の細かさをそろえる：部品の周囲と高さに合わせて、画像を繰り返す回数を決める
+function scaleUv(g, scale) {
+  g.computeBoundingBox();
+  const s = g.boundingBox.getSize(new THREE.Vector3());
+  const around = Math.max(1, Math.round((Math.max(s.x * scale[0], s.z * scale[2]) * Math.PI) / TILE));
+  const along = Math.max(0.3, (s.y * scale[1] * 1.4) / TILE);
+  const uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * along);
+}
+
 // at: 位置, rot: 角度（度）, scale: 拡大
 export function part(geometry, color, at = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1]) {
   const g = geometry;
-  g.deleteAttribute('uv');
+  scaleUv(g, scale);
   if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
   g.applyMatrix4(new THREE.Matrix4().compose(
     new THREE.Vector3(...at),
