@@ -1,8 +1,8 @@
-// キーボードとタッチを、ロジックが受け取る { x, y, dash, punch, slide } にまとめる。
+// キーボードとタッチを、ロジックが受け取る { x, y, dash, special, common } にまとめる。
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'slide', KeyE: 'punch', KeyJ: 'punch',
+  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'special', KeyE: 'common', KeyJ: 'common',
 };
 
 export function createInput(touchRoot) {
@@ -78,7 +78,7 @@ export function createInput(touchRoot) {
       let x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       let y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
-      const out = { x, y, dash: held.has('dash'), punch: pressed.has('punch'), slide: pressed.has('slide') };
+      const out = { x, y, dash: held.has('dash'), special: pressed.has('special'), common: pressed.has('common') };
       pressed.clear();
       return out;
     },

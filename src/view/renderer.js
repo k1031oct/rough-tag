@@ -1,6 +1,6 @@
 // ワールドの状態を読んで3Dで描く。ロジックの状態は変更しない。
 import * as THREE from 'three';
-import { TUNE } from '../logic/config.js';
+import { FOULS, TUNE } from '../logic/config.js';
 import { SFX } from './audio.js';
 import { animate } from './animate.js';
 import { createCamera } from './camera.js';
@@ -8,14 +8,17 @@ import { createCharacter } from './characters.js';
 import { createCone } from './coneMesh.js';
 import { createEffects } from './effects.js';
 import { createHud } from './hud.js';
+import { createProps } from './props.js';
 import { createStage } from './stageMesh.js';
 import { T } from './strings.js';
+
+const BENCH = 58; // 捕まったキャラが座る間隔
 
 const LAYERS = 7; // 毛足の層数
 const EYE_HEIGHT = 43;
 
 export function createRenderer({ view, hud: hudCanvas, stage, quality: forced }) {
-  const gl = new THREE.WebGLRenderer({ canvas: view, antialias: true, powerPreference: 'high-performance' });
+  const gl = new THREE.WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' });
   gl.toneMapping = THREE.NeutralToneMapping;
   gl.shadowMap.enabled = true;
   gl.shadowMap.type = THREE.PCFShadowMap;
@@ -48,12 +51,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const ground = createStage(stage, quality);
   const cone = createCone(EYE_HEIGHT);
   const effects = createEffects();
-  scene.add(ground.group, cone.group, effects.group);
+  const props = createProps();
+  scene.add(ground.group, cone.group, effects.group, props.group);
 
   const cast = new Map();
-  const actor = (id) => {
+  const actor = (id, look = id) => {
     if (!cast.has(id)) {
-      const ch = createCharacter(id, quality);
+      const ch = createCharacter(look, quality);
       cast.set(id, ch);
       scene.add(ch.root);
     }
@@ -97,16 +101,27 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const by = (id) => world.actors.find((a) => a.id === id);
     for (const e of world.events) {
       const a = by(e.id);
-      if (e.type === 'start') { SFX.start(); banner = { str: T.go, left: 0.9 }; }
-      if (e.type === 'foul') { SFX[e.kind](); if (e.kind === 'slide') effects.dust(a.x, a.y); }
+      if (e.type === 'start') { SFX.start(); banner = { str: T.go[world.mode], left: 0.9 }; }
+      if (e.type === 'foul') {
+        SFX[e.kind]();
+        if (e.kind === 'sand') effects.sand(a.x, a.y, a.face);
+        else if (e.kind === 'lure') {
+          props.wave(a.x, a.y, FOULS.lure.range);
+          bubbles.set(a.id, { text: T.help, left: 1.6 });
+        } else if (e.kind !== 'punch' && e.kind !== 'reach') effects.dust(a.x, a.y);
+      }
       if (e.type === 'hit') {
         const t = by(e.targetId);
-        SFX.hit();
-        effects.burst(t.x, t.y);
-        effects.dust(t.x, t.y, 6);
+        if (t && e.kind !== 'lure') {
+          SFX.hit();
+          effects.burst(t.x, t.y);
+          effects.dust(t.x, t.y, 6);
+        }
         if (Math.random() < 0.35 && !a.isPlayer) bubbles.set(a.id, { text: T.lines[a.id], left: 1.6 });
       }
       if (e.type === 'unseen' && a.isPlayer) float(T.unseen, a, '#b8f5c0');
+      if (e.type === 'land') effects.dust(a.x, a.y, 20, 1.5);
+      if (e.type === 'rumor') float(T.rumor(e.amount), a, '#ffc93d');
       if (e.type === 'crash') { SFX.crash(); effects.dust(a.x, a.y, 14, 1.4); }
       if (e.type === 'witness') { SFX.witness(); float(T.seen(e.amount), a, '#ffd84d'); }
       if (e.type === 'mark' || e.type === 'penalty') bubbles.set('hoo', { text: T.saw, left: 1.8 });
@@ -114,26 +129,45 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (e.type === 'tag') {
         SFX.tag();
         effects.burst(a.x, a.y);
-        if (!a.isPlayer) banner = { str: T.itIs(T.names[a.id]), left: 1.3 };
+        if (world.mode === 'oni') banner = { str: T.left(world.actors.filter((o) => o.role === 'runner').length), left: 1.1 };
+        else if (!a.isPlayer) banner = { str: T.itIs(T.names[a.id]), left: 1.3 };
       }
-      if (e.type === 'over') SFX[e.outcome === 'escaped' ? 'win' : 'lose']();
+      if (e.type === 'over') SFX[e.outcome === 'escaped' || e.outcome === 'sweep' ? 'win' : 'lose']();
     }
   }
 
   const TO_CAMERA = { x: 0, y: 1 };
   function poseAll(world, dt) {
     const waiting = world.phase === 'countdown';
+    let seat = 0;
     for (const a of world.actors) {
       const lock = a.lock?.kind ?? null;
+      const g = lock === 'penalty' ? null : a.gesture;
+      const out = a.role === 'out';
+      // つかまったキャラは、奥の柵の外に並んで座る
+      const at = out ? { x: b.x + b.w / 2 + (seat++ - 2) * BENCH, y: b.y - 14 } : a;
       animate(actor(a.id), {
-        x: a.x, y: a.y,
-        face: waiting && !a.moving ? TO_CAMERA : a.face,
+        x: at.x, y: at.y,
+        face: out || (waiting && !a.moving) ? TO_CAMERA : g?.face ?? a.face,
         moving: a.moving, dashing: a.dashing,
-        act: a.slide ? 'slide' : a.punchShow > 0 && lock !== 'penalty' ? 'punch' : lock,
-        punch: a.punchShow, oni: a.role === 'oni',
+        act: out ? 'out' : a.motion && !(g?.kind === 'push') ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' ? g.kind : lock,
+        punch: g && (g.kind === 'punch' || g.kind === 'reach') ? g.left / TUNE.gestureTime : 0,
+        reach: g?.kind === 'reach' ? g.length ?? FOULS.reach.range : 62,
+        oni: a.role === 'oni', wobble: a.wobble > 0 && !out,
       }, dt);
-      if (a.slide && dt > 0 && Math.random() < 0.6) effects.dust(a.x, a.y, 1, 0.4);
+      if (dt > 0 && !out) {
+        if (a.motion && a.motion.kind !== 'dive' && Math.random() < 0.6) effects.dust(a.x, a.y, 1, 0.4);
+        if (a.blind > 0 && Math.random() < 0.25) effects.sand(a.x, a.y, { x: 0, y: 0 }, 1);
+      }
     }
+    // 葉っぱ人形：タヌケルそっくりで、大きな葉っぱが目印
+    for (const [id, ch] of cast) if (id.startsWith('decoy')) ch.root.visible = false;
+    props.update(world, dt);
+    world.decoys.forEach((d, i) => {
+      const ch = actor(`decoy${i}`, d.owner);
+      animate(ch, { x: d.x, y: d.y, face: TO_CAMERA, moving: false, dashing: false, act: null, oni: d.side === 'oni' }, dt);
+      props.leafOver(i, d.x, 74 + Math.sin(world.clock * 6) * 2, d.y);
+    });
     const h = world.referee;
     const hoo = actor('hoo');
     const moved = hoo.at ? Math.hypot(h.x - hoo.at.x, h.y - hoo.at.y) : 0;
@@ -153,9 +187,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const SPOT = { x: 470, z: 474, gap: 58 };
   let titleClock = 1.2;
   function poseTitle(dt) {
+    props.hide();
+    for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
     const before = titleClock;
     titleClock = (titleClock + dt) % 3.4;
-    const punch = Math.max(0, TUNE.punchShow * (1 - titleClock / 0.4));
+    const punch = Math.max(0, 1 - titleClock / 0.4);
     LINEUP.forEach((id, i) => {
       const ch = actor(id);
       const hit = id === 'hariki' && titleClock > 0.12 && titleClock < 2;
@@ -214,11 +250,33 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (overlay) hud.draw(world, project, { floats, bubbles, banner });
   }
 
+  // キャラの顔写真を1枚の canvas に描く（選択画面用）
+  function portrait(id, size = 220) {
+    const others = scene.children.filter((o) => o.visible && !o.isLight && o !== actor(id).root);
+    for (const o of others) o.visible = false;
+    const [bg, ch, cam] = [scene.background, actor(id), new THREE.PerspectiveCamera(20, 1, 10, 900)];
+    scene.background = null;
+    for (let i = 0; i < 20; i++) animate(ch, { x: SPOT.x, y: SPOT.z, face: { x: 0.25, y: 1 }, moving: false, dashing: false, act: null }, 0.05);
+    cam.position.set(SPOT.x, 76, SPOT.z + 235);
+    cam.lookAt(SPOT.x, 37, SPOT.z);
+    gl.setPixelRatio(1);
+    gl.setSize(size, size, false);
+    gl.setClearColor(0, 0);
+    gl.render(scene, cam);
+    const out = document.createElement('canvas');
+    out.width = out.height = size;
+    out.getContext('2d').drawImage(view, 0, 0);
+    for (const o of others) o.visible = true;
+    scene.background = bg;
+    resize();
+    return out;
+  }
+
   addEventListener('resize', resize);
   setQuality(forced ?? 0);
   return {
-    render, react,
-    reset() { floats = []; bubbles = new Map(); banner = null; effects.reset(); },
+    render, react, portrait,
+    reset() { floats = []; bubbles = new Map(); banner = null; effects.reset(); props.reset(); actor('decoy0', 'tanukeru').root.visible = false; },
     info: () => ({ level: quality.level, calls: gl.info.render.calls, triangles: gl.info.render.triangles }),
     debug: { cast, camera, scene, TUNE },
   };

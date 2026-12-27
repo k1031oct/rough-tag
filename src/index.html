@@ -14,8 +14,8 @@
 <div id="touch">
   <div class="stick-zone"><div class="stick"><div class="knob"></div></div></div>
   <button class="act dash" data-act="dash" data-t="dash"></button>
-  <button class="act punch" data-act="punch" data-t="punch"></button>
-  <button class="act slide" data-act="slide" data-t="slide"></button>
+  <button class="act common" data-act="common"></button>
+  <button class="act special" data-act="special"></button>
 </div>
 <button id="pauseBtn" aria-label="Pause">II</button>
 
@@ -24,27 +24,60 @@
   <h1 data-t="title"></h1>
   <p class="sub" data-t="subtitle"></p>
   <p class="catch" data-t="catch"></p>
-  <button id="start" class="go"><b data-t="mode"></b><span data-t="modeNote"></span></button>
+  <button id="start" class="go"><b data-t="start"></b></button>
   <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li></ul>
   <div class="keys">
-    <span><kbd data-key data-touch="◉">WASD / ←↑↓→</kbd><i data-t="move"></i></span>
-    <span><kbd data-key data-touch="●">Shift</kbd><i data-t="dash"></i></span>
-    <span><kbd data-key data-touch="●">Space</kbd><i data-t="slide"></i></span>
-    <span><kbd data-key data-touch="●">E / J</kbd><i data-t="punch"></i></span>
+    <span><kbd>WASD / ←↑↓→</kbd><i data-t="move"></i></span>
+    <span><kbd>Shift</kbd><i data-t="dash"></i></span>
+    <span><kbd>Space</kbd><i data-t="special"></i></span>
+    <span><kbd>E / J</kbd><i data-t="common"></i></span>
   </div>
+</section>
+
+<section id="mode" class="screen menu">
+  <h2 data-t="chooseMode"></h2>
+  <div class="cards modes">
+    <button class="card" data-mode="run"><b data-t="run"></b><span data-t="runNote"></span><em></em></button>
+    <button class="card" data-mode="oni"><b data-t="oni"></b><span data-t="oniNote"></span><em></em></button>
+    <button class="card" disabled><b data-t="plot"></b><span data-t="plotNote"></span><em></em></button>
+  </div>
+  <p id="points"></p>
+  <button class="plain back" data-t="back"></button>
+</section>
+
+<section id="char" class="screen menu">
+  <h2 data-t="chooseChar"></h2>
+  <div id="chars" class="cards"></div>
+  <button class="plain back" data-t="back"></button>
+</section>
+
+<section id="ready" class="screen menu">
+  <div id="last"><h2 id="outcome"></h2><p id="lastStats"></p></div>
+  <p class="head"><b id="roundNo"></b><span id="marks"></span></p>
+  <p id="oniNews"><span id="oniFace"></span><b id="oniName"></b></p>
+  <p id="grudge"></p>
+  <div id="pick">
+    <h3 data-t="chooseFoul"></h3>
+    <div id="fouls" class="cards"></div>
+  </div>
+  <button id="go" class="go"><b data-t="startRound"></b></button>
+  <button class="plain back" data-t="quit"></button>
 </section>
 
 <section id="pause" class="screen">
   <h2 data-t="paused"></h2>
   <button id="resume" class="go"><b data-t="resume"></b></button>
-  <button id="quit" class="plain" data-t="toTitle"></button>
+  <button id="quit" class="plain" data-t="quit"></button>
 </section>
 
-<section id="result" class="screen">
-  <h2 id="outcome"></h2>
+<section id="final" class="screen menu">
+  <h2 id="finalOutcome"></h2>
+  <p id="stars" role="img"></p>
   <dl id="stats"></dl>
+  <p id="earned"></p>
+  <p id="nextOni"></p>
   <button id="again" class="go"><b data-t="again"></b></button>
-  <button id="home" class="plain" data-t="toTitle"></button>
+  <button id="home" class="plain" data-t="toModes"></button>
 </section>
 <script>/*JS*/</script>
 </body>

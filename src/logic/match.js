@@ -3,9 +3,11 @@ import { SCORE, SPEC } from './config.js';
 import { CHARACTER_IDS } from './characters.js';
 import { createWorld } from './world.js';
 
-export function createMatch({ mode, playerId, rng = Math.random }) {
+// firstOniId: 前のプレイの最後に予告した鬼（続けて遊ぶとき）
+export function createMatch({ mode, playerId, firstOniId = null, rng = Math.random }) {
   const match = { mode, playerId, rng, results: [], grudges: {}, nextOniId: null };
-  drawOni(match);
+  if (mode === 'run' && firstOniId && firstOniId !== playerId) match.nextOniId = firstOniId;
+  else drawOni(match);
   return match;
 }
 
@@ -22,10 +24,12 @@ function drawOni(match) {
 export const isMatchOver = (match) => match.results.length >= SPEC.rounds;
 
 export function startRound(match, common) {
-  return createWorld({
+  const world = createWorld({
     seed: Math.floor(match.rng() * 2 ** 32), mode: match.mode, playerId: match.playerId,
     oniId: match.nextOniId, common, grudges: match.grudges,
   });
+  world.round = match.results.length + 1;
+  return world;
 }
 
 export function endRound(match, result) {

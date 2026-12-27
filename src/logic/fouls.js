@@ -305,8 +305,10 @@ export function stepThings(world, dt) {
   const present = world.actors.filter((a) => a.role !== 'out' && !intangible(a));
   world.traps = world.traps.filter((t) => {
     t.arm -= dt;
+    const owner = present.find((o) => o.id === t.owner);
+    if (!owner || dist(owner, t) > FOULS.trap.range + 4) t.left = true; // 置いた本人は、一度離れてから踏む
     if (t.arm > 0) return true;
-    const a = present.find((o) => !o.lock && o.guard <= 0 && o.motion?.kind !== 'dive' && dist(o, t) <= FOULS.trap.range);
+    const a = present.find((o) => (o !== owner || t.left) && !o.lock && o.guard <= 0 && o.motion?.kind !== 'dive' && dist(o, t) <= FOULS.trap.range);
     if (!a) return true;
     disable(world, a, 'fall', FOULS.trap.trip);
     if (a.id !== t.owner && a.role === 'runner') succeed(world, t.foul, a);

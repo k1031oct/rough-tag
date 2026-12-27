@@ -1,23 +1,31 @@
+import { FOULS, ONI_FOULS, RUNNER_FOULS, SPEC } from './logic/config.js';
+import { CHARACTERS, CHARACTER_IDS } from './logic/characters.js';
 import { createWorld, getPlayer, step, STEP } from './logic/world.js';
+import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
+import { foulState } from './view/hud.js';
 import { unlockAudio } from './view/audio.js';
 import { requestAdBreak } from './view/platform.js';
-import { LANG, T } from './view/strings.js';
+import { record, remember, save } from './view/save.js';
+import { LANG, T, foulName, foulNote } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const el = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+};
 const touch = matchMedia('(pointer: coarse)').matches;
 document.documentElement.lang = LANG;
 document.title = `${T.title} / ${T.subtitle}`;
 document.body.classList.toggle('touch', touch);
-for (const el of document.querySelectorAll('[data-t]')) el.textContent = T[el.dataset.t];
-for (const el of document.querySelectorAll('[data-key]')) {
-  if (touch) el.textContent = el.dataset.touch;
-}
+for (const e of $$('[data-t]')) e.textContent = T[e.dataset.t];
 
 const params = new URLSearchParams(location.search);
 const input = createInput($('#touch'));
-let world = createWorld({ seed: 5 }); // タイトルの背景用
+let world = createWorld({ seed: 5 }); // 最初のラウンドが始まるまでの仮の場
 let renderer;
 try {
   // ?quality=0|1|2 で画質を固定できる（0が最高。指定なしなら実測で自動調整）
@@ -28,58 +36,212 @@ try {
   document.body.dataset.state = 'nogl';
   throw e;
 }
-let state = 'title'; // title | play | pause | result
+
+// 画面の流れ：title → mode → char → ready ⇄ play（⇄ pause）→ final
+let state = 'title';
+let mode = 'run';
+let match = null;
+let common = null;
 let last = 0;
 let owed = 0;
 
-function show(next) {
+function show(next, focus) {
   state = next;
   document.body.dataset.state = next;
   input.enable(next === 'play');
-  $(`#${next} button`)?.focus({ preventScroll: true });
+  const screen = $(`#${next}`);
+  if (!screen) return;
+  screen.scrollTop = 0;
+  (focus ?? screen.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
 }
 
-function start() {
-  unlockAudio();
-  world = createWorld({ seed: Math.floor(Math.random() * 2 ** 32) });
+function showModes() {
+  match = null;
+  for (const b of $$('[data-mode]')) b.querySelector('em').textContent = save.cleared[b.dataset.mode] ? `★ ${T.clearMark}` : '';
+  $('#points').textContent = `${T.points}  ${save.points}`;
+  show('mode', $(`[data-mode=${mode}]`));
+}
+
+const faces = {};
+const face = (id) => {
+  faces[id] ??= renderer.portrait(id);
+  const c = el('canvas', { width: faces[id].width, height: faces[id].height, className: 'face' });
+  c.getContext('2d').drawImage(faces[id], 0, 0);
+  return c;
+};
+
+function showChars() {
+  $('#chars').replaceChildren(...CHARACTER_IDS.map((id) => {
+    const sig = CHARACTERS[id].signature;
+    const best = save.best[`${mode}/${id}`];
+    const card = el('button', { className: 'card char' },
+      face(id),
+      el('div', {},
+        el('b', { textContent: T.names[id] }), el('i', { textContent: T.roles[id] }),
+        el('strong', { textContent: foulName(sig) }), el('span', { textContent: foulNote(sig) }),
+        el('em', { textContent: best ? `${'★'.repeat(best.stars)} ${T.best(best.points)}` : '' })));
+    card.dataset.id = id;
+    card.onclick = () => {
+      remember({ lastChar: id });
+      newMatch(id);
+    };
+    return card;
+  }));
+  show('char', $(`[data-id=${CHARACTER_IDS.includes(save.lastChar) ? save.lastChar : 'pyoko'}]`));
+}
+
+function newMatch(playerId, firstOniId = null) {
+  match = createMatch({ mode, playerId, firstOniId });
+  renderer.reset();
+  showReady();
+}
+
+const good = (r) => r.outcome === 'escaped' || r.outcome === 'sweep';
+const summary = (r) => [
+  r.mode === 'oni' ? `${T.caughtN} ${r.caught} / ${r.runners}` : `${T.rank} ${T.rankOf(r.rank, r.runners)}`,
+  `${T.survived} ${T.sec(Math.floor(r.survived))}`,
+  `${T.fouls} ${r.fouls}`, `${T.unseenFouls} ${r.unseenFouls}`, `${T.penalties} ${r.penalties}`,
+].filter((s, i) => !(r.mode === 'oni' && i === 1));
+
+// ラウンドの合間：前のラウンドの結果、次の鬼、共通犯則の選択
+function showReady() {
+  const prev = match.results.at(-1);
+  const over = isMatchOver(match);
+  $('#last').hidden = !prev;
+  if (prev) {
+    $('#outcome').textContent = T[prev.outcome];
+    $('#outcome').dataset.good = good(prev);
+    $('#lastStats').textContent = summary(prev).join('　');
+  }
+  const n = Math.min(SPEC.rounds, match.results.length + 1);
+  $('#roundNo').textContent = T.round(n, SPEC.rounds);
+  $('#marks').replaceChildren(...Array.from({ length: SPEC.rounds }, (_, i) => {
+    const r = match.results[i];
+    return el('i', { textContent: r ? (good(r) ? '○' : '×') : '・', className: r ? (good(r) ? 'win' : 'lose') : '' });
+  }));
+  $('#pick').hidden = $('#oniNews').hidden = over;
+  const foes = over ? [] : Object.entries(match.grudges).filter(([, to]) => to === match.playerId).map(([id]) => id);
+  $('#grudge').textContent = foes.map((id) => T.grudge(T.names[id])).join(' ');
+  $('#go b').textContent = over ? T.toFinal : T.startRound;
+  if (!over) {
+    $('#oniFace').replaceChildren(face(match.nextOniId));
+    $('#oniName').textContent = mode === 'oni' ? T.youOni : T.nextOni(T.names[match.nextOniId]);
+    const list = mode === 'oni' ? ONI_FOULS : RUNNER_FOULS;
+    common = list.includes(common) ? common : list.includes(save.lastCommon[mode]) ? save.lastCommon[mode] : list[0];
+    $('#fouls').replaceChildren(...list.map((kind) => {
+      const card = el('button', { className: 'card foul' },
+        el('b', { textContent: foulName(kind) }), el('span', { textContent: foulNote(kind) }),
+        el('em', { textContent: T.cost(FOULS[kind].stamina, FOULS[kind].infamy) }));
+      card.dataset.foul = kind;
+      card.setAttribute('aria-pressed', kind === common);
+      card.onclick = () => {
+        common = kind;
+        for (const c of $('#fouls').children) c.setAttribute('aria-pressed', c === card);
+      };
+      return card;
+    }));
+  }
+  $('#ready .back').textContent = prev ? T.quit : T.back;
+  show('ready', $('#go'));
+}
+
+function go() {
+  if (isMatchOver(match)) {
+    showFinal();
+    return;
+  }
+  remember({ lastCommon: { ...save.lastCommon, [mode]: common } });
+  world = startRound(match, common);
   renderer.reset();
   owed = 0;
+  overFor = 0;
   show('play');
 }
 
-function showResult() {
-  const r = world.result;
-  $('#outcome').textContent = r.outcome === 'escaped' ? T.escaped : T.caught;
-  $('#result').dataset.outcome = r.outcome;
+function showFinal() {
+  const e = evaluate(match);
+  const best = record(mode, match.playerId, e);
+  $('#finalOutcome').textContent = `${T[mode]}  ${T.names[match.playerId]}`;
+  $('#stars').replaceChildren(...[1, 2, 3].map((n) => el('span', { textContent: '★', className: n <= e.stars ? 'on' : '' })));
+  $('#stars').setAttribute('aria-label', `${e.stars} / 3`);
   $('#stats').replaceChildren(...[
-    [T.survived, T.sec(Math.floor(r.survived))],
-    [T.rank, T.rankOf(r.rank, r.runners)],
-    [T.fouls, r.fouls],
-    [T.unseenFouls, r.unseenFouls],
-    [T.penalties, r.penalties],
-  ].map(([k, v]) => {
-    const row = document.createElement('div');
-    const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
-    dt.textContent = k;
-    dd.textContent = v;
-    row.append(dt, dd);
-    return row;
-  }));
-  show('result');
+    [T.wins[mode], `${e.won} / ${SPEC.rounds}`],
+    ...(mode === 'oni' ? [[T.caughtN, `${e.caught} / ${SPEC.rounds * 5}`]] : []),
+    [T.fouls, e.fouls], [T.unseenFouls, e.unseenFouls], [T.penalties, e.penalties],
+  ].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
+  $('#earned').replaceChildren(el('b', { textContent: T.earned(e.points) }), ` ${best ? T.newBest : ''} `, el('span', { textContent: T.total(save.points) }));
+  $('#nextOni').textContent = mode === 'run' ? T.nextOni(T.names[match.nextOniId]) : '';
+  show('final', $('#again'));
 }
 
-$('#start').onclick = start;
-$('#again').onclick = async () => { await requestAdBreak(); start(); };
-$('#home').onclick = $('#quit').onclick = () => show('title');
+const back = {
+  mode: () => show('title'), char: showModes, ready: () => (match.results.length ? showModes() : showChars()), final: showModes,
+};
+$('#start').onclick = () => { unlockAudio(); showModes(); };
+for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showChars(); };
+for (const b of $$('.back')) b.onclick = () => back[state]();
+$('#go').onclick = go;
+$('#again').onclick = async () => {
+  $('#again').disabled = true; // 広告待ちの間の二度押しを防ぐ
+  await requestAdBreak();
+  $('#again').disabled = false;
+  newMatch(match.playerId, match.nextOniId);
+};
+$('#home').onclick = $('#quit').onclick = showModes;
 $('#resume').onclick = () => show('play');
 $('#pauseBtn').onclick = () => show('pause');
+
+// メニューを矢印キー（WASD）だけで動けるようにする：押した向きで一番近いボタンへ
+const ARROWS = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
+function moveFocus([dx, dy]) {
+  const list = $$(`#${state} button:not(:disabled)`).filter((b) => b.offsetParent);
+  const from = list.includes(document.activeElement) ? document.activeElement : null;
+  if (!from) return list[0]?.focus();
+  const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const [x, y] = mid(from);
+  let best = null;
+  let cost = Infinity;
+  for (const b of list) {
+    const [bx, by] = mid(b);
+    const along = (bx - x) * dx + (by - y) * dy;
+    const side = Math.abs((bx - x) * dy) + Math.abs((by - y) * dx);
+    if (b === from || along < 4) continue;
+    if (dx && side > 30) continue; // 左右は同じ段の中だけ
+    if (along + side * 0.6 < cost) {
+      cost = along + side * 0.6;
+      best = b;
+    }
+  }
+  best?.focus();
+}
 addEventListener('keydown', (e) => {
+  if (state !== 'play' && ARROWS[e.code]) {
+    e.preventDefault();
+    moveFocus(ARROWS[e.code]);
+  }
   if (e.code !== 'Escape' && e.code !== 'KeyP') return;
   if (state === 'play') show('pause');
   else if (state === 'pause') show('play');
+  else if (e.code === 'Escape') back[state]?.();
 });
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
+
+// 状況に応じて変わる表示：タッチボタンの名前と待ち時間、砂で目がくらんだときのぼかし
+const buttons = { special: $('.act.special'), common: $('.act.common') };
+function syncControls() {
+  const me = getPlayer(world);
+  $('#game').classList.toggle('blind', me.blind > 0 && state !== 'final');
+  if (!touch) return;
+  for (const slot in buttons) {
+    const f = foulState(world, me, slot);
+    const b = buttons[slot];
+    const name = foulName(f.kind);
+    if (b.textContent !== name) b.textContent = name;
+    b.classList.toggle('wait', !f.ready);
+    b.style.setProperty('--wait', `${Math.round(f.wait * 100)}%`);
+  }
+}
 
 let overFor = 0;
 function frame(now) {
@@ -94,13 +256,19 @@ function frame(now) {
       renderer.react(world);
     }
     overFor = world.phase === 'over' ? overFor + dt : 0;
-    if (overFor > 1.1) showResult();
+    if (overFor > 1.3) {
+      endRound(match, world.result);
+      showReady();
+    }
   }
-  renderer.render(world, state === 'pause' ? 0 : dt, state !== 'title', raw);
+  const inField = state === 'play' || state === 'pause' || state === 'final' || (state === 'ready' && match.results.length > 0);
+  if (inField) syncControls();
+  else $('#game').classList.remove('blind');
+  renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);
   requestAnimationFrame(frame);
 }
 show('title');
 requestAnimationFrame(frame);
 
 // 動作確認用（?debug のときだけ）
-if (params.has('debug')) window.__rough = { get world() { return world; }, getPlayer, renderer };
+if (params.has('debug')) window.__rough = { get world() { return world; }, get match() { return match; }, getPlayer, renderer };

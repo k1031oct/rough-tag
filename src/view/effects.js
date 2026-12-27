@@ -23,6 +23,14 @@ export function createEffects() {
     dust(x, z, n = 8, power = 1) {
       for (let i = 0; i < n; i++) live.push({ mesh: puff, x: x + r(10), y: 4, z: z + r(10), vx: r(110) * power, vy: 20 + Math.random() * 45, vz: r(110) * power, g: 60, age: 0, life: 0.45 + Math.random() * 0.3, size: 5 + Math.random() * 5, spin: 0 });
     },
+    // 向き face の方へ砂をまく
+    sand(x, z, face, n = 26) {
+      for (let i = 0; i < n; i++) {
+        const a = Math.atan2(face.y, face.x) + r(1.1);
+        const v = n > 1 ? 120 + Math.random() * 130 : 30;
+        live.push({ mesh: puff, x: x + face.x * 14, y: n > 1 ? 14 : 48, z: z + face.y * 14, vx: Math.cos(a) * v, vy: 40 + Math.random() * 70, vz: Math.sin(a) * v, g: 170, age: 0, life: 0.5 + Math.random() * 0.25, size: 2.5 + Math.random() * 3.5, spin: 0 });
+      }
+    },
     burst(x, z) {
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;

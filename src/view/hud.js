@@ -1,12 +1,27 @@
 // 3D画面の上に重ねる2D表示：ゲージ、残り時間、名札、吹き出し、画面外の矢印。
-import { SPEC } from '../logic/config.js';
+import { FOULS, SPEC } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
-import { LANG, T } from './strings.js';
+import { slotKind, canFoul } from '../logic/fouls.js';
+import { LANG, T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
 const INK = '#2b2233';
 
+const KEY_LABEL = { special: 'Space', common: 'E' };
+
+// 犯則の準備状況。ボタン（タッチ）と画面下の札（PC）で共用する
+export function foulState(world, me, slot) {
+  const kind = slotKind(me, slot);
+  return {
+    kind,
+    wait: kind === 'slide2' ? 0 : me.cooldown[slot] / FOULS[kind].cooldown,
+    tired: me.stamina < FOULS[kind].stamina,
+    ready: canFoul(world, me, slot),
+  };
+}
+
 export function createHud(canvas) {
+  const touch = document.body.classList.contains('touch');
   const c = canvas.getContext('2d');
   let unit = 1; // 表示の倍率
   let W = 960;
@@ -65,6 +80,20 @@ export function createHud(canvas) {
     text(str, x, y + 1, 13, '#fff', 'center', null);
   }
 
+  // 画面下の札：キー、犯則名、クールダウン
+  function chip(x, world, me, slot) {
+    const f = foulState(world, me, slot);
+    const w = 210;
+    const y = H - 40;
+    c.globalAlpha = f.ready ? 1 : 0.62;
+    block(x, y, w, 30, INK);
+    if (f.wait > 0) block(x, y + 26, w * (1 - f.wait), 4, '#ffe14d');
+    block(x, y, slot === 'special' ? 54 : 28, 26, slot === 'special' ? '#2f6fb0' : '#d8343f');
+    text(KEY_LABEL[slot], x + (slot === 'special' ? 27 : 14), y + 14, 13, '#fff', 'center', null);
+    text(foulName(f.kind), x + (slot === 'special' ? 62 : 36), y + 14, 14, f.tired ? '#ff9c8f' : '#fff', 'left', null);
+    c.globalAlpha = 1;
+  }
+
   // 画面外にいる相手の方向
   function pointer(p, label, color) {
     const x = Math.max(34, Math.min(W - 34, p.x));
@@ -92,14 +121,17 @@ export function createHud(canvas) {
     draw(world, project, { floats, bubbles, banner }) {
       const at = (id, h) => { const p = project(id, h); return { x: p.x * W, y: p.y * H }; };
       for (const a of world.actors) {
+        if (a.role === 'out') continue;
         const p = at(a.id, 84);
         if (a.role === 'oni') {
           pill(p.x, p.y - 8, T.it, '#e02f3c');
-          pointer(p, T.it, '#e02f3c');
-        } else if (a.isPlayer) {
-          text(T.you, p.x, p.y - 14, 14, '#fff');
-          text('▼', p.x, p.y, 13, '#fff');
+          if (!a.isPlayer) pointer(p, T.it, '#e02f3c');
         }
+        if (a.isPlayer) {
+          const up = a.role === 'oni' ? 24 : 0;
+          text(T.you, p.x, p.y - 14 - up, 14, '#fff');
+          if (!up) text('▼', p.x, p.y, 13, '#fff');
+        } else if (world.mode === 'oni') pointer(p, T.names[a.id], '#4d5f8f');
         if (a.infamy > 0 && !a.isPlayer) {
           const f = at(a.id, 0);
           block(f.x - 17, f.y + 12, 34, 6, INK);
@@ -125,6 +157,12 @@ export function createHud(canvas) {
       gauge(W - 164 - (LANG === 'ja' ? 66 : 78), T.infamy, me.infamy / SPEC.infamyMax, me.infamy >= SPEC.markAt ? '#ff5a45' : '#ffc93d', SPEC.markAt / SPEC.infamyMax);
       const sec = Math.ceil(world.timeLeft);
       text(String(sec), W / 2, 23, 30, sec <= 10 && world.phase === 'play' ? '#ff7b6b' : '#fff');
+      const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
+      text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 58, 15, '#fff');
+      if (!touch) {
+        chip(W / 2 - 216, world, me, 'special');
+        chip(W / 2 + 6, world, me, 'common');
+      }
       const marked = world.referee.markedId === me.id;
       if (marked || canSee(world, me)) {
         const wide = W > 860;
@@ -132,7 +170,7 @@ export function createHud(canvas) {
       }
       if (world.phase === 'countdown') {
         const oni = world.actors.find((a) => a.role === 'oni');
-        text(T.itIs(T.names[oni.id]), W / 2, H * 0.53, 30, '#fff');
+        text(oni.isPlayer ? T.oni : T.itIs(T.names[oni.id]), W / 2, H * 0.53, 30, '#fff');
         text(String(Math.ceil(world.countdown)), W / 2, H * 0.53 + 58, 72, '#ffe14d');
       } else if (banner?.left > 0) text(banner.str, W / 2, 92, 34, '#ffe14d');
     },

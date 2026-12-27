@@ -106,6 +106,8 @@ test('わな：最大2個。踏むと1秒転倒し、置いた本人も踏む', 
   foe.x = 800;
   const place = () => { me.cooldown.common = 0; me.stamina = 100; return useFoul(w, me, 'common'); };
   assert.ok(place());
+  run(w, 1);
+  assert.equal(me.lock, null, '置いた場所に立っているだけでは転ばない');
   me.x = 560;
   assert.ok(place());
   me.x = 620;
