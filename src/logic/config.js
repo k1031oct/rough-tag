@@ -36,8 +36,8 @@ export const FOULS = {
   decoy: { side: 'any', stamina: 15, infamy: 20, time: 3, cooldown: 8, range: 270 },
   roll: { side: 'any', stamina: 25, infamy: 35, stun: 1.5, dizzy: 0.5, cooldown: 4, range: 42, time: 0.6, speed: 270 },
   cloud: { side: 'any', stamina: 25, infamy: 30, time: 3, wobble: 2, cooldown: 8, range: 52 },
-  // あがき：つかまれた側が、鬼を振りほどく（grab.js）
-  wriggle: { side: 'runner', stamina: 20, infamy: 15 /* 仮 */ },
+  // あがき：つかまれた側が、鬼を振りほどく（grab.js）。悪名は付くが、星とポイントには数えない（unscored）
+  wriggle: { side: 'runner', stamina: 20, infamy: 15 /* 仮 */, unscored: true },
   dive: { side: 'any', stamina: 25, infamy: 35, stun: 1, cooldown: 4, range: 36, time: 0.5, speed: 400, aim: 210, missStiff: 0.3 /* 仮 */ },
 };
 // 逃げる側がいつも持っている共通犯則（ボタンの並び順）

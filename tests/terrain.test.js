@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
 import { FOULS, STRUGGLE, TERRAIN } from '../src/logic/config.js';
-import { useFoul } from '../src/logic/fouls.js';
+import { succeed, useFoul } from '../src/logic/fouls.js';
+import { evaluate } from '../src/logic/match.js';
 import { canSee } from '../src/logic/referee.js';
 import { pathClear, peakOf, sightClear, topAt } from '../src/logic/geometry.js';
 import { concealed, surfaceAt } from '../src/logic/terrain.js';
@@ -211,7 +212,7 @@ test('あがき：当たりの中で押すと振りほどき、鬼は1.2秒動�
   assert.equal(w.phase, 'play');
   assert.deepEqual(foe.lock, { kind: 'stiff', left: STRUGGLE.oniStiff });
   assert.ok(Math.abs(me.stamina - (100 - FOULS.wriggle.stamina)) < 1e-9);
-  assert.deepEqual([me.stats.fouls, me.stats.unseenFouls, me.infamy], [1, 1, 0]);
+  assert.deepEqual([me.stats.fouls, me.stats.unseenFouls, me.infamy], [0, 0, 0], '評価には数えない');
   foe.lock = null;
   run(w, 1, idle, () => Object.assign(foe, { x: me.x + 10, y: me.y, lock: null }));
   assert.equal(w.grab, null);
@@ -239,12 +240,34 @@ test('あがき：見られていれば悪名+15。疲れていると当たり�
   w.referee.view = Math.PI / 2;
   step(w, press);
   assert.equal(me.infamy, 15);
-  assert.equal(me.stats.unseenFouls, 0);
+  assert.deepEqual([me.stats.fouls, me.stats.unseenFouls], [0, 0]);
   const s = arena();
   s.me.stamina = 0;
   Object.assign(s.foe, { x: 520, y: 400 });
   step(s.w, idle);
   assert.ok(s.w.grab.width < wide * 0.6);
+});
+
+test('あがき：何度成功しても星とポイントは変わらず、ほかの犯則は数える', () => {
+  const play = (wriggle, sand) => {
+    const { w, me, foe } = grabbed();
+    if (wriggle) {
+      until(w, w.grab.at);
+      step(w, press);
+      assert.equal(me.escapes, 1);
+    } else {
+      w.grab = null;
+      me.lock = foe.lock = null;
+    }
+    if (sand) succeed(w, { kind: 'sand', by: me.id, hit: false, seen: false, done: true, credited: false }, foe);
+    const { fouls, unseenFouls, penalties } = me.stats;
+    const round = { outcome: 'escaped', caught: 0, runners: 5, survived: 90, timeLeft: 0, fouls, unseenFouls, penalties };
+    const { stars, points, value } = evaluate({ mode: 'run', results: [round, round, round] });
+    return { stars, points, value };
+  };
+  assert.deepEqual(play(true, false), play(false, false));
+  assert.deepEqual(play(true, true), play(false, true));
+  assert.ok(play(true, true).points > play(true, false).points);
 });
 
 test('あがき：AIも同じ仕組みで振りほどく・捕まる。おにモードでも働く', () => {
@@ -262,7 +285,7 @@ test('あがき：AIも同じ仕組みで振りほどく・捕まる。おにモ
       return { prey, w };
     };
     const free = outcome(true);
-    assert.deepEqual([free.prey.role, free.prey.escapes, free.prey.stats.fouls], ['runner', 1, 1]);
+    assert.deepEqual([free.prey.role, free.prey.escapes, free.prey.stats.fouls], ['runner', 1, 0]);
     assert.equal(outcome(false).prey.role, mode === 'oni' ? 'out' : 'oni');
   }
 });
@@ -305,32 +328,56 @@ function fakeInput() {
     const on = {};
     return { on, style: {}, dataset: {}, addEventListener: (t, f) => (on[t] ??= []).push(f), setPointerCapture() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
   };
-  const [win, doc, view, part] = [spot(), spot(), spot(), spot()];
+  const [win, doc, view, part, dash] = [spot(), spot(), spot(), spot(), spot()];
+  dash.dataset.act = 'dash';
   const old = Object.fromEntries(['addEventListener', 'document', 'matchMedia'].map((k) => [k, globalThis[k]]));
   Object.assign(globalThis, { addEventListener: win.addEventListener, document: doc, matchMedia: () => ({ matches: false }) });
-  const input = createInput({ ...spot(), querySelector: () => part, querySelectorAll: () => [] }, view);
+  const input = createInput({ ...spot(), querySelector: () => part, querySelectorAll: () => [dash] }, view);
   input.enable(true);
   const fire = (s, type, e = {}) => s.on[type].forEach((f) => f({ preventDefault() {}, ...e }));
   return {
     input,
     key: (type, code) => fire(win, type, { code }),
     mouse: (type, button) => fire(type === 'mousedown' ? view : win, type, { button, movementX: button }),
+    touch: (type) => fire(dash, type, { pointerId: 1 }),
     done: () => Object.assign(globalThis, old),
   };
 }
 
-test('操作：Space は長押しでダッシュ、短く押して離すとジャンプ', async () => {
+test('操作：Shift は押し続ける間だけダッシュ、Space は押した瞬間に1回だけジャンプ', () => {
+  const f = fakeInput();
+  const read = () => { const { dash, jump, press: any } = f.input.read(); return [dash, jump, any]; };
+  try {
+    for (const code of ['ShiftLeft', 'ShiftRight']) {
+      f.key('keydown', code);
+      assert.deepEqual(read(), [true, false, true]);
+      assert.deepEqual(read(), [true, false, false], '押し続けている間');
+      f.key('keyup', code);
+      assert.deepEqual(read(), [false, false, false], 'すぐ離しても跳ばない');
+    }
+    f.key('keydown', 'Space');
+    assert.deepEqual(read(), [false, true, true], '離すのを待たずに跳ぶ');
+    assert.deepEqual(read(), [false, false, false], '押し続けても走らず、跳び直さない');
+    f.key('keyup', 'Space');
+    assert.deepEqual(read(), [false, false, false]);
+    f.key('keydown', 'ShiftLeft');
+    f.key('keydown', 'Space');
+    assert.deepEqual(read(), [true, true, true], '走りながら跳べる');
+  } finally { f.done(); }
+});
+
+test('操作：タッチのダッシュボタンは、長押しで走り、ちょん押しで跳ぶ', async () => {
   const f = fakeInput();
   try {
-    f.key('keydown', 'Space');
+    f.touch('pointerdown');
     const first = f.input.read();
     assert.deepEqual([first.dash, first.jump, first.press], [true, false, true]);
-    f.key('keyup', 'Space');
+    f.touch('pointerup');
     const tap = f.input.read();
-    assert.deepEqual([tap.dash, tap.jump], [false, true]);
-    f.key('keydown', 'Space');
+    assert.deepEqual([tap.dash, tap.jump, tap.press], [false, true, false], '離した分は、あがきの操作に数えない');
+    f.touch('pointerdown');
     await new Promise((ok) => setTimeout(ok, 260));
-    f.key('keyup', 'Space');
+    f.touch('pointerup');
     assert.equal(f.input.read().jump, false);
   } finally { f.done(); }
 });
@@ -353,7 +400,7 @@ test('操作：マウスだけでもキーボードだけでも、同じ犯則�
     assert.equal(f.input.look(0.1), 0);
     f.key('keydown', 'KeyV');
     assert.ok(f.input.look(0.1) > 0);
-    for (const code of ['ShiftLeft', 'KeyJ', 'KeyK', 'KeyL', 'KeyU']) {
+    for (const code of ['KeyJ', 'KeyK', 'KeyL', 'KeyU']) {
       f.key('keydown', code);
       assert.equal(f.input.read().act, null, `${code} は廃止`);
     }

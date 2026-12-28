@@ -59,12 +59,17 @@ export function useFoul(world, a, slot) {
   return true;
 }
 
+// 評価の元になる成功数を1つ増やす。評価に数えない犯則（あがき）は増やさない
+function tally(world, foul, key) {
+  if (!FOULS[foul.kind].unscored) world.actors.find((a) => a.id === foul.by).stats[key] += 1;
+}
+
 // 効果が出た。1回の犯則につき成功は1度だけ数える
 export function succeed(world, foul, target) {
   world.events.push({ type: 'hit', kind: foul.kind, id: foul.by, targetId: target?.id ?? null });
   if (foul.hit) return;
   foul.hit = true;
-  world.actors.find((a) => a.id === foul.by).stats.fouls += 1;
+  tally(world, foul, 'fouls');
   credit(world, foul);
 }
 
@@ -72,7 +77,7 @@ export function succeed(world, foul, target) {
 function credit(world, foul) {
   if (!foul.hit || !foul.done || foul.seen || foul.credited) return;
   foul.credited = true;
-  world.actors.find((a) => a.id === foul.by).stats.unseenFouls += 1;
+  tally(world, foul, 'unseenFouls');
   world.events.push({ type: 'unseen', id: foul.by });
 }
 

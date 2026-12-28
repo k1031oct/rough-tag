@@ -3,13 +3,13 @@
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'dash', KeyQ: 'foul2', KeyE: 'special',
+  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special',
   // マウスを使わないとき（右手は矢印キー）
   KeyZ: 'foul0', KeyX: 'foul1', KeyC: 'lookL', KeyV: 'lookR',
 };
 const BUTTONS = { 0: 'foul0', 2: 'foul1' }; // マウスの左と右
 
-const TAP = 200; // ダッシュのボタンをこの時間（ミリ秒）より早く離すと、ジャンプになる
+const TAP = 200; // タッチのダッシュボタンをこの時間（ミリ秒）より早く離すと、ジャンプになる
 const LOOK_SPEED = 2.4; // C / V で回る速さ（毎秒ラジアン）
 const LOOK_MOUSE = 0.0026; // マウスを1画素動かして回る角度（ラジアン）
 const LOOK_DRAG = 4.5; // 画面の幅いっぱいになぞって回る角度（ラジアン）
@@ -21,17 +21,12 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const drag = { id: null, x: 0, angle: 0 };
   let enabled = false;
-  let dashAt = 0;
 
   function down(k) {
-    if (k === 'dash' && !held.has(k)) dashAt = performance.now();
     pressed.add(k);
     held.add(k);
   }
-  function up(k) {
-    if (k === 'dash' && held.has(k) && performance.now() - dashAt < TAP) pressed.add('jump');
-    held.delete(k);
-  }
+  const up = (k) => held.delete(k);
 
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
@@ -119,12 +114,18 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
 
   for (const b of touchRoot.querySelectorAll('[data-act]')) {
     const act = b.dataset.act;
+    let downAt = 0;
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
+      downAt = performance.now();
       down(act);
     });
-    b.addEventListener('pointerup', () => up(act));
+    // タッチのジャンプは、ダッシュのボタンのちょん押し。指を離した分は、あがきの操作（press）には数えない
+    b.addEventListener('pointerup', () => {
+      if (act === 'dash' && held.has(act) && performance.now() - downAt < TAP) pressed.add('hop');
+      up(act);
+    });
     b.addEventListener('pointercancel', () => held.delete(act));
   }
   touchRoot.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -157,7 +158,10 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
       let y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
       const act = ACTS.find((k) => pressed.has(k)) ?? null;
-      const out = { x, y, dash: held.has('dash'), jump: pressed.has('jump'), press: act !== null || pressed.has('dash'), act };
+      const out = {
+        x, y, act, dash: held.has('dash'), jump: pressed.has('jump') || pressed.has('hop'),
+        press: act !== null || pressed.has('dash') || pressed.has('jump'),
+      };
       pressed.clear();
       return out;
     },
