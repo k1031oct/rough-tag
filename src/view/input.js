@@ -1,30 +1,72 @@
-// キーボードとタッチを、ロジックが受け取る { x, y, dash } と、押された犯則ボタン act にまとめる。
-// カメラの回転（Q / E、画面の空いた所のドラッグ）は、移動とは別に look で渡す。
+// マウス・キーボード・タッチを、ロジックが受け取る { x, y, dash, jump, press } と、押された犯則ボタン act にまとめる。
+// カメラの回転（マウスの移動、C / V、画面の空いた所をなぞる）は、移動とは別に look で渡す。
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'dash', ShiftRight: 'dash', KeyQ: 'lookL', KeyE: 'lookR',
-  KeyJ: 'foul0', KeyK: 'foul1', KeyL: 'foul2', KeyU: 'special',
+  Space: 'dash', KeyQ: 'foul2', KeyE: 'special',
+  // マウスを使わないとき（右手は矢印キー）
+  KeyZ: 'foul0', KeyX: 'foul1', KeyC: 'lookL', KeyV: 'lookR',
 };
+const BUTTONS = { 0: 'foul0', 2: 'foul1' }; // マウスの左と右
 
-const LOOK_SPEED = 2.4; // Q / E で回る速さ（毎秒ラジアン）
-const LOOK_DRAG = 4.5; // 画面の幅いっぱいのドラッグで回る角度（ラジアン）
+const TAP = 200; // ダッシュのボタンをこの時間（ミリ秒）より早く離すと、ジャンプになる
+const LOOK_SPEED = 2.4; // C / V で回る速さ（毎秒ラジアン）
+const LOOK_MOUSE = 0.0026; // マウスを1画素動かして回る角度（ラジアン）
+const LOOK_DRAG = 4.5; // 画面の幅いっぱいになぞって回る角度（ラジアン）
 
-export function createInput(touchRoot, view) {
+// onRelease: 遊んでいる最中に、利用者がマウスの固定を解いた（Esc）
+export function createInput(touchRoot, view, onRelease = () => {}) {
   const held = new Set();
   const pressed = new Set();
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const drag = { id: null, x: 0, angle: 0 };
   let enabled = false;
+  let dashAt = 0;
+
+  function down(k) {
+    if (k === 'dash' && !held.has(k)) dashAt = performance.now();
+    pressed.add(k);
+    held.add(k);
+  }
+  function up(k) {
+    if (k === 'dash' && held.has(k) && performance.now() - dashAt < TAP) pressed.add('jump');
+    held.delete(k);
+  }
 
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
     if (!k || !enabled) return;
     e.preventDefault();
-    if (!e.repeat) pressed.add(k);
-    held.add(k);
+    if (!e.repeat) down(k);
   });
-  addEventListener('keyup', (e) => held.delete(KEYS[e.code]));
+  addEventListener('keyup', (e) => up(KEYS[e.code]));
+
+  // マウス：動かすとカメラが回り、クリックで犯則。画面の端で止まらないよう、使えるときはカーソルを固定する。
+  // 固定できない環境（埋め込み枠など）でも、クリックと移動はそのまま働く
+  const locked = () => document.pointerLockElement === view;
+  function lock() {
+    if (locked() || !matchMedia('(pointer: fine)').matches) return;
+    try {
+      view.requestPointerLock?.()?.catch?.(() => {});
+    } catch { /* 固定なしで続ける */ }
+  }
+  view.addEventListener('mousedown', (e) => {
+    if (!enabled || e.sourceCapabilities?.firesTouchEvents) return;
+    e.preventDefault();
+    if (BUTTONS[e.button]) down(BUTTONS[e.button]);
+    lock();
+  });
+  addEventListener('mouseup', (e) => up(BUTTONS[e.button]));
+  addEventListener('mousemove', (e) => {
+    if (enabled && !e.sourceCapabilities?.firesTouchEvents) drag.angle += e.movementX * LOOK_MOUSE;
+  });
+  view.addEventListener('contextmenu', (e) => e.preventDefault());
+  let wasLocked = false;
+  document.addEventListener('pointerlockchange', () => {
+    if (wasLocked && !locked() && enabled) onRelease();
+    wasLocked = locked();
+    if (wasLocked && !enabled) document.exitPointerLock(); // 固定が間に合わず、先に画面が変わっていた
+  });
 
   const zone = touchRoot.querySelector('.stick-zone');
   const base = touchRoot.querySelector('.stick');
@@ -60,9 +102,9 @@ export function createInput(touchRoot, view) {
   zone.addEventListener('pointerup', endStick);
   zone.addEventListener('pointercancel', endStick);
 
-  // 右へなぞると右を向く。マウスとタッチで共通
+  // タッチ：右へなぞると右を向く
   view.addEventListener('pointerdown', (e) => {
-    if (!enabled || drag.id !== null) return;
+    if (!enabled || drag.id !== null || e.pointerType === 'mouse') return;
     drag.id = e.pointerId;
     drag.x = e.clientX;
     view.setPointerCapture(e.pointerId);
@@ -80,10 +122,10 @@ export function createInput(touchRoot, view) {
     b.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       b.setPointerCapture(e.pointerId);
-      held.add(act);
-      pressed.add(act);
+      down(act);
     });
-    for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => held.delete(act));
+    b.addEventListener('pointerup', () => up(act));
+    b.addEventListener('pointercancel', () => held.delete(act));
   }
   touchRoot.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -94,8 +136,14 @@ export function createInput(touchRoot, view) {
     drag.angle = 0;
     endStick();
   }
+  const ACTS = ['special', 'foul0', 'foul1', 'foul2'];
   return {
-    enable(on) { enabled = on; clear(); },
+    enable(on) {
+      enabled = on;
+      clear();
+      if (on) lock();
+      else if (locked()) document.exitPointerLock();
+    },
     // この1コマで回す角度（正の値で右を向く）
     look(dt) {
       const keys = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0);
@@ -108,7 +156,8 @@ export function createInput(touchRoot, view) {
       let x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       let y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
-      const out = { x, y, dash: held.has('dash'), act: ['special', 'foul0', 'foul1', 'foul2'].find((k) => pressed.has(k)) ?? null };
+      const act = ACTS.find((k) => pressed.has(k)) ?? null;
+      const out = { x, y, dash: held.has('dash'), jump: pressed.has('jump'), press: act !== null || pressed.has('dash'), act };
       pressed.clear();
       return out;
     },

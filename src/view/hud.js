@@ -1,13 +1,16 @@
 // 3D画面の上に重ねる2D表示：ゲージ、残り時間、名札、吹き出し。
-import { FOULS, SPEC } from '../logic/config.js';
+import { FOULS, SPEC, STRUGGLE } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
+import { concealed } from '../logic/terrain.js';
 import { slotKind, canFoul } from '../logic/fouls.js';
 import { LANG, T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
 const INK = '#2b2233';
 
-export const KEYS = ['J', 'K', 'L']; // 共通犯則のキー（固有は U）
+// 犯則のキー：共通犯則（左クリック・右クリック・Q）と固有（E）。[マウス併用, キーボードだけ]
+export const KEYS = [['L', 'Z'], ['R', 'X'], ['Q']];
+export const SPECIAL_KEY = ['E'];
 
 // ボタンの並び：共通犯則（最大3つ）と固有犯則
 export const slotsOf = (me) => [...(me.loadout[me.role] ?? []), 'special'];
@@ -84,7 +87,34 @@ export function createHud(canvas) {
   }
 
   // 画面下の札：キー、犯則名、クールダウン
-  function chip(x, key, world, me, slot) {
+  // マウスの絵。押す側のボタンを塗る
+  function mouse(x, y, side) {
+    c.fillStyle = '#fff';
+    c.beginPath();
+    c.roundRect(x - 7, y - 10, 14, 20, 7);
+    c.fill();
+    c.fillStyle = INK;
+    c.beginPath();
+    c.roundRect(side === 'L' ? x - 5.5 : x + 0.5, y - 8.5, 5, 7.5, side === 'L' ? [5, 0, 0, 0] : [0, 5, 0, 0]);
+    c.fill();
+  }
+
+  // あがき：動く印が明るい帯に入った瞬間を狙う
+  function struggle(g) {
+    const w = 340;
+    const [x, y] = [W / 2 - w / 2, H * 0.34];
+    block(x - 5, y - 5, w + 10, 34, INK);
+    block(x, y, w, 24, '#554a61');
+    const early = (STRUGGLE.deaf / STRUGGLE.time) * w;
+    block(x, y, early, 24, '#3d3449');
+    block(x + (g.at - g.width / 2) * w, y, g.width * w, 24, '#5fd18a');
+    const now = Math.min(1, g.t / STRUGGLE.time);
+    block(x + now * w - 4, y - 9, 8, 42, '#ffe14d');
+    text(T.struggle, W / 2, y - 32, 30, '#ffe14d');
+    text(T.struggleHow[touch ? 'touch' : 'keys'], W / 2, y + 48, 16, '#fff');
+  }
+
+  function chip(x, keys, world, me, slot) {
     const f = foulState(world, me, slot);
     const w = 172;
     const y = H - 40;
@@ -92,7 +122,8 @@ export function createHud(canvas) {
     block(x, y, w, 30, INK);
     if (f.wait > 0) block(x, y + 26, w * (1 - f.wait), 4, '#ffe14d');
     block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : '#d8343f');
-    text(key, x + 13, y + 14, 13, '#fff', 'center', null);
+    if (keys.length > 1) mouse(x + 13, y + 13, keys[0]);
+    else text(keys[0], x + 13, y + 14, 13, '#fff', 'center', null);
     text(foulName(f.kind), x + 33, y + 14, 13, f.tired ? '#ff9c8f' : '#fff', 'left', null);
     c.globalAlpha = 1;
   }
@@ -155,7 +186,7 @@ export function createHud(canvas) {
       const me = world.actors.find((a) => a.isPlayer);
       for (const a of world.actors) {
         if (a.role === 'out') continue;
-        const p = at(a.id, 84);
+        const p = at(a.id, 76);
         if (!p.front) continue;
         if (a.role === 'oni' && !a.isPlayer) pill(p.x, p.y - 8, T.it, '#e02f3c');
         if (a.infamy > 0 && !a.isPlayer) {
@@ -166,14 +197,14 @@ export function createHud(canvas) {
         if (world.referee.markedId === a.id) text('!', p.x + 30, p.y + 14, 28, '#ff5a45', 'center', '#fff');
       }
       for (const f of floats) {
-        const p = at(f.id, 94);
+        const p = at(f.id, 86);
         if (!p.front) continue;
         c.globalAlpha = Math.min(1, (1 - f.age / f.life) * 2);
         text(f.str, p.x, p.y - 14 - f.age * 26 - (f.lift ?? 0), 19, f.color);
       }
       c.globalAlpha = 1;
       for (const [id, b] of bubbles) {
-        const p = at(id, 88);
+        const p = at(id, 80);
         if (!p.front) continue;
         bubble(p.x, Math.max(64, p.y - 30), b.text);
       }
@@ -183,7 +214,7 @@ export function createHud(canvas) {
       arrows = [];
       pointer(at('hoo', 40), bearing('hoo'), T.hoo, watched ? '#c98a00' : '#2f6b4f', watched);
       if (me.role === 'oni') {
-        const near = world.actors.filter((a) => a.role === 'runner').map((a) => [bearing(a.id).far, a]).sort((p, q) => p[0] - q[0])[0]?.[1];
+        const near = world.actors.filter((a) => a.role === 'runner' && !concealed(a)).map((a) => [bearing(a.id).far, a]).sort((p, q) => p[0] - q[0])[0]?.[1];
         if (near) pointer(at(near.id, 40), bearing(near.id), T.names[near.id], '#4d5f8f');
       } else {
         const oni = world.actors.find((a) => a.role === 'oni');
@@ -199,18 +230,20 @@ export function createHud(canvas) {
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 58, 15, '#fff');
       if (!touch) {
         const slots = slotsOf(me);
-        slots.forEach((slot, i) => chip(W / 2 - slots.length * 89 + 3 + i * 178, slot === 'special' ? 'U' : KEYS[i], world, me, slot));
+        slots.forEach((slot, i) => chip(W / 2 - slots.length * 89 + 3 + i * 178, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {
         const wide = W > 860;
         text(marked ? `⚠ ${T.marked}` : T.watched, wide ? W - 262 : W - 14, wide ? 23 : 62, 15, marked ? '#ff8b78' : '#ffe14d', 'right');
       }
+      if (me.zone === 'bush') text(concealed(me) ? T.hidden : T.rustling, W / 2, H - 62, 16, concealed(me) ? '#b8f5c0' : '#ffc93d');
+      if (world.grab?.preyId === me.id && world.phase === 'play') struggle(world.grab);
       if (world.phase === 'countdown') {
         const oni = world.actors.find((a) => a.role === 'oni');
         text(oni.isPlayer ? T.oni : T.itIs(T.names[oni.id]), W / 2, H * 0.27, 30, '#fff');
         text(String(Math.ceil(world.countdown)), W / 2, H * 0.27 + 54, 66, '#ffe14d');
-      } else if (banner?.left > 0) text(banner.str, W / 2, 92, 34, '#ffe14d');
+      } else if (banner?.left > 0 && world.grab?.preyId !== me.id) text(banner.str, W / 2, 92, 34, '#ffe14d');
     },
   };
 }

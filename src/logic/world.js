@@ -1,16 +1,19 @@
 // 1ラウンドの状態と進行。描画・入力・音には依存しない。
 // 表現層へは world.events（直前の step で起きたこと）と状態の読み取りだけで伝える。
-import { ONI_FOULS, RUNNER_KIT, SPEC, TUNE } from './config.js';
+import { ONI_FOULS, RUNNER_KIT, SPEC, TERRAIN, TUNE } from './config.js';
 import { CHARACTERS, CHARACTER_IDS } from './characters.js';
 import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
 import { dist, norm } from './geometry.js';
 import { createReferee, stepInfamy, stepReferee } from './referee.js';
-import { collide, creditCapture, disable, getOni, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
+import { collide, disable, getOni, level, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
+import { grab, stepGrab } from './grab.js';
+import { jump, ledgeAhead, stepTerrain, surfaceAt } from './terrain.js';
 import { aiInput, createBrain } from './ai.js';
 
 export const STEP = 1 / 60;
-const IDLE = { x: 0, y: 0, dash: false, foul: null };
+// 入力。jump と press は押した瞬間だけ true（press はどのボタンでもよい。あがきに使う）
+const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null };
 
 // mode: 'run'（にげろ：鬼は交代制） / 'oni'（おに：プレイヤーが鬼。捕まった相手は抜ける）
 // common: おにモードで、プレイヤーが選んだ鬼の共通犯則。grudges: 前のラウンドのうらみ { [id]: 相手のid }
@@ -37,6 +40,13 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       nextGrudge: null,
       role: id === firstOniId ? 'oni' : 'runner', // runner / oni / out（おにモードで捕まった）
       face: { x: 1, y: 0 },
+      z: surfaceAt(stage, x, y).z, vz: 0, air: false, climbing: false, // 足元の高さと、縦の動き
+      top: 0, // 宙に浮いてからの最高点
+      zone: null, // いまいる場所 bush / puddle
+      hiding: 0, // 茂みに隠れ続けている時間
+      vel: { x: 0, y: 0 }, // 水たまりで残る勢い
+      tossed: 0, slipGuard: 0, spun: 0, slippery: 0, // ギミック用の残り時間（terrain.js）
+      escapes: 0, // このラウンドで振りほどいた回数
       moving: false,
       dashing: false,
       stamina: SPEC.staminaMax,
@@ -66,6 +76,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
     stage: { ...stage, obstacles: [...stage.obstacles] }, // 蹴った玉が障害物として増減する
     lastOniId: null,
     noTagBack: 0,
+    grab: null, // つかみ合いの最中 { oniId, preyId, t, at, width }
     referee: createReferee(stage),
     traps: [], clouds: [], decoys: [], props: [],
     nextId: 0,
@@ -76,7 +87,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
     result: null,
     events: [],
   };
-  world.capture = (oni, target) => capture(world, oni, target);
+  world.capture = (oni, target) => grab(world, oni, target, capture);
   return world;
 }
 
@@ -105,7 +116,8 @@ export function step(world, playerInput = IDLE, dt = STEP) {
   }
   if (world.phase !== 'play') return;
   stepThings(world, dt);
-  tag(world);
+  stepGrab(world, playerInput.press, dt);
+  if (world.phase === 'play' && !world.grab) tag(world);
   if (world.phase === 'play' && world.timeLeft <= 0) finish(world, world.mode === 'oni' ? 'timeup' : 'escaped');
 }
 
@@ -133,6 +145,11 @@ function act(world, a, input, dt) {
   if (!a.lock && !waiting) {
     if (!a.motion && (dir.x || dir.y)) a.face = dir;
     if (input.foul) useFoul(world, a, input.foul);
+    if (!a.lock && !a.motion) {
+      // ダッシュで低い障害物に突っ込むと、自動で跳び越える
+      const vault = (input.dash || input.vault) && !a.air && !a.exhausted && (dir.x || dir.y) && ledgeAhead(world.stage, a, dir);
+      if (input.jump || vault) jump(world, a);
+    }
     if (world.phase === 'over') return;
   }
   if (a.lock || waiting) dir = { x: 0, y: 0 };
@@ -149,6 +166,7 @@ function act(world, a, input, dt) {
     a.moving = true;
     speed = (a.role === 'oni' ? TUNE.oniSpeed : world.mode === 'oni' ? TUNE.huntedSpeed : TUNE.runnerSpeed) * Math.min(1, Math.hypot(input.x, input.y));
     if (a.wobble > 0) speed *= 0.8;
+    if (a.zone === 'bush') speed *= TERRAIN.bushSpeed;
     if (input.dash && !a.exhausted) {
       a.dashing = true;
       speed *= TUNE.dashMul;
@@ -161,10 +179,14 @@ function act(world, a, input, dt) {
     a.stamina = Math.min(SPEC.staminaMax, a.stamina + (a.moving ? TUNE.staminaRegenMove : TUNE.staminaRegenIdle) * dt);
     if (a.stamina >= TUNE.exhaustedUntil) a.exhausted = false;
   }
-  a.x += dir.x * speed * dt;
-  a.y += dir.y * speed * dt;
+  // 水たまりでは急に止まれず、曲がれない
+  const grip = a.zone === 'puddle' && !a.motion && !a.lock ? 1 - Math.exp(-3 * dt) : 1;
+  a.vel = { x: a.vel.x + (dir.x * speed - a.vel.x) * grip, y: a.vel.y + (dir.y * speed - a.vel.y) * grip };
+  a.x += a.vel.x * dt;
+  a.y += a.vel.y * dt;
   const push = collide(world, a);
   stepMotion(world, a, push, dt);
+  stepTerrain(world, a, dir, push, dt);
 }
 
 // タッチは正規行為なので悪名は付かない。
@@ -173,13 +195,13 @@ function tag(world) {
   if (oni.lock || oni.motion?.kind === 'burrow') return;
   const hit = taggable(world)
     .map((a) => ({ a, d: dist(a, oni) }))
-    .filter(({ d }) => d <= TUNE.tagRange)
+    .filter(({ a, d }) => d <= TUNE.tagRange && level(a, oni))
     .sort((p, q) => p.d - q.d)[0];
-  if (hit) capture(world, oni, hit.a);
+  if (hit) world.capture(oni, hit.a);
 }
 
+// 捕獲の確定
 function capture(world, oni, a) {
-  creditCapture(world, oni, a);
   a.caughtAt ??= SPEC.roundTime - world.timeLeft;
   world.events.push({ type: 'tag', id: a.id, by: oni.id });
   if (a.id === world.playerId) {

@@ -4,10 +4,11 @@ import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { aiInput, createBrain } from '../src/logic/ai.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
-import { ONI_FOULS, RUNNER_KIT } from '../src/logic/config.js';
+import { ONI_FOULS, RUNNER_KIT, STRUGGLE } from '../src/logic/config.js';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
 
 const N = Number(process.argv[2] ?? 120);
+const ONLY = process.env.ONLY; // 条件名の一部。例: ONLY=視界 npm run sim 200 run
 const CAREFUL = { aggression: 0.8, caution: 1 };
 const CASES = [];
 for (const mode of process.argv[3] ? [process.argv[3]] : ['run', 'oni']) {
@@ -18,8 +19,10 @@ for (const mode of process.argv[3] ? [process.argv[3]] : ['run', 'oni']) {
   for (const common of mode === 'run' ? RUNNER_KIT : ONI_FOULS) CASES.push([mode, `共通のみ ${common}`, { brain: CAREFUL, common, only: common }]);
 }
 
+if (ONLY) CASES.splice(0, CASES.length, ...CASES.filter(([, name]) => name.includes(ONLY)));
+
 function run([mode, , c], from, every) {
-  const t = { win: 0, caught: 0, survived: 0, fouls: 0, unseenFouls: 0, penalties: 0, aiPenalties: 0 };
+  const t = { win: 0, caught: 0, survived: 0, fouls: 0, unseenFouls: 0, penalties: 0, aiPenalties: 0, escapes: 0, aiEscapes: 0, grabs: 0, slip: 0, drop: 0, fling: 0, chute: 0, jump: 0 };
   for (let seed = from; seed <= N; seed += every) {
     const w = createWorld({ seed, mode, playerId: c.playerId, common: c.common ?? ONI_FOULS[seed % 5] });
     const me = getPlayer(w);
@@ -27,13 +30,17 @@ function run([mode, , c], from, every) {
     while (w.phase !== 'over') {
       me.brain = brain;
       const input = { ...aiInput(w, me, STEP) };
+      const g = w.grab;
+      input.press = g?.preyId === me.id && g.t / STRUGGLE.time >= g.plan;
       me.brain = null;
       step(w, input, STEP);
+      for (const e of w.events) if (e.type in t || e.type === 'grab') t[e.type === 'grab' ? 'grabs' : e.type]++;
     }
     const r = w.result;
     if (r.outcome !== 'caught' && r.outcome !== 'timeup') t.win++;
     for (const k of ['caught', 'survived', 'fouls', 'unseenFouls', 'penalties']) t[k] += r[k];
-    for (const a of w.actors) if (a !== me) t.aiPenalties += a.stats.penalties;
+    t.escapes += me.escapes;
+    for (const a of w.actors) if (a !== me) { t.aiPenalties += a.stats.penalties; t.aiEscapes += a.escapes; }
   }
   return t;
 }
@@ -49,6 +56,6 @@ if (process.send) {
   CASES.forEach(([mode, name], i) => {
     const f = (k, d = 2, m = 1) => ((parts.reduce((s, p) => s + p[i][k], 0) / N) * m).toFixed(d);
     const result = mode === 'run' ? `逃げ切り${f('win', 0, 100)}% 生存${f('survived', 0)}秒` : `捕獲${f('caught')}体 全捕獲${f('win', 0, 100)}% ${f('survived', 0)}秒`;
-    console.log(`[${mode}] ${name}: ${result} 犯則成功${f('fouls')} 目撃ゼロ${f('unseenFouls')} ペナルティ${f('penalties')} AIペナルティ${f('aiPenalties')}`);
+    console.log(`[${mode}] ${name}: ${result} 犯則成功${f('fouls')} 目撃ゼロ${f('unseenFouls')} ペナルティ${f('penalties')} AIペナルティ${f('aiPenalties')}｜つかみ${f('grabs', 1)} ふりほどき 自分${f('escapes')} AI${f('aiEscapes')}｜転倒(水)${f('slip', 1)} 落下${f('drop')} 弾かれ${f('fling', 1)} 滑り台${f('chute', 1)} ジャンプ${f('jump', 0)}`);
   });
 }

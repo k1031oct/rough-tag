@@ -82,14 +82,14 @@ export function createProps() {
       const t = world.clock;
       world.traps.forEach((p, i) => {
         const g = use('trap', i);
-        g.position.set(p.x, 0, p.y);
+        g.position.set(p.x, p.z ?? 0, p.y);
         g.children[1].visible = p.arm <= 0;
       });
       world.clouds.forEach((c, i) => {
         const g = use('cloud', i);
         const age = FOULS.cloud.time - c.left;
         const k = Math.min(1, age * 4) * Math.min(1, c.left * 3);
-        g.position.set(c.x, 0, c.y);
+        g.position.set(c.x, c.z ?? 0, c.y);
         g.children.forEach((m, j) => {
           const a = j * 2.4 + t * 0.7;
           const star = j >= CLOUD_LOOK.puffs;

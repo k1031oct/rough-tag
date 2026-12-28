@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
-import { FOULS, REFEREE, SPEC, TUNE } from '../src/logic/config.js';
+import { FOULS, REFEREE, STRUGGLE, SPEC, TUNE } from '../src/logic/config.js';
 import { canSee, stepInfamy, witness } from '../src/logic/referee.js';
 import { useFoul } from '../src/logic/fouls.js';
 import { pathClear } from '../src/logic/geometry.js';
@@ -26,6 +26,13 @@ function arena({ seen = false } = {}) {
   return { w, me, oni };
 }
 const run = (w, sec, input = idle) => { for (let t = 0; t < sec - 1e-9; t += STEP) step(w, input); };
+
+// つかまれた相手が、もがかずに捕まるまで進める
+const settle = (w) => {
+  assert.ok(w.grab);
+  w.grab.plan = Infinity;
+  run(w, STRUGGLE.time + STEP);
+};
 
 test('パンチ命中：鬼が2秒スタン、スタミナ30消費、視界外なら悪名なし', () => {
   const { w, me, oni } = arena();
@@ -132,6 +139,7 @@ test('タッチは悪名の対象外。AIが捕まると鬼が交代、プレイ
   const prey = w.actors.find((a) => a.role === 'runner' && !a.isPlayer);
   Object.assign(prey, { x: oni.x + 20, y: oni.y });
   step(w, idle);
+  settle(w);
   assert.equal(prey.role, 'oni');
   assert.equal(oni.role, 'runner');
   assert.equal(oni.infamy, 0);
@@ -140,6 +148,8 @@ test('タッチは悪名の対象外。AIが捕まると鬼が交代、プレイ
   const b = arena();
   b.me.x = b.oni.x - 20;
   step(b.w, idle);
+  assert.equal(b.w.phase, 'play', 'あがく時間がある');
+  settle(b.w);
   assert.equal(b.w.result.outcome, 'caught');
 });
 

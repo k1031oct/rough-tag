@@ -55,13 +55,18 @@
     <div id="langs" class="picks"></div>
     <h3 data-t="howTo"></h3>
     <div class="keys">
-      <span><kbd>WASD ←↑↓→</kbd><i data-t="move"></i></span>
-      <span><kbd data-t="lookKeys"></kbd><i data-t="look"></i></span>
-      <span><kbd>Shift</kbd><i data-t="dash"></i></span>
-      <span><kbd>J K L</kbd><i data-t="common"></i></span>
-      <span><kbd>U</kbd><i data-t="special"></i></span>
+      <table>
+        <tr><th></th><th data-t="withMouse"></th><th data-t="keysOnly"></th></tr>
+        <tr><th data-t="move"></th><td><kbd>W A S D</kbd></td><td><kbd>← ↑ ↓ →</kbd></td></tr>
+        <tr><th data-t="look"></th><td data-t="mouseMove"></td><td><kbd>C</kbd> <kbd>V</kbd></td></tr>
+        <tr><th data-t="punchKey"></th><td data-t="leftClick"></td><td><kbd>Z</kbd></td></tr>
+        <tr><th data-t="slideKey"></th><td data-t="rightClick"></td><td><kbd>X</kbd></td></tr>
+        <tr><th data-t="dashJump"></th><td colspan="2"><kbd>Space</kbd> <i data-t="dashJumpHow"></i></td></tr>
+        <tr><th data-t="sandSpecial"></th><td colspan="2"><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+      </table>
     </div>
-    <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li></ul>
+    <p class="touchNote" data-t="touchHow"></p>
+    <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li><li data-t="rule4"></li><li data-t="rule5"></li></ul>
     <button class="go main back" data-t="done"></button>
   </div>
 </section>

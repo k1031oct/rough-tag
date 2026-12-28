@@ -48,8 +48,13 @@ h1 small { font-size: min(1.5vw, 3.6vh); letter-spacing: .16em; opacity: .6; mar
 .pick i { width: 16px; height: 16px; flex: none; }
 .pick span { font-size: 17px; line-height: 1; }
 .rules { list-style: none; padding: 0; font-size: 12px; line-height: 1.6; }
-.keys { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
-.keys i { font-style: normal; margin-left: 6px; }
+.keys table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.keys th { text-align: left; font-weight: 700; padding: 3px 10px 3px 0; }
+.keys td { padding: 3px 10px 3px 0; }
+.keys tr:first-child th { font-size: 12px; opacity: .7; }
+.keys i { font-style: normal; }
+.touchNote { display: none; }
+.touch .touchNote { display: block; }
 .touch #settings .keys { display: none; }
 kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding: 1px 7px; }
 .menu { background: rgba(43, 34, 51, .88); }
@@ -127,7 +132,10 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .side h3 { font-size: 12px; margin-top: 2px; }
   .side p { font-size: 11px; }
   .picks { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+  #settings .pick { min-height: 32px; }
   .rules { font-size: 11px; line-height: 1.45; }
+  .keys table { font-size: 11px; }
+  .keys th, .keys td { padding: 1px 8px 1px 0; }
   .pick { min-height: 38px; padding: 2px; font-size: 12px; }
   #oniNews .face { width: 44px; height: 44px; }
   .char .face { width: 76px; height: 76px; }

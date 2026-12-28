@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FOULS, TUNE } from '../logic/config.js';
 import { CHARACTER_IDS } from '../logic/characters.js';
+import { concealed, surfaceAt } from '../logic/terrain.js';
 import { SFX } from './audio.js';
 import { animate } from './animate.js';
 import { createCamera } from './camera.js';
@@ -17,7 +18,7 @@ const BENCH = 58; // 捕まったキャラが座る間隔
 
 const SLY_TIME = 1.1; // 犯則の瞬間から悪い顔を続ける時間
 const FEAR = 135; // 鬼がこれより近いと怯える
-const EYE_HEIGHT = 43;
+const EYE_HEIGHT = 34;
 
 export function createRenderer({ view, hud: hudCanvas, stage, quality: forced }) {
   const gl = new THREE.WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -129,19 +130,29 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         else if (e.kind === 'lure') {
           props.wave(a.x, a.y, FOULS.lure.range);
           bubbles.set(a.id, { text: T.help, left: 1.6 });
-        } else if (e.kind !== 'punch' && e.kind !== 'reach') effects.dust(a.x, a.y);
+        } else if (e.kind !== 'punch' && e.kind !== 'reach') effects.dust(a.x, a.y, 8, 1, a.z);
       }
       if (e.type === 'hit') {
         const t = by(e.targetId);
         if (t && e.kind !== 'lure') {
           SFX.hit();
-          effects.burst(t.x, t.y);
-          effects.dust(t.x, t.y, 6);
+          effects.burst(t.x, t.y, t.z);
+          effects.dust(t.x, t.y, 6, 1, t.z);
         }
         if (Math.random() < 0.35 && !a.isPlayer) bubbles.set(a.id, { text: T.lines[a.id], left: 1.6 });
       }
       if (e.type === 'unseen' && a.isPlayer) float(T.unseen, a, '#b8f5c0');
       if (e.type === 'land') effects.dust(a.x, a.y, 20, 1.5);
+      if (e.type === 'jump') SFX.jump(a.isPlayer);
+      if (e.type === 'landed') effects.dust(a.x, a.y, 5, 0.7, a.z);
+      if (e.type === 'rustle') { SFX.rustle(a.isPlayer); effects.splash(a.x, a.y, 'leaf'); }
+      if (e.type === 'chute') SFX.chute(a.isPlayer);
+      if (e.type === 'fling') { SFX.fling(); effects.burst(a.x, a.y); }
+      if (e.type === 'slip') { SFX.slip(); effects.splash(a.x, a.y, 'water', 16); float(T.slip, a, '#a8e4ff'); }
+      if (e.type === 'drop') { SFX.crash(); effects.dust(a.x, a.y, 18, 1.6, a.z); float(T.drop, a, '#ffc93d'); }
+      if (e.type === 'grab') { SFX.grab(); if (!a.isPlayer) bubbles.set(a.id, { text: T.struggling, left: 1.2 }); }
+      if (e.type === 'wriggle') { actor(a.id).sly = SLY_TIME; SFX.wriggle(); bubbles.delete(a.id); float(T.wriggled, a, '#8ff0ac', 24); }
+      if (e.type === 'rescue') { bubbles.delete(a.id); float(T.rescued, a, '#8ff0ac', 24); }
       if (e.type === 'rumor') float(T.rumor(e.amount), a, '#ffc93d');
       if (e.type === 'crash') { SFX.crash(); effects.dust(a.x, a.y, 14, 1.4); }
       if (e.type === 'witness') { actor('hoo').mad = 1.6; SFX.witness(); float(T.seen(e.amount), a, '#ffd84d'); }
@@ -166,9 +177,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (won) return 'happy';
     if (ch.sly > 0) return 'foul';
     if (a.role === 'out') return 'normal';
+    if (a.lock?.kind === 'grab') return 'foul';
+    if (a.lock?.kind === 'held') return 'scared';
     if (world.referee.markedId === a.id) return 'scared';
-    return a !== oni && !oni.lock && Math.hypot(a.x - oni.x, a.y - oni.y) < FEAR ? 'scared' : 'normal';
+    return a !== oni && !oni.lock && Math.hypot(a.x - oni.x, a.y - oni.y) < FEAR && !concealed(a) ? 'scared' : 'normal';
   }
+  // 足元の輪は、跳んでいる間も着地する面に残す
+  const floorOf = (world, a) => surfaceAt(world.stage, a.x, a.y, a.z).z;
   function poseAll(world, dt) {
     const oni = world.actors.find((a) => a.role === 'oni');
     for (const ch of cast.values()) if (ch.sly > 0) ch.sly -= dt;
@@ -180,16 +195,16 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       // つかまったキャラは、奥の柵の外に並んで座る
       const at = out ? { x: b.x + b.w / 2 + (seat++ - 2) * BENCH, y: b.y - 14 } : a;
       animate(actor(a.id), {
-        x: at.x, y: at.y,
+        x: at.x, y: at.y, z: out ? 0 : a.z,
         face: out ? TO_CAMERA : g?.face ?? a.face,
         moving: a.moving, dashing: a.dashing,
-        act: out ? 'out' : a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' ? g.kind : lock,
+        act: out ? 'out' : a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' && lock !== 'held' ? g.kind : lock ?? (a.climbing ? 'climb' : a.air ? 'jump' : null),
         punch: g && (g.kind === 'punch' || g.kind === 'reach') ? g.left / TUNE.gestureTime : 0,
         reach: g?.kind === 'reach' ? g.length ?? FOULS.reach.range : 62,
         oni: a.role === 'oni', wobble: a.wobble > 0 && !out, mood: moodOf(world, a, oni),
       }, dt);
       if (dt > 0 && !out) {
-        if (a.motion && a.motion.kind !== 'dive' && Math.random() < 0.6) effects.dust(a.x, a.y, 1, 0.4);
+        if (a.motion && a.motion.kind !== 'dive' && a.motion.kind !== 'chute' && !a.air && Math.random() < 0.6) effects[a.zone === 'puddle' ? 'splash' : 'dust'](a.x, a.y, ...(a.zone === 'puddle' ? ['water', 1] : [1, 0.4, a.z]));
         if (a.blind > 0 && Math.random() < 0.25) effects.sand(a.x, a.y, { x: 0, y: 0 }, 1);
       }
     }
@@ -198,8 +213,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     props.update(world, dt);
     world.decoys.forEach((d, i) => {
       const ch = actor(`decoy${i}`, d.owner);
-      animate(ch, { x: d.x, y: d.y, face: TO_CAMERA, moving: false, dashing: false, act: null, oni: d.side === 'oni' }, dt);
-      props.leafOver(i, d.x, 74 + Math.sin(world.clock * 6) * 2, d.y);
+      animate(ch, { x: d.x, y: d.y, z: d.z ?? 0, face: TO_CAMERA, moving: false, dashing: false, act: null, oni: d.side === 'oni' }, dt);
+      props.leafOver(i, d.x, (d.z ?? 0) + 66 + Math.sin(world.clock * 6) * 2, d.y);
     });
     const h = world.referee;
     const hoo = actor('hoo');
@@ -210,15 +225,15 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     hoo.setLens?.(h.markedId !== null);
 
     const me = world.actors.find((a) => a.isPlayer);
-    meRing.position.set(me.x, 1.2, me.y);
-    oniRing.position.set(oni.x, 1.2, oni.y);
+    meRing.position.set(me.x, 1.2 + floorOf(world, me), me.y);
+    oniRing.position.set(oni.x, 1.2 + floorOf(world, oni), oni.y);
     return me;
   }
 
   // タイトル画面の顔見せ。ピョコが隣のハリキを殴って、どんなゲームかを一目で伝える
   // ホーム画面：選択中のキャラを手前に大きく、ほかのキャラを校庭に置く
-  const SPOT = { x: 560, z: 474 };
-  const AROUND = [[474, 366], [518, 366], [640, 372], [462, 205], [596, 215]]; // 先頭の2体は殴る役と殴られる役
+  const SPOT = { x: 290, z: 480 };
+  const AROUND = [[190, 378], [234, 378], [372, 384], [292, 262], [404, 300]]; // 先頭の2体は殴る役と殴られる役
   const SCENE = 3.4; // 奥の殴り合いの周期（秒）
   const JAB = 7; // 手前のキャラがパンチを見せる周期（秒）
   let hero = 'pyoko';
@@ -252,7 +267,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       animate(actor(id), { x, y, face: hitter ? { x: 1, y: 0.2 } : { x: (SPOT.x - 40 - x) / 260, y: 1 }, moving: false, dashing: false, idle: i > 1, act, punch: hitter ? swing : 0, mood: hitter ? 'foul' : 'normal' }, dt);
     });
     if (hit && was <= 0.12) effects.burst(...AROUND[1]);
-    animate(actor('hoo'), { x: 712, y: 235, face: { x: Math.cos(clock * 0.4) * 0.8, y: 1 }, moving: false, dashing: false, act: null }, dt);
+    animate(actor('hoo'), { x: 420, y: 215, face: { x: Math.cos(clock * 0.4) * 0.8, y: 1 }, moving: false, dashing: false, act: null }, dt);
     ground.front.visible = false;
     scene.fog.far = 9000;
     eye.home(SPOT.x, SPOT.z);
@@ -261,7 +276,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const v = new THREE.Vector3();
   const project = (id, height) => {
     const p = actor(id).root.position;
-    v.set(p.x, height, p.z).project(camera);
+    v.set(p.x, p.y + height, p.z).project(camera);
     return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, front: v.z < 1 };
   };
 
@@ -297,10 +312,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       ground.front.visible = true;
       scene.fog.far = 2900;
       eye.follow(me, dt);
-      ground.update([me], camera, dt);
+      ground.update([me], camera, dt, world.actors);
     } else {
       poseHome(dt);
-      ground.update([], camera, 1);
+      ground.update([], camera, dt);
     }
     effects.update(dt);
     gl.render(scene, camera);
@@ -318,9 +333,9 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     for (const o of others) o.visible = false;
     const [bg, ch, cam] = [scene.background, actor(id), new THREE.PerspectiveCamera(20, 1, 10, 900)];
     scene.background = null;
-    for (let i = 0; i < 20; i++) animate(ch, { x: SPOT.x, y: SPOT.z, face: { x: 0.25, y: 1 }, moving: false, dashing: false, act: null, mood }, 0.05);
-    cam.position.set(SPOT.x, 76, SPOT.z + 235);
-    cam.lookAt(SPOT.x, 37, SPOT.z);
+    for (let i = 0; i < 20; i++) animate(ch, { x: SPOT.x, y: SPOT.z, face: { x: 0.2, y: 1 }, moving: false, dashing: false, act: null, mood }, 0.05);
+    cam.position.set(SPOT.x, 62, SPOT.z + 235);
+    cam.lookAt(SPOT.x, 33, SPOT.z);
     gl.setPixelRatio(1);
     gl.setSize(size, size, false);
     gl.setClearColor(0, 0);

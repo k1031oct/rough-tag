@@ -1,18 +1,25 @@
 // 単純な状態遷移のAI。state: chase / wander / flee / lured / revenge
-import { FOULS, TUNE } from './config.js';
+import { FOULS, TERRAIN, TUNE } from './config.js';
 import { clamp, dist, norm, pathClear, sightClear, steerPoint } from './geometry.js';
-import { canFoul, getOni, punchTarget, slotKind, taggable } from './fouls.js';
+import { concealed, walkable } from './terrain.js';
+import { canFoul, getOni, level, punchTarget, slotKind, taggable } from './fouls.js';
 import { canSee } from './referee.js';
 
 const THINK = 0.18;
+const ON_TOP = 40; // これより高ければ、遊具の上にいる
+const PERCH = 4; // 遊具の上にいられる時間。過ぎると降りる
+
+const wetAhead = (world, a, dir) => (world.stage.zones ?? []).some((s) => s.kind === 'puddle'
+  && [0, 30, 55].some((d) => ((a.x + dir.x * d - s.x) / (s.rx + 6)) ** 2 + ((a.y + dir.y * d - s.y) / (s.ry + 6)) ** 2 <= 1));
 
 export function createBrain(personality) {
-  return { ...personality, state: 'wander', think: 0, targetId: null, input: { x: 0, y: 0 } };
+  return { ...personality, state: 'wander', think: 0, perch: 0, targetId: null, input: { x: 0, y: 0, vault: true } };
 }
 
 export function aiInput(world, a, dt) {
   const b = a.brain;
   b.think -= dt;
+  b.perch = a.z > ON_TOP ? b.perch + dt : Math.max(0, b.perch - dt / 2);
   if (b.think > 0) return { ...b.input, foul: null };
   b.think = THINK * (0.8 + world.rng() * 0.4);
   if (a.motion?.kind === 'burrow' && a.role === 'runner') { // 地中：必ず2秒後に出る。鬼が転ばせられる状態なら足元に付いて待ち、そうでなければ離れる
@@ -22,6 +29,8 @@ export function aiInput(world, a, dt) {
     return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, foul: null });
   }
   b.input = a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
+  b.input.vault = true; // 低い障害物は、歩いていても跳び越える
+  if (b.input.dash && wetAhead(world, a, b.input) && world.rng() > 0.1) b.input.dash = false; // 水たまりの前では、たいてい走るのをやめる
   return b.input;
 }
 
@@ -62,7 +71,8 @@ function chase(world, a, b) {
   let target = null;
   let best = Infinity;
   for (const o of taggable(world)) {
-    const cost = dist(a, o) - (o.id === b.targetId ? 60 : 0) - (o.lock ? 80 : 0) - (o.id === a.grudge ? 150 : 0);
+    const cost = dist(a, o) - (o.id === b.targetId ? 60 : 0) - (o.lock ? 80 : 0) - (o.id === a.grudge ? 150 : 0)
+      + (concealed(o) && dist(a, o) > 90 ? 260 : 0) + (o.z > a.z + TERRAIN.reach ? 70 : 0); // 茂みの中は見失い、高い所は後回し
     if (cost < best) {
       best = cost;
       target = o;
@@ -79,9 +89,10 @@ function chase(world, a, b) {
     const t = Math.atan2(to.y, to.x) + (world.rng() - 0.5) * 3.4;
     return { x: Math.cos(t) * 0.7, y: Math.sin(t) * 0.7, dash: false };
   }
-  const p = steerPoint(world.stage, a, target, TUNE.radius);
+  const land = walkable(world.stage, a, target.z > a.z + TERRAIN.reach);
+  const p = steerPoint(land, a, target, TUNE.radius);
   const input = { ...norm(p.x - a.x, p.y - a.y), dash: d < 160 && (a.stamina > 60 || (a.dashing && a.stamina > 5)) };
-  if (!decoy && !target.lock) decideFoul(world, a, b, input, ONI_RULES, { d, to, clear: pathClear(world.stage, a, target, TUNE.radius - 1) });
+  if (!decoy && !target.lock && level(a, target)) decideFoul(world, a, b, input, ONI_RULES, { d, to, clear: pathClear(world.stage, a, target, TUNE.radius - 1) });
   return input;
 }
 
@@ -108,24 +119,40 @@ const RUNNER_RULES = {
 RUNNER_RULES.double = RUNNER_RULES.slide;
 RUNNER_RULES.slide2 = RUNNER_RULES.slide;
 
+// 滑り台の入口（高い側の、少し内側）
+function gate(o) {
+  const { axis, from, to } = o.rise;
+  const k = from > to ? 0.12 : 0.88;
+  return axis === 'x' ? { x: o.x + o.w * k, y: o.y + o.h / 2 } : { x: o.x + o.w / 2, y: o.y + o.h * k };
+}
+
 function run(world, a, b) {
   const oni = getOni(world);
   const real = dist(a, oni);
+  const land = walkable(world.stage, a, b.nimble && b.perch <= 0 && real > 70);
   if (a.lured && real > FOULS.lure.giveUp) { // 助けを呼ぶ声にだまされて寄っていく
     b.state = 'lured';
-    const p = steerPoint(world.stage, a, a.lured, TUNE.radius);
+    const p = steerPoint(land, a, a.lured, TUNE.radius);
     return dist(a, a.lured) > 20 ? { ...norm(p.x - a.x, p.y - a.y), dash: false } : { x: 0, y: 0, dash: false };
   }
   // 前のラウンドの仕返し：鬼が遠いうちは、うらみの相手にまとわりついて殴りにかかる
   const foe = a.grudge && world.actors.find((o) => o.id === a.grudge && o.role === 'runner');
   if (foe && real > 110 && real < 420) {
     b.state = 'revenge';
-    const p = steerPoint(world.stage, a, foe, TUNE.radius);
-    const near = dist(a, foe) < FOULS.punch.range - 8;
+    const p = steerPoint(land, a, foe, TUNE.radius);
+    const near = dist(a, foe) < FOULS.punch.range - 8 && level(a, foe);
     if (near && dist(foe, oni) < 240 && !foe.lock && foe.guard <= 0 && canFoul(world, a, 'punch') && world.rng() < 0.5) {
       return { ...norm(foe.x - a.x, foe.y - a.y), dash: false, foul: 'punch' };
     }
     return { ...(near ? { x: 0, y: 0 } : norm(p.x - a.x, p.y - a.y)), dash: false };
+  }
+  if (a.z > ON_TOP && b.perch < PERCH) { // 遊具の上：鬼が登ってくるまで待ち、来たら滑り台へ
+    if (oni.z < 8) return { x: 0, y: 0, dash: false };
+    const chute = world.stage.obstacles.find((o) => o.slick && dist(a, gate(o)) < 130);
+    if (chute && dist(a, gate(chute)) < dist(oni, gate(chute))) {
+      const q = gate(chute);
+      return { ...norm(q.x - a.x, q.y - a.y), dash: false };
+    }
   }
   // 鬼が置いた葉っぱ人形も、本物の鬼と見分けがつかない
   let threat = oni;
@@ -145,7 +172,7 @@ function run(world, a, b) {
       };
       const edge = Math.min(p.x - area.x, area.x + area.w - p.x, p.y - area.y, area.y + area.h - p.y);
       s -= clamp((80 - edge) / 80, 0, 1) * 0.35;
-      if (!pathClear(world.stage, a, p, TUNE.radius - 1)) s -= reach < 100 ? 0.8 : 0.3;
+      if (!pathClear(land, a, p, TUNE.radius - 1)) s -= reach < 100 ? 0.8 : 0.3;
       for (const t of world.traps) if (reach < 100 && dist(p, t) < 40) s -= 0.4;
       if (b.state === 'flee') {
         // 途中で鬼に最も近づく距離も見て、鬼の脇へ突っ込むのを避ける
@@ -165,7 +192,7 @@ function run(world, a, b) {
     y: lazy ? 0 : dir.y,
     dash: d < 130 && !oni.lock && (a.stamina > 40 || d < 60),
   };
-  if (!oni.lock && real < 240) {
+  if (!oni.lock && real < 240 && level(a, oni)) {
     const hit = punchTarget(world, a);
     const ally = hit && hit !== oni && !hit.lock && hit.guard <= 0 ? hit : null;
     decideFoul(world, a, b, input, RUNNER_RULES, {

@@ -1,23 +1,27 @@
 // 犯則の実行。判定（悪名・目撃）は referee.js、いつ使うかは ai.js かプレイヤーが決める。
 import { CHARACTERS } from './characters.js';
-import { FOULS, TUNE } from './config.js';
-import { angleDiff, clamp, dist, norm, pathClear, resolveCollision, sightClear } from './geometry.js';
+import { FOULS, TERRAIN, TUNE } from './config.js';
+import { angleDiff, clamp, dist, norm, pathClear, resolveCollision, wallClear } from './geometry.js';
 import { addInfamy, witness } from './referee.js';
 
 export const getOni = (world) => world.actors.find((a) => a.role === 'oni');
 // 地中にいる間は、触れることも触れられることもない
 export const intangible = (a) => a.motion?.kind === 'burrow';
-const vulnerable = (a) => a.role !== 'out' && !a.lock && a.guard <= 0 && !intangible(a) && a.motion?.kind !== 'roll';
+// 相手をつかんでいる最中の鬼は無防備で、殴れば仲間を助けられる
+const vulnerable = (a) => a.role !== 'out' && (!a.lock || a.lock.kind === 'grab') && a.guard <= 0 && !intangible(a) && a.motion?.kind !== 'roll';
 export const enemiesOf = (world, a) => world.actors.filter((o) => (a.role === 'oni' ? o.role === 'runner' : o.role === 'oni'));
 // パンチとスライディングは、鬼にも逃走者にも当たる（ホー先生は actors に入らないので対象外）
 const anyoneBut = (world, a) => world.actors.filter((o) => o !== a && o.role !== 'out');
 
-function nearest(a, list, range) {
+// 高さが違いすぎる相手には届かない
+export const level = (a, b, reach = TERRAIN.reach) => Math.abs((a.z ?? 0) - (b.z ?? 0)) <= reach;
+
+function nearest(a, list, range, reach) {
   let best = null;
   let d = range;
   for (const o of list) {
     const q = dist(a, o);
-    if (q <= d) {
+    if (q <= d && level(a, o, reach)) {
       d = q;
       best = o;
     }
@@ -56,7 +60,7 @@ export function useFoul(world, a, slot) {
 }
 
 // 効果が出た。1回の犯則につき成功は1度だけ数える
-function succeed(world, foul, target) {
+export function succeed(world, foul, target) {
   world.events.push({ type: 'hit', kind: foul.kind, id: foul.by, targetId: target?.id ?? null });
   if (foul.hit) return;
   foul.hit = true;
@@ -78,7 +82,7 @@ function finishFoul(world, foul) {
 }
 
 // その場で終わる犯則の締め
-function instant(world, a, foul) {
+export function instant(world, a, foul) {
   witness(world, a, foul);
   finishFoul(world, foul);
 }
@@ -117,7 +121,7 @@ const facing = (a, o) => Math.abs(angleDiff(Math.atan2(o.y - a.y, o.x - a.x), Ma
 // パンチの相手：正面にいる一番近い者。正面に誰もいなければ、射程内の鬼へ振り向いて殴る
 export function punchTarget(world, a) {
   const f = FOULS.punch;
-  const list = anyoneBut(world, a).filter((o) => !intangible(o) && sightClear(world.stage, a, o));
+  const list = anyoneBut(world, a).filter((o) => !intangible(o) && wallClear(world.stage, a, o));
   return nearest(a, list.filter((o) => facing(a, o) <= f.halfAngle), f.range)
     ?? nearest(a, list.filter((o) => o.role !== a.role), f.range);
 }
@@ -136,6 +140,7 @@ const START = {
     if (target && vulnerable(target)) {
       disable(world, target, 'stun', f.stun);
       // 殴った向きへ突き飛ばす。味方を鬼の側へ飛ばせば「身代わり」になる
+      target.tossed = 1.2; // この間に高所から落ちる・水たまりや回る遊具に突っ込むと、痛手が増える
       target.motion = { kind: 'shoved', foul: null, dir: { ...a.face }, left: f.knockTime, speed: f.knock };
       resent(a, target);
       succeed(world, foul, target);
@@ -154,7 +159,7 @@ const START = {
     if (near) a.face = toward(a, near);
     a.gesture.face = { ...a.face };
     for (const o of enemiesOf(world, a)) {
-      if (dist(a, o) > f.range || facing(a, o) > f.halfAngle || intangible(o) || !sightClear(world.stage, a, o)) continue;
+      if (dist(a, o) > f.range || facing(a, o) > f.halfAngle || intangible(o) || !level(a, o) || !wallClear(world.stage, a, o)) continue;
       o.blind = f.blind;
       succeed(world, foul, o);
     }
@@ -172,7 +177,7 @@ const START = {
   },
   rocket: (world, a, foul) => start(a, 'rocket', foul, a.face),
   trap(world, a, foul) {
-    world.traps.push({ id: ++world.nextId, owner: a.id, x: a.x, y: a.y, arm: FOULS.trap.armTime, foul });
+    world.traps.push({ id: ++world.nextId, owner: a.id, x: a.x, y: a.y, z: a.z, arm: FOULS.trap.armTime, foul });
     instant(world, a, foul);
   },
   phase: (world, a, foul) => start(a, 'phase', foul, a.face),
@@ -188,7 +193,7 @@ const START = {
   },
   reach(world, a, foul) {
     const f = FOULS.reach;
-    const target = nearest(a, taggable(world).filter((o) => sightClear(world.stage, a, o)), f.range);
+    const target = nearest(a, taggable(world).filter((o) => wallClear(world.stage, a, o)), f.range);
     if (target) {
       a.face = toward(a, target);
       a.gesture.length = dist(a, target);
@@ -199,23 +204,23 @@ const START = {
   },
   burrow: (world, a, foul) => start(a, 'burrow', foul, a.face),
   decoy(world, a, foul) {
-    world.decoys.push({ id: ++world.nextId, owner: a.id, side: a.role, x: a.x, y: a.y, left: FOULS.decoy.time });
+    world.decoys.push({ id: ++world.nextId, owner: a.id, side: a.role, x: a.x, y: a.y, z: a.z, left: FOULS.decoy.time });
     if (enemiesOf(world, a).some((o) => dist(a, o) <= FOULS.decoy.range && !o.lock)) succeed(world, foul, null);
     instant(world, a, foul);
   },
   roll: (world, a, foul) => start(a, 'roll', foul, a.face),
   cloud(world, a, foul) {
-    world.clouds.push({ id: ++world.nextId, owner: a.id, x: a.x, y: a.y, left: FOULS.cloud.time, foul });
+    world.clouds.push({ id: ++world.nextId, owner: a.id, x: a.x, y: a.y, z: a.z, left: FOULS.cloud.time, foul });
     instant(world, a, foul);
   },
   dive(world, a, foul) {
-    const target = nearest(a, enemiesOf(world, a).filter((o) => sightClear(world.stage, a, o)), FOULS.dive.aim);
+    const target = nearest(a, enemiesOf(world, a).filter((o) => wallClear(world.stage, a, o)), FOULS.dive.aim);
     start(a, 'dive', foul, target ? toward(a, target) : a.face);
   },
 };
 
 export function taggable(world) {
-  return world.actors.filter((a) => a.role === 'runner' && !intangible(a) && !(a.id === world.lastOniId && world.noTagBack > 0));
+  return world.actors.filter((a) => a.role === 'runner' && !intangible(a) && a.slippery <= 0 && !(a.id === world.lastOniId && world.noTagBack > 0));
 }
 
 // 犯則などによる移動中の衝突。飛んでいる間は低い障害物を、すり抜け中はすべての障害物を無視する。
@@ -236,8 +241,8 @@ export function stepMotion(world, a, push, dt) {
   m.left -= dt;
   const f = FOULS[m.kind];
   const crashed = push.x * m.dir.x + push.y * m.dir.y < -0.5;
-  const strike = (lockKind, time, list = enemiesOf(world, a)) => {
-    const t = nearest(a, list.filter(vulnerable), f.range);
+  const strike = (lockKind, time, list = enemiesOf(world, a), reach = undefined) => {
+    const t = nearest(a, list.filter(vulnerable), f.range, reach);
     if (!t) return false;
     resent(a, t);
     disable(world, t, lockKind, time);
@@ -253,7 +258,7 @@ export function stepMotion(world, a, push, dt) {
   switch (m.kind) {
     case 'slide':
     case 'slide2':
-      strike('fall', f.stun, anyoneBut(world, a)); // 通り道にいた全員を転ばせる。成功は1回と数える
+      strike('fall', f.stun, anyoneBut(world, a), TERRAIN.lowReach); // 通り道にいた全員を転ばせる。成功は1回と数える
       if (crashed) crash('fall', f.wallFall);
       over ||= crashed;
       break;
@@ -263,7 +268,7 @@ export function stepMotion(world, a, push, dt) {
       if (over) a.lock = { kind: 'stun', left: f.dizzy };
       break;
     case 'dive': {
-      const hit = strike('stun', f.stun);
+      const hit = strike('stun', f.stun, undefined, Infinity);
       over ||= crashed || hit;
       if (over) {
         world.events.push({ type: 'land', id: a.id });
@@ -307,7 +312,7 @@ export function stepThings(world, dt) {
     const owner = present.find((o) => o.id === t.owner);
     if (!owner || dist(owner, t) > FOULS.trap.range + 4) t.left = true; // 置いた本人は、一度離れてから踏む
     if (t.arm > 0) return true;
-    const a = present.find((o) => (o !== owner || t.left) && !o.lock && o.guard <= 0 && o.motion?.kind !== 'dive' && dist(o, t) <= FOULS.trap.range);
+    const a = present.find((o) => (o !== owner || t.left) && !o.lock && o.guard <= 0 && o.motion?.kind !== 'dive' && dist(o, t) <= FOULS.trap.range && level(o, t, TERRAIN.lowReach));
     if (!a) return true;
     disable(world, a, 'fall', FOULS.trap.trip);
     if (a.id !== t.owner && a.role === 'runner') succeed(world, t.foul, a);
@@ -317,7 +322,7 @@ export function stepThings(world, dt) {
   world.clouds = world.clouds.filter((c) => {
     c.left -= dt;
     for (const a of present) {
-      if (a.id === c.owner || dist(a, c) > FOULS.cloud.range) continue;
+      if (a.id === c.owner || dist(a, c) > FOULS.cloud.range || !level(a, c)) continue;
       const fresh = a.wobble <= 0;
       a.wobble = FOULS.cloud.wobble;
       const owner = world.actors.find((o) => o.id === c.owner);
@@ -338,14 +343,14 @@ function stepProp(world, p, dt) {
     p.y += p.dir.y * f.speed * dt;
     const push = resolveCollision(world.stage, p, r);
     const oni = getOni(world);
-    if (vulnerable(oni) && dist(p, oni) < r + TUNE.radius + 2) {
+    if (vulnerable(oni) && level(oni, p) && dist(p, oni) < r + TUNE.radius + 2) {
       disable(world, oni, 'stiff', f.stagger);
       succeed(world, p.foul, oni);
       p.left = 0;
     }
     if (push.x || push.y) p.left = 0;
     if (p.left <= 0) { // 止まったら低い障害物になり、だれの道もふさぐ
-      p.box = { kind: 'prop', x: p.x - r, y: p.y - r, w: r * 2, h: r * 2, tall: false };
+      p.box = { kind: 'prop', x: p.x - r, y: p.y - r, w: r * 2, h: r * 2, tall: false, top: r * 2 };
       world.stage.obstacles.push(p.box);
     }
     return true;

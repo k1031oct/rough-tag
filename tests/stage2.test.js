@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
-import { FOULS, ONI_FOULS, RUNNER_KIT } from '../src/logic/config.js';
+import { FOULS, ONI_FOULS, RUNNER_KIT, STRUGGLE } from '../src/logic/config.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
 import { canFoul, useFoul } from '../src/logic/fouls.js';
 import { canSee } from '../src/logic/referee.js';
@@ -33,6 +33,13 @@ const run = (w, sec, input = idle, each) => {
     step(w, input);
     each?.();
   }
+};
+
+// つかまれた相手が、もがかずに捕まるまで進める
+const settle = (w) => {
+  assert.ok(w.grab);
+  w.grab.plan = Infinity;
+  run(w, STRUGGLE.time + STEP);
 };
 
 test('全犯則に、スタミナ・目撃時の悪名の代償が付いている', () => {
@@ -202,6 +209,7 @@ test('ロケットダッシュ：触れた相手を捕獲。壁では1.2秒ス�
   a.foe.x = 650;
   useFoul(a.w, a.me, 'rocket');
   run(a.w, 0.5);
+  settle(a.w);
   assert.equal(a.foe.role, 'out');
   assert.equal(a.me.stats.fouls, 1);
   const b = arena({ mode: 'oni', common: 'rocket', obstacles: [wall(540, 380, 40, 40)] });
@@ -263,6 +271,7 @@ test('つかみ延長：遠くの相手を捕まえ、外すと0.6秒硬直', ()
   const a = arena({ mode: 'oni', common: 'reach' });
   a.foe.x = 575;
   useFoul(a.w, a.me, 'reach');
+  settle(a.w);
   assert.equal(a.foe.role, 'out');
   const b = arena({ mode: 'oni', common: 'reach' });
   b.foe.x = 700;
@@ -371,6 +380,7 @@ test('おにモード：捕まえた相手は抜け、全員捕まえると終�
     const t = w.actors.find((a) => a.role === 'runner');
     Object.assign(t, { x: me.x + 15, y: me.y });
     step(w, idle);
+    settle(w);
     assert.equal(t.role, 'out');
   }
   assert.equal(w.result.outcome, 'sweep');

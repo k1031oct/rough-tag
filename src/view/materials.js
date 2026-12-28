@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { coatTexture } from './textures.js';
 
 // 体表：模様を色と凹凸の両方に使い、輪郭をほんのり明るくして丸みを出す
-export function coat({ base = 'fur', mark = 'plain', rim = 0.45, bump = 0.6 } = {}) {
+export function coat({ base = 'fur', mark = 'plain', rim = 0.5, bump = 0.22 } = {}) {
   const map = coatTexture(base, mark);
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, map, bumpMap: map, bumpScale: bump });
   const uRim = { value: rim };

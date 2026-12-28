@@ -25,7 +25,9 @@ test('描画する視界の形は、ロジックの判定範囲と一致する',
   const rng = createRng(42);
   const b = w.stage.bounds;
   const free = (p, r) => w.stage.obstacles.every((o) => p.x < o.x - r || p.x > o.x + o.w + r || p.y < o.y - r || p.y > o.y + o.h + r);
-  const spot = (r) => { for (;;) { const p = { x: b.x + r + rng() * (b.w - 2 * r), y: b.y + r + rng() * (b.h - 2 * r) }; if (free(p, r)) return p; } };
+  // ホー先生は茂みに入らない
+  const outside = (p, r) => !r || w.stage.zones.every((o) => o.kind !== 'bush' || p.x < o.x - r || p.x > o.x + o.w + r || p.y < o.y - r || p.y > o.y + o.h + r);
+  const spot = (r) => { for (;;) { const p = { x: b.x + r + rng() * (b.w - 2 * r), y: b.y + r + rng() * (b.h - 2 * r) }; if (free(p, r) && outside(p, r)) return p; } };
   let n = 0;
   let seen = 0;
   let wrong = 0;

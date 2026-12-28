@@ -36,6 +36,8 @@ export const FOULS = {
   decoy: { side: 'any', stamina: 15, infamy: 20, time: 3, cooldown: 8, range: 270 },
   roll: { side: 'any', stamina: 25, infamy: 35, stun: 1.5, dizzy: 0.5, cooldown: 4, range: 42, time: 0.6, speed: 270 },
   cloud: { side: 'any', stamina: 25, infamy: 30, time: 3, wobble: 2, cooldown: 8, range: 52 },
+  // あがき：つかまれた側が、鬼を振りほどく（grab.js）
+  wriggle: { side: 'runner', stamina: 20, infamy: 15 /* 仮 */ },
   dive: { side: 'any', stamina: 25, infamy: 35, stun: 1, cooldown: 4, range: 36, time: 0.5, speed: 400, aim: 210, missStiff: 0.3 /* 仮 */ },
 };
 // 逃げる側がいつも持っている共通犯則（ボタンの並び順）
@@ -60,6 +62,37 @@ export const TUNE = {
   gestureTime: 0.25, // 犯則のしぐさを見せる時間
   markTime: 8,
   propRadius: 14,
+};
+
+// 高さの動きとギミック（仮の値）。z は足元の高さ
+export const TERRAIN = {
+  gravity: 900,
+  jump: 250, // 踏み切りの速さ。最高点は約35
+  jumpCost: 8, // スタミナ
+  hop: 34, // ジャンプで越えられる・乗れる高さの上限
+  stepUp: 8, // 跳ばずに上がれる段差
+  lookAhead: 24, // ダッシュ中、この距離まで近づいた低い障害物を自動で跳び越える
+  climb: 105, // 遊具をよじ登る速さ
+  reach: 32, // タッチやパンチが届く高低差
+  lowReach: 14, // スライディングや足元の罠が届く高低差
+  drop: 24, // 突き飛ばされてこれ以上落ちると、起き上がりが遅れる
+  dropStun: 1,
+  chuteSpeed: 340, chuteTime: 0.3, // 滑り台。降りたあとも、この時間だけ勢いが残る
+  skidSpeed: 260, skidTime: 0.35, slipFall: 0.7, slipGuard: 1.5, // 水たまり
+  flingSpeed: 310, flingTime: 0.38, flingHop: 170, flingFall: 0.8, // 回る遊具
+  bushSpeed: 0.8,
+  hideTime: 4, // 茂みに隠れて鬼をまける時間。過ぎると葉が揺れて居場所がばれる
+};
+
+// 捕まる直前の「あがき」（仮の値）。at / zone は制限時間に対する割合
+export const STRUGGLE = {
+  time: 1.3,
+  deaf: 0.3, // つかまれた瞬間の連打を失敗にしないための猶予（秒）
+  from: 0.5, to: 0.8, // 当たりの中心が出る範囲
+  zone: 0.3, tiredZone: 0.14, // 当たりの幅：スタミナ満タン／空
+  repeat: 0.6, // 同じラウンドで成功するたびに、当たりの幅が縮む
+  oniStiff: 1.2,
+  slippery: 1.6, // 振りほどいた直後、つかまれない時間
 };
 
 export const REFEREE = {

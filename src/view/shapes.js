@@ -18,12 +18,16 @@ function scaleUv(g, scale) {
 
 // build の間だけ、部品の色を map（元の色 → 新しい色）で置き換える。スキンの色違いに使う
 let tint = null;
-export function tinted(map, build) {
+let milk = 0; // 色に混ぜる乳白色の割合。キャラ全体を柔らかい色味にそろえる
+const MILK = new THREE.Color('#fff1e6');
+export function tinted(map, build, soft = 0) {
   tint = map;
+  milk = soft;
   try {
     return build();
   } finally {
     tint = null;
+    milk = 0;
   }
 }
 
@@ -37,7 +41,7 @@ export function part(geometry, color, at = [0, 0, 0], rot = [0, 0, 0], scale = [
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D)),
     new THREE.Vector3(...scale),
   ));
-  const c = new THREE.Color(tint?.[color] ?? color);
+  const c = new THREE.Color(tint?.[color] ?? color).lerp(MILK, milk);
   const n = g.attributes.position.count;
   const colors = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.toArray(colors, i * 3);

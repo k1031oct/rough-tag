@@ -4,7 +4,7 @@ import { createWorld, getPlayer, step, STEP } from './logic/world.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
-import { KEYS, foulState, slotsOf } from './view/hud.js';
+import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
 import { SFX, unlockAudio } from './view/audio.js';
 import { requestAdBreak } from './view/platform.js';
 import { ACCESSORIES, SKINS, cleanLook, randomLook } from './view/cosmetics.js';
@@ -26,7 +26,7 @@ for (const e of $$('[data-t]')) e.textContent = T[e.dataset.t];
 $('#logo').append(...T.title.split(' ').map((w) => el('span', { textContent: w })), el('small', { textContent: T.subtitle }));
 
 const params = new URLSearchParams(location.search);
-const input = createInput($('#touch'), $('main'));
+const input = createInput($('#touch'), $('main'), () => { if (state === 'play') show('pause'); });
 let world = createWorld({ seed: 5 }); // 最初のラウンドが始まるまでの仮の場
 let renderer;
 try {
@@ -175,6 +175,8 @@ const summary = (r) => [
   `${T.fouls} ${r.fouls}`, `${T.unseenFouls} ${r.unseenFouls}`, `${T.penalties} ${r.penalties}`,
 ].filter((s, i) => !(r.mode === 'oni' && i === 1));
 
+const keyName = (keys) => keys.map((k) => T.mouse[k] ?? k).join(' / ');
+
 // ラウンドの合間：前のラウンドの結果、次の鬼、共通犯則の選択
 function showReady() {
   const prev = match.results.at(-1);
@@ -205,7 +207,7 @@ function showReady() {
     const list = pick ? ONI_FOULS : [...RUNNER_KIT, CHARACTERS[match.playerId].signature];
     $('#fouls').replaceChildren(...list.map((kind, i) => {
       const card = el(pick ? 'button' : 'div', { className: 'card foul' },
-        el('b', {}, ...(pick || touch ? [] : [el('kbd', { textContent: KEYS[i] ?? 'U' })]), foulName(kind)), el('span', { textContent: foulNote(kind) }),
+        el('b', {}, ...(pick || touch ? [] : [el('kbd', { textContent: keyName(KEYS[i] ?? SPECIAL_KEY) })]), foulName(kind)), el('span', { textContent: foulNote(kind) }),
         el('em', { textContent: T.cost(FOULS[kind].stamina, FOULS[kind].infamy) }));
       if (!pick) return card;
       card.dataset.foul = kind;
@@ -347,7 +349,7 @@ function steer(i) {
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const me = getPlayer(world);
   const foul = i.act?.startsWith('foul') ? me.loadout[me.role]?.[Number(i.act[4])] ?? null : i.act;
-  return { x: -i.y * c - i.x * s, y: -i.y * s + i.x * c, dash: i.dash, foul };
+  return { x: -i.y * c - i.x * s, y: -i.y * s + i.x * c, dash: i.dash, jump: i.jump, press: i.press, foul };
 }
 
 let overFor = 0;

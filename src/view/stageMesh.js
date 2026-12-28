@@ -2,6 +2,8 @@
 // 障害物の足元は当たり判定の矩形と一致させ、tall のものはホー先生の目より高くする。
 import * as THREE from 'three';
 import { createRng } from '../logic/rng.js';
+import { topAt } from '../logic/geometry.js';
+import { concealed } from '../logic/terrain.js';
 import { coat, gloss, matte } from './materials.js';
 import { ball, box, merge, ring, tube, cone } from './shapes.js';
 
@@ -75,6 +77,26 @@ function groundTexture(stage) {
   return t;
 }
 
+// 坂の上面に張る板と、左右のふち
+function plank(o, w, d, color, thick, inset = 0) {
+  const { axis, from, to } = o.rise;
+  const run = axis === 'x' ? w : d;
+  const len = Math.hypot(run, to - from);
+  const tilt = (Math.atan2(to - from, run) * 180) / Math.PI;
+  const y = (from + to) / 2 - thick / 2;
+  return axis === 'x'
+    ? box(color, [len, thick, d - inset], [0, y, 0], [0, 0, tilt], 1)
+    : box(color, [w - inset, thick, len], [0, y, 0], [-tilt, 0, 0], 1);
+}
+function rails(o, w, d, color, height) {
+  const across = o.rise.axis === 'x' ? d : w;
+  return [-1, 1].map((s) => {
+    const g = plank(o, w, d, color, height, across - 3);
+    const shift = s * (across / 2 - 1.5);
+    return g.translate(o.rise.axis === 'x' ? 0 : shift, height, o.rise.axis === 'x' ? shift : 0);
+  });
+}
+
 const BUILD = {
   shed(o, w, d) {
     const wall = [box('#c3cedb', [w, 46, d], [0, 23, 0], undefined, 2)];
@@ -125,6 +147,46 @@ const BUILD = {
     }
     return { gloss: p };
   },
+  // 坂道：断面が三角の土台。o.rise の向きに合わせて高い側が決まる
+  ramp(o, w, d) {
+    const n = 6;
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const [x, z] = o.rise.axis === 'x' ? [-w / 2 + (w * (i + 0.5)) / n, 0] : [0, -d / 2 + (d * (i + 0.5)) / n];
+      const h = Math.max(1, topAt(o, o.x + w / 2 + x, o.y + d / 2 + z));
+      p.push(box('#a87848', o.rise.axis === 'x' ? [w / n, h - 1, d - 3] : [w - 3, h - 1, d / n], [x, (h - 1) / 2, z]));
+    }
+    p.push(plank(o, w, d, '#d8a468', 3), ...rails(o, w, d, '#f6bd41', 3));
+    return { matte: p };
+  },
+  chute(o, w, d) {
+    const p = [plank(o, w, d, '#ff9a4d', 3), ...rails(o, w, d, '#ff6f61', 9)];
+    for (const k of [0.25, 0.6]) { // 支柱
+      const [x, z] = o.rise.axis === 'x' ? [-w / 2 + w * k, 0] : [0, -d / 2 + d * k];
+      const h = topAt(o, o.x + w / 2 + x, o.y + d / 2 + z);
+      for (const s of [-1, 1]) p.push(tube('#3b86cf', 2, 2, h, o.rise.axis === 'x' ? [x, h / 2, s * (d / 2 - 3)] : [s * (w / 2 - 3), h / 2, z]));
+    }
+    return { gloss: p };
+  },
+  podium(o, w, d) {
+    const h = o.top;
+    return { matte: [
+      box('#e9edf3', [w, h - 4, d], [0, (h - 4) / 2, 0], undefined, 2.5), box('#5fa8e8', [w + 3, 5, d + 3], [0, h - 2.5, 0], undefined, 2),
+      ball('#ffd04a', [9, 9, 1.4], [0, h / 2 - 2, d / 2], undefined, 20),
+    ] };
+  },
+  // 回る遊具：丸い籠。回転は createStage の update で付ける
+  spinner(o, w) {
+    const r = w / 2;
+    const p = [tube('#6f7f99', 3.4, 3.4, o.top + 8, [0, (o.top + 8) / 2, 0]), ball('#ffd04a', [5, 5, 5], [0, o.top + 9, 0])];
+    ['#ef5b50', '#f6bd41', '#4f9be6', '#5fc48a', '#ef5b50', '#f6bd41', '#4f9be6', '#5fc48a'].forEach((c, i) => {
+      const a = (i * Math.PI) / 4;
+      p.push(tube(c, 2.2, 2.2, o.top - 6, [Math.cos(a) * (r - 2), o.top / 2 + 1, Math.sin(a) * (r - 2)]));
+    });
+    for (const y of [5, o.top / 2, o.top - 2]) p.push(ring('#f4f6fa', r - 2, 2.2, [0, y, 0], [90, 0, 0]));
+    for (const a of [0, 45, 90, 135]) p.push(tube('#f4f6fa', 1.6, 1.6, w - 4, [0, o.top - 2, 0], [90, a, 0]));
+    return { gloss: p };
+  },
   tires(o, w, d) {
     const n = Math.round(w / 32);
     const p = [];
@@ -164,6 +226,38 @@ function buildObstacle(o) {
   if (parts.leaf) group.add(solid(merge(parts.leaf), foliage()));
   const bounds = new THREE.Box3().setFromObject(group);
   return { o, group, bounds, fade: 1 };
+}
+
+// 通り抜けられる場所。茂みは頭が隠れる高さで、水たまりは地面に平らに置く
+function buildZone(z) {
+  const group = new THREE.Group();
+  if (z.kind === 'puddle') {
+    for (const [k, y, color, opacity] of [[1.08, 0.3, '#a97f4c', 0.8], [1, 0.45, '#6fc3ec', 0.92], [0.55, 0.6, '#d3f1ff', 0.5]]) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color, roughness: 0.12, transparent: true, opacity, depthWrite: false }));
+      m.rotation.x = -Math.PI / 2;
+      m.scale.set(z.rx * k, z.ry * k, 1);
+      m.position.set(z.x - (k < 1 ? z.rx * 0.25 : 0), y, z.y - (k < 1 ? z.ry * 0.25 : 0));
+      m.receiveShadow = true;
+      group.add(m);
+    }
+    return { z, group };
+  }
+  const rng = createRng(Math.round(z.x));
+  const leaf = [];
+  const cols = Math.max(2, Math.round(z.w / 20));
+  const rows = Math.max(2, Math.round(z.h / 20));
+  for (let i = 0; i < cols; i++) {
+    for (let j = 0; j < rows; j++) {
+      const s = 13 + rng() * 4;
+      const [x, y] = [-z.w / 2 + 11 + (i * (z.w - 22)) / (cols - 1), -z.h / 2 + 11 + (j * (z.h - 22)) / (rows - 1)];
+      leaf.push(ball(rng() < 0.5 ? '#7cc764' : '#92d676', [s, 22 + rng() * 9, s], [x + rng() * 3, 18, y + rng() * 3], undefined, 14));
+    }
+  }
+  group.position.set(z.x + z.w / 2, 0, z.y + z.h / 2);
+  const mesh = solid(merge(leaf), foliage());
+  mesh.material.transparent = true;
+  group.add(mesh);
+  return { z, group, mesh, shake: 0 };
 }
 
 function surroundings(b) {
@@ -247,7 +341,9 @@ export function createStage(stage) {
   const around = surroundings(b);
   group.add(floor, around.group);
   const obstacles = stage.obstacles.map((o) => buildObstacle(o));
-  for (const o of obstacles) group.add(o.group);
+  const zones = (stage.zones ?? []).map(buildZone);
+  for (const o of [...obstacles, ...zones]) group.add(o.group);
+  let time = 0;
 
   const ray = new THREE.Ray();
   const hit = new THREE.Vector3();
@@ -256,10 +352,22 @@ export function createStage(stage) {
     front: around.front,
     obstacles,
     // カメラとプレイヤーの間に入った障害物を透かす。ほかのキャラが隠れている分は透かさない
-    update(points, camera, dt) {
+    update(points, camera, dt, actors = []) {
+      time += dt;
+      for (const { o, group: g } of obstacles) if (o.spin) g.rotation.y = -time * 3.2;
+      for (const q of zones) {
+        if (!q.mesh) continue;
+        // 自分が入っている茂みは透かす。だれかが動いていれば葉が揺れ、長居すると大きく揺れる
+        const inside = actors.filter((a) => a.zone === 'bush' && a.x >= q.z.x && a.x <= q.z.x + q.z.w && a.y >= q.z.y && a.y <= q.z.y + q.z.h);
+        const stir = inside.some((a) => !concealed(a)) ? 1 : inside.some((a) => a.moving) ? 0.5 : 0;
+        q.shake += (stir - q.shake) * Math.min(1, dt * 6);
+        q.group.rotation.z = Math.sin(time * 27) * 0.05 * q.shake;
+        q.group.scale.y = 1 + Math.sin(time * 21) * 0.05 * q.shake;
+        q.mesh.material.opacity += ((inside.some((a) => a.isPlayer) ? 0.45 : 1) - q.mesh.material.opacity) * Math.min(1, dt * 9);
+      }
       for (const ob of obstacles) {
         const covers = points.some((p) => {
-          ray.origin.set(p.x, 36, p.y);
+          ray.origin.set(p.x, 30 + (p.z ?? 0), p.y);
           ray.direction.copy(camera.position).sub(ray.origin);
           const reach = ray.direction.length();
           ray.direction.normalize();
@@ -267,7 +375,9 @@ export function createStage(stage) {
         });
         ob.fade += ((covers ? 0.28 : 1) - ob.fade) * Math.min(1, dt * 9);
         for (const m of ob.group.children) {
-          m.material.transparent = ob.fade < 0.98;
+          const clear = ob.fade < 0.98;
+          if (m.material.transparent !== clear) m.material.needsUpdate = true; // 描画の準備をやり直さないと、不透明のまま残ることがある
+          m.material.transparent = clear;
           m.material.opacity = m.material.transparent ? ob.fade : 1;
         }
       }

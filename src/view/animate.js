@@ -23,12 +23,12 @@ function ghost(ch, on) {
 // face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out
 // idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
-export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal' }, dt) {
+export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal' }, dt) {
   ch.t += dt;
   const t = ch.t;
   if (act === 'slide2') act = 'slide';
   if (act === 'sprint') act = null;
-  ch.root.position.set(x, 0, y);
+  ch.root.position.set(x, z, y);
   ch.root.visible = act !== 'burrow';
   ghost(ch, act === 'phase');
   const yaw = atan2(face.x, face.y);
@@ -48,13 +48,14 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
   // 目標の姿勢
   const p = {
     tip: 0, lift: 0, shift: 0, // 全身の倒れ・高さ・前後のずらし
-    lean: s * 0.16 + (dashing ? 0.16 : 0), roll: swing * 0.13 * min(1, s), bob: abs(cos(ch.stride)) * 5.5 * min(1, s),
-    squash: 1 + sin(t * 2.6) * 0.018 * (1 - min(1, s)) + (abs(cos(ch.stride)) - 0.5) * 0.09 * min(1, s),
-    headX: -s * 0.08, headZ: -swing * 0.08 * min(1, s),
-    armX: [swing * 0.95 * min(1, s), -swing * 0.95 * min(1, s)], armZ: 0.42 + s * 0.12,
+    lean: s * 0.16 + (dashing ? 0.16 : 0), roll: swing * 0.2 * min(1, s), bob: abs(cos(ch.stride)) * 4 * min(1, s),
+    squash: 1 + sin(t * 1.7) * 0.03 * (1 - min(1, s)) + (abs(cos(ch.stride)) - 0.5) * 0.09 * min(1, s),
+    // 立ち止まると、ゆっくり船をこぐ
+    headX: -s * 0.08 + max(0, sin(t * 0.9)) * 0.12 * (1 - min(1, s)), headZ: -swing * 0.14 * min(1, s) + sin(t * 0.7) * 0.06 * (1 - min(1, s)),
+    armX: [swing * 0.95 * min(1, s), -swing * 0.95 * min(1, s)], armZ: 0.24 + s * 0.3,
     legX: [-swing * 0.95 * min(1, s), swing * 0.95 * min(1, s)],
   };
-  if (idle && !act) Object.assign(p, { squash: 1 + sin(t * 2.6) * 0.03, roll: sin(t * 1.3) * 0.05, headZ: sin(t * 1.3 + 0.6) * 0.09, armX: [sin(t * 1.3) * 0.16, -sin(t * 1.3) * 0.16], armZ: 0.46 + sin(t * 2.6) * 0.08 });
+  if (idle && !act) Object.assign(p, { squash: 1 + sin(t * 1.7) * 0.04, roll: sin(t * 0.85) * 0.06, headX: max(0, sin(t * 0.85)) * 0.16, headZ: sin(t * 0.85 + 0.6) * 0.12, armX: [sin(t * 0.85) * 0.12, -sin(t * 0.85) * 0.12], armZ: 0.26 + sin(t * 1.7) * 0.06 });
   if (act === 'slide') { // 足から低く滑る
     Object.assign(p, { tip: -1.02, lift: 3, shift: 22, lean: 0, roll: 0, bob: 0, headX: 0.62, headZ: 0, armX: [0.5, -2.2], armZ: 0.8, legX: [-0.55, -0.1], squash: 1 });
   } else if (act === 'punch' || act === 'reach' || act === 'stiff') {
@@ -75,7 +76,19 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
     Object.assign(p, { lean: 0.75, headX: -0.55, armX: [1.5, 1.5], armZ: 0.35, legX: [sin(t * 45) * 1.1, -sin(t * 45) * 1.1], squash: 0.96 });
   } else if (act === 'phase') { // 両手を前に出して、すうっと抜ける
     Object.assign(p, { lift: 7, lean: 0.25, roll: sin(t * 14) * 0.1, armX: [-1.5, -1.5], armZ: 0.2, legX: [0.4, 0.4], bob: 0 });
-  } else if (act === 'shoved') {
+  } else if (act === 'jump') { // 手足をひらいて、ぽよんと跳ぶ
+    Object.assign(p, { bob: 0, roll: 0, headX: -0.12, armX: [-0.4, -0.4], armZ: 1.5, legX: [0.5, -0.4], squash: 1.1 });
+  } else if (act === 'climb') { // 両手で交互につかんで登る
+    Object.assign(p, { bob: 0, lean: -0.1, roll: sin(t * 11) * 0.12, headX: -0.4, armX: [-2.5 + sin(t * 11) * 0.5, -2.5 - sin(t * 11) * 0.5], armZ: 0.25, legX: [-0.6 - sin(t * 11) * 0.5, -0.6 + sin(t * 11) * 0.5] });
+  } else if (act === 'chute') { // 座って滑り降りる
+    Object.assign(p, { tip: -0.5, lift: 1, shift: 6, lean: 0, roll: sin(t * 9) * 0.06, bob: 0, headX: 0.3, armX: [-2.7, -2.7], armZ: 0.7, legX: [-1, -1] });
+  } else if (act === 'skid') { // 足を取られて、のけぞる
+    Object.assign(p, { tip: -0.45, lean: 0, roll: sin(t * 22) * 0.25, bob: 0, armX: [sin(t * 34) * 2, -sin(t * 34) * 2], armZ: 1.2, legX: [-0.9, -0.5] });
+  } else if (act === 'held') { // じたばたもがく
+    Object.assign(p, { lift: 3, roll: sin(t * 26) * 0.2, lean: sin(t * 19) * 0.12, headZ: sin(t * 23) * 0.22, armX: [-1.6 + sin(t * 31) * 0.9, -1.6 - sin(t * 31) * 0.9], armZ: 0.9, legX: [sin(t * 34) * 0.8, -sin(t * 34) * 0.8], squash: 1 + sin(t * 28) * 0.06 });
+  } else if (act === 'grab') { // 両手でがっちりつかむ
+    Object.assign(p, { lean: 0.32, roll: sin(t * 26) * 0.06, headX: -0.2, armX: [-1.5, -1.5], armZ: 0.05 });
+  } else if (act === 'shoved' || act === 'flung') {
     Object.assign(p, { lean: -0.35, armX: [-2.2 + sin(t * 30) * 0.4, -2.2 - sin(t * 30) * 0.4], armZ: 0.9, legX: [sin(t * 40), -sin(t * 40)], headX: 0.3 });
   } else if (act === 'sand' || act === 'kick') { // 片足をけり上げる
     Object.assign(p, { lean: -0.3, armX: [0.7, -0.6], armZ: 0.9, legX: [-1.6, 0.25] });
@@ -124,7 +137,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
   if (ch.tail) ch.tail.rotation.set(ch.lag * 0.16, sin(t * 3 + ch.stride * 0.5) * (0.16 + 0.16 * min(1, s)), 0);
   if (ch.cape) ch.cape.rotation.set(-1.05 + ch.lag * 0.85 + sin(t * 11) * 0.13 * min(1, s), sin(t * 7) * 0.2 * min(1, s) + 0.25, 0);
 
-  ch.setMood(down || wobble || act === 'shoved' ? 'dizzy' : mood);
+  ch.setMood(down || wobble || act === 'shoved' || act === 'flung' || act === 'skid' ? 'dizzy' : mood);
   ch.horns.visible = oni;
 
   ch.glove.visible = punch > 0;
@@ -134,7 +147,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
   }
   ch.stars.visible = down && act !== 'out';
   if (down) {
-    const top = act === 'fall' ? 34 : act === 'penalty' || act === 'out' ? 60 : 70;
+    const top = act === 'fall' ? 32 : act === 'penalty' || act === 'out' ? 54 : 62;
     const back = act === 'fall' ? -10 : 0;
     ch.stars.children.forEach((m, i) => {
       const a = t * 4.2 + (i * PI) / 2;

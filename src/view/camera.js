@@ -11,7 +11,7 @@ const MARGIN = 62; // 柵の外へ出てよい距離
 
 export function createCamera(bounds) {
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 6, 5200);
-  const at = { x: 0, z: 0 };
+  const at = { x: 0, z: 0, h: 0 }; // h: 追っている相手の足元の高さ
   let yaw = 0;
   let back = BACK;
   let snap = true;
@@ -44,12 +44,13 @@ export function createCamera(bounds) {
     const k = snap ? 1 : 1 - Math.exp(-12 * dt);
     at.x += (me.x - at.x) * k;
     at.z += (me.y - at.z) * k;
+    at.h += ((me.z ?? 0) * 0.7 - at.h) * (snap ? 1 : 1 - Math.exp(-5 * dt)); // 高さはゆっくり追い、跳ぶたびに画面が揺れないようにする
     const [fx, fz] = [Math.cos(yaw), Math.sin(yaw)];
     back += (room(-fx, -fz) - back) * (snap ? 1 : 1 - Math.exp(-6 * dt));
     snap = false;
     const near = BACK - back; // 詰めたぶん高くして、足元と前方を見せる
-    camera.position.set(at.x - fx * back, HEIGHT + near * 0.34, at.z - fz * back);
-    camera.lookAt(at.x + fx * AHEAD, 42 - near * 0.12, at.z + fz * AHEAD);
+    camera.position.set(at.x - fx * back, HEIGHT + near * 0.34 + at.h, at.z - fz * back);
+    camera.lookAt(at.x + fx * AHEAD, 38 - near * 0.12 + at.h, at.z + fz * AHEAD);
     camera.updateMatrixWorld();
   }
 

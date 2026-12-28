@@ -11,8 +11,8 @@ const pyoko = (body, muzzle, paw, inner) => ({ '#fbf6f0': body, '#f8ecea': muzzl
 const dogu = (body, muzzle, belly) => ({ '#94603d': body, '#a9744d': muzzle, '#c89a6c': belly });
 const tanukeru = (body, dark) => ({ '#d29a3e': body, '#6f4a26': dark });
 const hariki = (spine, light, body, muzzle, paw) => ({ '#6b452c': spine, '#8c6040': light, '#f3dfb6': body, '#f8e8c6': muzzle, '#e2b885': paw, '#cf9d68': paw });
-const puko = (body, belly, paw) => ({ '#3a3547': body, '#5a5468': belly, '#2b2735': paw });
-const kuroe = (body, belly, tuft, wing) => ({ '#262a40': body, '#3b4263': belly, '#353b59': tuft, '#3f4668': wing });
+const puko = (body, belly, paw) => ({ '#443a5c': body, '#6d6285': belly, '#352c49': paw });
+const kuroe = (body, belly, tuft, wing) => ({ '#2c3558': body, '#4a5887': belly, '#3d4973': tuft, '#4d5c8e': wing });
 
 export const SKINS = {
   pyoko: [
@@ -41,13 +41,13 @@ export const SKINS = {
     skin('cactus', 'サボテン', 'Cactus', '#3f9a56', hariki('#2a7440', '#56b06c', '#eaf4cc', '#f6fbe2', '#b9d38c'), { face: { brow: '#2a7440' } }),
   ],
   puko: [
-    skin('normal', 'いつもの', 'Classic', '#3a3547'),
+    skin('normal', 'いつもの', 'Classic', '#443a5c'),
     skin('grape', 'ぶどう', 'Grape', '#6b3f93', puko('#6b3f93', '#9a72bf', '#4d2c6d'), { mark: 'speckle' }),
     skin('azuki', 'あずき', 'Azuki', '#7b3140', puko('#7b3140', '#a65b68', '#5a212e')),
     skin('teal', 'ふかうみ', 'Deep Sea', '#1f5f6e', puko('#1f5f6e', '#4b8f9c', '#15454f'), { mark: 'stripes' }),
   ],
   kuroe: [
-    skin('normal', 'いつもの', 'Classic', '#262a40'),
+    skin('normal', 'いつもの', 'Classic', '#2c3558'),
     skin('wine', 'ワイン', 'Wine', '#6d2440', kuroe('#6d2440', '#94435f', '#82324e', '#a85472')),
     skin('forest', '森', 'Forest', '#1f5a41', kuroe('#1f5a41', '#3f8263', '#2d6d51', '#4d9572')),
     skin('violet', 'すみれ', 'Violet', '#4b3a94', kuroe('#4b3a94', '#7462bd', '#5c4aa8', '#8573cc')),
@@ -56,12 +56,12 @@ export const SKINS = {
 
 // 頭のどこに付けるか（頭の中心が原点、+Z が正面）。top: 頭のてっぺん, clip: こめかみの上, eyes: 目の前 [間隔, 高さ, 奥行き]
 const MOUNT = {
-  pyoko: { top: [0, 14.6, 4], clip: [12.6, 10.6, 8.4], eyes: [7.4, 2.2, 17] },
-  dogu: { top: [0, 20.4, 0], clip: [13.4, 9.6, 9.6], eyes: [7.4, 2.2, 17] },
-  tanukeru: { top: [0, 16.8, 3], clip: [12, 13.4, 7.6], eyes: [7.4, 2.2, 19] },
-  hariki: { top: [0, 18, 4], clip: [11.6, 14, 9], eyes: [7.4, 2.2, 17] },
-  puko: { top: [0, 16, 3], clip: [12, 13.2, 7.6], eyes: [7.4, 2.2, 17] },
-  kuroe: { top: [0, 15.4, 4], clip: [11, 11, 9], eyes: [7.4, 2.2, 17] },
+  pyoko: { top: [0, 14.6, 4], clip: [12.6, 10.6, 8.4], eyes: [8.8, -0.4, 17] },
+  dogu: { top: [0, 20.4, 0], clip: [13.4, 9.6, 9.6], eyes: [8.8, -0.4, 17] },
+  tanukeru: { top: [0, 16.8, 3], clip: [12, 13.4, 7.6], eyes: [8.8, -0.4, 19] },
+  hariki: { top: [0, 18, 4], clip: [11.6, 14, 9], eyes: [8.8, -0.4, 17] },
+  puko: { top: [0, 16, 3], clip: [12, 13.2, 7.6], eyes: [8.8, -0.4, 17] },
+  kuroe: { top: [0, 15.4, 4], clip: [11, 11, 9], eyes: [8.8, -0.4, 17] },
 };
 
 const add = ([x, y, z], [a, b, c]) => [x + a, y + b, z + c];

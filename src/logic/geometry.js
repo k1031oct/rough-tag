@@ -1,3 +1,5 @@
+import { TERRAIN } from './config.js';
+
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const angleDiff = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -33,18 +35,48 @@ export function pathClear(stage, a, b, pad) {
   return stage.obstacles.every((o) => segRect(a, b, o, pad) === null);
 }
 
-export function sightClear(stage, a, b) {
+// 手が届くか：背の高い障害物だけがさえぎる
+export function wallClear(stage, a, b) {
   return stage.obstacles.every((o) => !o.tall || segRect(a, b, o) === null);
 }
 
-// 円を障害物と外枠の外へ押し出す。押し出した向き（法線の和）を返す。
+// 目に見えるか：背の高い障害物に加えて、茂みも視線を通さない（中にいる者も、その向こうも見えない）
+const bushes = new WeakMap(); // 毎ステップ何度も使うので、ステージごとに1度だけ選び出す
+export function bushesOf({ zones }) {
+  if (!zones) return [];
+  if (!bushes.has(zones)) bushes.set(zones, zones.filter((z) => z.kind === 'bush').map((z) => ({ ...z, tall: true })));
+  return bushes.get(zones);
+}
+export function sightClear(stage, a, b) {
+  return wallClear(stage, a, b) && bushesOf(stage).every((o) => segRect(a, b, o) === null);
+}
+
+// 障害物の上面の高さ。坂（rise）は場所によって変わる。背の高いものには乗れない
+export function topAt(o, x, y) {
+  if (!o.rise) return o.top ?? (o.tall ? Infinity : 18);
+  const { axis, from, to } = o.rise;
+  const t = axis === 'x' ? (x - o.x) / o.w : (y - o.y) / o.h;
+  return from + (to - from) * clamp(t, 0, 1);
+}
+export const peakOf = (o) => (o.rise ? Math.max(o.rise.from, o.rise.to) : topAt(o));
+
+// 円を障害物と外枠の外へ押し出す。押し出した向き（法線の和）と、当たった障害物を返す。
 export function resolveCollision(stage, c, r) {
   let nx = 0;
   let ny = 0;
+  const hit = [];
   for (const o of stage.obstacles) {
     if (c.x < o.x - r || c.x > o.x + o.w + r || c.y < o.y - r || c.y > o.y + o.h + r) continue;
-    const px = clamp(c.x, o.x, o.x + o.w);
-    const py = clamp(c.y, o.y, o.y + o.h);
+    let px = clamp(c.x, o.x, o.x + o.w);
+    let py = clamp(c.y, o.y, o.y + o.h);
+    if (o.round) { // 丸い遊具
+      const [ox, oy, R] = [o.x + o.w / 2, o.y + o.h / 2, o.w / 2];
+      const l = dist(c, { x: ox, y: oy });
+      const k = l > R ? R / l : 1;
+      px = ox + (c.x - ox) * k;
+      py = oy + (c.y - oy) * k;
+    }
+    if ((c.z ?? 0) + TERRAIN.stepUp >= topAt(o, px, py)) continue; // 上に乗っている、または跳び越えている
     let dx = c.x - px;
     let dy = c.y - py;
     const d = Math.hypot(dx, dy);
@@ -66,6 +98,7 @@ export function resolveCollision(stage, c, r) {
     }
     nx += dx;
     ny += dy;
+    hit.push(o);
   }
   const b = stage.bounds;
   const x = clamp(c.x, b.x + r, b.x + b.w - r);
@@ -74,7 +107,7 @@ export function resolveCollision(stage, c, r) {
   ny += Math.sign(y - c.y);
   c.x = x;
   c.y = y;
-  return { x: nx, y: ny };
+  return { x: nx, y: ny, hit };
 }
 
 // 目的地へ直進できなければ、見えている障害物の角を1つ経由する簡易ステアリング。

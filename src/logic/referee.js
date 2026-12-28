@@ -1,6 +1,6 @@
 // ホー先生（巡回・視界・目撃）と悪名メーター・ペナルティ。
 import { FOULS, REFEREE as R, SPEC, TUNE } from './config.js';
-import { angleDiff, clamp, dist, norm, resolveCollision, sightClear, steerPoint } from './geometry.js';
+import { angleDiff, clamp, dist, norm, bushesOf, resolveCollision, sightClear, steerPoint } from './geometry.js';
 
 export function createReferee(stage) {
   const [x, y] = stage.patrol[0];
@@ -35,11 +35,13 @@ export function stepReferee(world, dt) {
     speed = R.speed;
     if (dist(h, goal) < 8) h.waypoint = (h.waypoint + 1) % world.stage.patrol.length;
   }
-  const next = steerPoint(world.stage, h, goal, TUNE.radius);
+  // 先生は茂みに入らない（外から待つ）
+  const walk = { ...world.stage, obstacles: [...world.stage.obstacles, ...bushesOf(world.stage)] };
+  const next = steerPoint(walk, h, goal, TUNE.radius);
   const dir = norm(next.x - h.x, next.y - h.y);
   h.x += dir.x * speed * dt;
   h.y += dir.y * speed * dt;
-  resolveCollision(world.stage, h, TUNE.radius);
+  resolveCollision(walk, h, TUNE.radius);
   if (speed && (dir.x || dir.y)) h.heading = Math.atan2(dir.y, dir.x);
 
   // 葉っぱ人形が見えているあいだは、マーク中でもそちらに気を取られる

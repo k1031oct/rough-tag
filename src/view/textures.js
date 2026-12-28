@@ -39,12 +39,12 @@ const scatter = (c, rng, n, r, draw) => {
 const BASE = {
   // 下へ流れる短い毛の筋
   fur(c, rng) {
-    for (const [n, len, tone] of [[700, 17, 0], [900, 15, 1], [600, 9, 0]]) {
+    for (const [n, len, tone] of [[260, 20, 0], [420, 18, 1]]) {
       scatter(c, rng, n, 34, () => {
         const l = len * (0.6 + rng() * 0.8);
         const bend = (rng() - 0.5) * 10;
-        c.strokeStyle = tone ? `rgba(255,255,255,${0.25 + rng() * 0.4})` : `rgba(90,60,75,${0.04 + rng() * 0.09})`;
-        c.lineWidth = 1.2 + rng() * 2.2;
+        c.strokeStyle = tone ? `rgba(255,255,255,${0.2 + rng() * 0.3})` : `rgba(120,80,90,${0.03 + rng() * 0.05})`;
+        c.lineWidth = 2.5 + rng() * 3;
         c.beginPath();
         c.moveTo(0, 0);
         c.quadraticCurveTo(bend * 0.2, l * 0.5, bend, l);
@@ -168,12 +168,24 @@ function oval(c, x, y, rx, ry, color) {
 
 // k: 右目=1 左目=-1。原点は目の中心、上が負。x は外側が正になるよう反転して描く
 const EYES = {
+  // ふだんは力の抜けた顔。calm: dot（ぼーっとした点目）/ line（閉じかけの線）/ lid（眠そうな半目）
   normal(c, k, o) {
-    if (o.white) oval(c, 0, 0, 5.2, 6.4, '#fff');
-    oval(c, -0.2, 0, o.white ? 3.3 : 3.7, o.white ? 4.6 : 5, INK);
-    oval(c, 1.2 * k, -1.9, 1.4, 1.7, '#fff');
-    oval(c, -1.1 * k, 1.9, 0.7, 0.8, 'rgba(255,255,255,0.8)');
-    if (o.brow) curve(c, [-4, -6, 0, -7.6, 4, -8.4], 1.8, o.brow);
+    if (o.calm === 'dot') oval(c, 0, 0, 2.3, 2.7, o.line);
+    else if (o.calm === 'line') curve(c, [-4, -0.4, 0, 2.2, 4, 0.2], 1.9, o.line);
+    else { // まぶたは平らで、目じりが少し下がる（悪い顔は逆に、目頭が下がる）
+      c.save();
+      c.beginPath();
+      c.moveTo(-8, -1.2);
+      c.lineTo(8, 0.4);
+      c.lineTo(8, 9);
+      c.lineTo(-8, 9);
+      c.clip();
+      oval(c, 0, 0, 4.7, 4.5, '#fff');
+      oval(c, -0.2, 0.9, 2.3, 2.7, INK);
+      c.restore();
+      curve(c, [-4.9, -0.9, 5.1, 0.1], 1.8, o.line);
+    }
+    if (o.brow) curve(c, [-3, -6.2, 0, -7, 3.4, -5.8], 1.7, o.brow);
   },
   // 悪い顔：重いまぶたの半目。全キャラ共通の記号
   foul(c, k, o) {
@@ -228,13 +240,25 @@ export function faceTexture(mood, look) {
     const [cv, c] = canvas(Math.round(FACE.phi * 2 * FACE.rx * U), Math.round((FACE.bottom - FACE.top) * FACE.ry * U));
     c.translate(cv.width / 2, (Math.PI / 2 - FACE.top) * FACE.ry * U);
     c.scale(U, U);
+    if (mood === 'foul') { // 額に落ちる影。ふだんのゆるさとの落差を付ける
+      c.save();
+      c.scale(1.5, 0.62);
+      const g = c.createRadialGradient(0, -6, 2, 0, -6, 11);
+      g.addColorStop(0, 'rgba(52,24,86,0.62)');
+      g.addColorStop(1, 'rgba(52,24,86,0)');
+      c.fillStyle = g;
+      c.fillRect(-12, -18, 24, 24);
+      c.restore();
+    }
     for (const k of [1, -1]) {
       c.save();
-      c.translate((look.eyeX ?? 7.4) * k, -2.2);
-      if (mood !== 'normal') c.scale(k, 1);
-      EYES[mood](c, mood === 'normal' ? 1 : k, look);
+      c.translate((look.eyeX ?? 8.8) * k, look.eyeY ?? 0.4);
+      const big = mood === 'foul' ? 1.28 : 1; // 悪い顔だけ、目がかっと大きくなる
+      c.scale(k * big, big);
+      EYES[mood](c, k, look);
       c.restore();
-      if (mood === 'happy') oval(c, 12.4 * k, 3.6, 2.8, 1.7, 'rgba(255,110,130,0.6)');
+      if (mood === 'normal' && !look.beak) oval(c, 14 * k, 5.4, 2.7, 1.6, 'rgba(255,120,130,0.4)');
+      if (mood === 'happy') oval(c, 13.4 * k, 3.6, 2.8, 1.7, 'rgba(255,110,130,0.6)');
       // くちばしのキャラは、付け根の横の線で口元を見せる
       if (look.beak && mood === 'foul') curve(c, [5 * k, 6.4, 10 * k, 7, 11.4 * k, 1.8], 1.5, look.line);
       if (look.beak && mood === 'happy') curve(c, [5 * k, 5, 8 * k, 6, 9 * k, 2.6], 1.3, look.line);
@@ -249,7 +273,13 @@ export function faceTexture(mood, look) {
 
 // 鼻先（マズル）に貼る口。幅 2 高さ 2 の座標で描く
 const MOUTHS = {
-  normal(c) { curve(c, [-0.36, 0.3, -0.18, 0.56, 0, 0.32], 0.09, INK); curve(c, [0, 0.32, 0.18, 0.56, 0.36, 0.3], 0.09, INK); },
+  // o: ぽかんと開いた口 / flat: まっすぐ / frown: への字 / なし: 小さなω
+  normal(c, kind) {
+    if (kind === 'o') oval(c, 0, 0.42, 0.13, 0.15, '#8c2a3e');
+    else if (kind === 'flat') curve(c, [-0.2, 0.4, 0.2, 0.42], 0.09, INK);
+    else if (kind === 'frown') curve(c, [-0.24, 0.5, 0, 0.3, 0.24, 0.5], 0.09, INK);
+    else { curve(c, [-0.28, 0.32, -0.14, 0.52, 0, 0.34], 0.085, INK); curve(c, [0, 0.34, 0.14, 0.52, 0.28, 0.32], 0.085, INK); }
+  },
   // ニヤリ：片側へつり上がった大きな口と歯
   foul(c) {
     c.fillStyle = '#fff';
@@ -294,12 +324,13 @@ const MOUTHS = {
 };
 MOUTHS.angry = MOUTHS.normal;
 
-export function mouthTexture(mood) {
-  return once(`mouth/${mood}`, () => {
+export function mouthTexture(mood, kind) {
+  return once(`mouth/${mood}/${kind}`, () => {
     const [cv, c] = canvas(160, 160);
     c.translate(80, 80);
     c.scale(80, 80);
-    MOUTHS[mood](c);
+    if (mood === 'foul') c.scale(1.12, 1.12);
+    MOUTHS[mood](c, kind);
     return finish(cv);
   });
 }
