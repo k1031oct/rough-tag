@@ -22,30 +22,47 @@
 <button id="pauseBtn" aria-label="Pause">II</button>
 
 <section id="title" class="screen">
-  <div id="cast" aria-hidden="true"></div>
-  <h1 data-t="title"></h1>
-  <p class="sub" data-t="subtitle"></p>
-  <p class="catch" data-t="catch"></p>
-  <div class="row"><button id="start" class="go"><b data-t="start"></b></button><button id="dress" class="go sub"><b data-t="dress"></b></button></div>
-  <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li></ul>
-  <div class="keys">
-    <span><kbd>WASD / ←↑↓→</kbd><i data-t="move"></i></span>
-    <span><kbd>Shift</kbd><i data-t="dash"></i></span>
-    <span><kbd>J K L</kbd><i data-t="common"></i></span>
-    <span><kbd>U</kbd><i data-t="special"></i></span>
+  <div class="side">
+    <h1 id="logo"></h1>
+    <p class="catch" data-t="catch"></p>
+    <nav>
+      <button id="start" class="go main" data-t="start"></button>
+      <button id="dress" class="go" data-t="dress"></button>
+      <button id="config" class="go" data-t="settings"></button>
+    </nav>
   </div>
 </section>
 
 <section id="custom" class="screen">
-  <div id="who"></div>
-  <div class="panel">
+  <div class="side">
     <h2 id="dressWho"></h2>
     <h3 data-t="skin"></h3>
     <div id="skins" class="picks"></div>
     <h3 data-t="accessory"></h3>
     <div id="accessories" class="picks"></div>
     <p data-t="dressNote"></p>
-    <button class="go back"><b data-t="done"></b></button>
+    <button class="go main back" data-t="done"></button>
+  </div>
+  <div id="who"></div>
+</section>
+
+<section id="settings" class="screen">
+  <div class="side">
+    <h2 data-t="settings"></h2>
+    <h3 data-t="volume"></h3>
+    <div id="volumes" class="picks"></div>
+    <h3 data-t="language"></h3>
+    <div id="langs" class="picks"></div>
+    <h3 data-t="howTo"></h3>
+    <div class="keys">
+      <span><kbd>WASD ←↑↓→</kbd><i data-t="move"></i></span>
+      <span><kbd data-t="lookKeys"></kbd><i data-t="look"></i></span>
+      <span><kbd>Shift</kbd><i data-t="dash"></i></span>
+      <span><kbd>J K L</kbd><i data-t="common"></i></span>
+      <span><kbd>U</kbd><i data-t="special"></i></span>
+    </div>
+    <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li></ul>
+    <button class="go main back" data-t="done"></button>
   </div>
 </section>
 
@@ -57,13 +74,13 @@
     <button class="card" disabled><b data-t="plot"></b><span data-t="plotNote"></span><em></em></button>
   </div>
   <p id="points"></p>
-  <button class="plain back" data-t="back"></button>
+  <button class="go back" data-t="back"></button>
 </section>
 
 <section id="char" class="screen menu">
   <h2 data-t="chooseChar"></h2>
   <div id="chars" class="cards"></div>
-  <button class="plain back" data-t="back"></button>
+  <button class="go back" data-t="back"></button>
 </section>
 
 <section id="ready" class="screen menu">
@@ -75,14 +92,14 @@
     <h3 id="pickHead"></h3>
     <div id="fouls" class="cards"></div>
   </div>
-  <button id="go" class="go"><b data-t="startRound"></b></button>
-  <button class="plain back" data-t="quit"></button>
+  <p id="lookHint"></p>
+  <div class="row"><button id="go" class="go main" data-t="startRound"></button><button class="go back" data-t="quit"></button></div>
 </section>
 
 <section id="pause" class="screen">
   <h2 data-t="paused"></h2>
-  <button id="resume" class="go"><b data-t="resume"></b></button>
-  <button id="quit" class="plain" data-t="quit"></button>
+  <button id="resume" class="go main" data-t="resume"></button>
+  <button id="quit" class="go" data-t="quit"></button>
 </section>
 
 <section id="final" class="screen menu">
@@ -91,8 +108,7 @@
   <dl id="stats"></dl>
   <p id="earned"></p>
   <p id="nextOni"></p>
-  <button id="again" class="go"><b data-t="again"></b></button>
-  <button id="home" class="plain" data-t="toModes"></button>
+  <div class="row"><button id="again" class="go main" data-t="again"></button><button id="home" class="go" data-t="toModes"></button></div>
 </section>
 <section id="rotate" role="alert">
   <div class="phone" aria-hidden="true"></div>

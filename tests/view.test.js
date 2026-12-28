@@ -8,6 +8,7 @@ import { viewOutline } from '../src/view/cone.js';
 import { ACCESSORIES, SKINS, accessoryParts, cleanLook, randomLook } from '../src/view/cosmetics.js';
 import { PATTERNS } from '../src/view/textures.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
+import { createCamera } from '../src/view/camera.js';
 
 // 点が扇形 (中心 h, 外周 pts) の中にあるか
 function inside(h, pts, p) {
@@ -79,4 +80,24 @@ test('着せ替え：抽選は必ず実在する組み合わせで、壊れた�
 test('着せ替えはロジックに影響しない：src/logic は表示層を一切参照しない', () => {
   const dir = new URL('../src/logic/', import.meta.url);
   for (const f of readdirSync(dir)) assert.doesNotMatch(readFileSync(new URL(f, dir), 'utf8'), /view\/|cosmetics|skin|accessory/i, f);
+});
+
+test('カメラ：移動では向きが変わらず、プレイヤーが回したときだけ変わる', () => {
+  const eye = createCamera(createWorld({ seed: 1 }).stage.bounds);
+  const me = { x: 480, y: 300, face: { x: 1, y: 0 } };
+  eye.reset(me, { x: 480, y: 100 });
+  const start = eye.heading();
+  const way = () => { const e = eye.camera.matrixWorld.elements; return Math.atan2(-e[10], -e[8]); }; // 実際に映している向き
+  for (let i = 0; i < 480; i++) { // 8方向へ走り回る
+    const a = (Math.floor(i / 60) * Math.PI) / 4;
+    me.face = { x: Math.cos(a), y: Math.sin(a) };
+    me.x += me.face.x * 3;
+    me.y += me.face.y * 3;
+    eye.follow(me, 1 / 60);
+    assert.equal(eye.heading(), start);
+    assert.ok(Math.abs(way() - start) < 1e-6);
+  }
+  eye.turn(0.5);
+  eye.follow(me, 1 / 60);
+  assert.ok(Math.abs(way() - start - 0.5) < 1e-6);
 });

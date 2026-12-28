@@ -1,13 +1,12 @@
-// プレイヤーの背後から追う三人称カメラと、タイトル画面用の固定カメラ。
+// プレイヤーを追う三人称カメラと、ホーム画面用の固定カメラ。
+// 追うのは位置だけ。向きは移動では変わらず、プレイヤーが回したとき（turn）だけ変わる。
 // 向きは角度 yaw で持つ。前方は、ロジックの平面で (cos yaw, sin yaw)。
 import * as THREE from 'three';
-import { angleDiff } from '../logic/geometry.js';
 
 const FOV = 54;
 const BACK = 262; // プレイヤーからの距離
 const HEIGHT = 122;
 const AHEAD = 92; // 注視点をプレイヤーの前方へずらす量
-const TURN = 2; // 横へ動くときに回り込む速さ（毎秒ラジアン）
 const MARGIN = 62; // 柵の外へ出てよい距離
 
 export function createCamera(bounds) {
@@ -40,14 +39,11 @@ export function createCamera(bounds) {
     return Math.max(0.3, t) * BACK;
   }
 
-  // steer: プレイヤーが自分で動いているか
-  function follow(me, steer, dt) {
+  function follow(me, dt) {
     lens(FOV);
     const k = snap ? 1 : 1 - Math.exp(-12 * dt);
     at.x += (me.x - at.x) * k;
     at.z += (me.y - at.z) * k;
-    // 横へ動くと背後へ回り込む。手前（カメラ側）へ走るときは回らず、追ってくる鬼を見ながら逃げられる
-    if (steer) yaw += Math.sin(angleDiff(Math.atan2(me.face.y, me.face.x), yaw)) * TURN * dt;
     const [fx, fz] = [Math.cos(yaw), Math.sin(yaw)];
     back += (room(-fx, -fz) - back) * (snap ? 1 : 1 - Math.exp(-6 * dt));
     snap = false;
@@ -63,17 +59,16 @@ export function createCamera(bounds) {
     snap = true;
   }
 
-  // タイトル画面：幅 width の顔ぶれ (x, z) を、画面の高さ level（-1〜1）の位置に大きく映す
-  function showcase(x, z, width, level) {
-    lens(17);
-    const half = Math.tan((17 * Math.PI) / 360);
-    const distance = Math.max(width / (2 * half * camera.aspect), 420);
-    const pitch = 0.3;
-    const y = 30 - level * half * distance * Math.cos(pitch);
-    const lz = z + level * half * distance * Math.sin(pitch);
-    camera.position.set(x, y + Math.sin(pitch) * distance, lz + Math.cos(pitch) * distance);
-    camera.lookAt(x, y, lz);
+  // ホーム画面：低い位置から校庭を見わたし、(x, z) のキャラを画面の右寄りに大きく映す
+  function home(x, z) {
+    const fov = 27;
+    lens(fov);
+    const tall = Math.max(124, 176 / camera.aspect); // 画面の高さに入る長さ
+    const distance = tall / (2 * Math.tan((fov * Math.PI) / 360));
+    const cx = x - tall * camera.aspect * 0.24;
+    camera.position.set(cx, tall * 0.41 + distance * 0.13, z + distance);
+    camera.lookAt(cx, tall * 0.41, z);
     camera.updateMatrixWorld();
   }
-  return { camera, resize, follow, reset, showcase, heading: () => yaw };
+  return { camera, resize, follow, turn: (angle) => { yaw += angle; }, reset, home, heading: () => yaw };
 }

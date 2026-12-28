@@ -5,7 +5,7 @@ import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logi
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
 import { KEYS, foulState, slotsOf } from './view/hud.js';
-import { unlockAudio } from './view/audio.js';
+import { SFX, unlockAudio } from './view/audio.js';
 import { requestAdBreak } from './view/platform.js';
 import { ACCESSORIES, SKINS, cleanLook, randomLook } from './view/cosmetics.js';
 import { record, remember, save } from './view/save.js';
@@ -23,9 +23,10 @@ document.documentElement.lang = LANG;
 document.title = `${T.title} / ${T.subtitle}`;
 document.body.classList.toggle('touch', touch);
 for (const e of $$('[data-t]')) e.textContent = T[e.dataset.t];
+$('#logo').append(...T.title.split(' ').map((w) => el('span', { textContent: w })), el('small', { textContent: T.subtitle }));
 
 const params = new URLSearchParams(location.search);
-const input = createInput($('#touch'));
+const input = createInput($('#touch'), $('main'));
 let world = createWorld({ seed: 5 }); // 最初のラウンドが始まるまでの仮の場
 let renderer;
 try {
@@ -38,7 +39,7 @@ try {
   throw e;
 }
 
-// 画面の流れ：title（⇄ custom）→ mode → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ custom / settings）→ mode → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -76,10 +77,9 @@ const menuLooks = () => Object.fromEntries(CHARACTER_IDS.map((id) => [id, ownLoo
 // AIのキャラは、プレイのたびにスキンとアクセサリーを抽選する
 const matchLooks = (playerId) => Object.fromEntries(CHARACTER_IDS.map((id) => [id, id === playerId ? ownLook(id) : randomLook(id)]));
 
-// 対象は選択中のキャラ。左下の顔で切り替えられ、キャラ選択画面の初期位置にもなる
+// 対象は選択中のキャラ。右下の顔で切り替えられ、キャラ選択画面の初期位置にもなる
 function showCustom(focusTab = false) {
   const id = lastChar();
-  renderer.showModel(null);
   $('#who').replaceChildren(...CHARACTER_IDS.map((c) => {
     const b = el('button', { className: 'who', ariaLabel: T.names[c] }, face(c));
     b.dataset.who = c;
@@ -96,18 +96,40 @@ function showCustom(focusTab = false) {
       remember({ looks: { ...save.looks, [id]: { ...ownLook(id), [slot]: o.id } } });
       for (const c of $(box).children) c.setAttribute('aria-pressed', c === b);
       dress(menuLooks());
-      renderer.showModel(id, true);
+      renderer.cheer();
     };
     return b;
   }));
   fill('#skins', SKINS[id], 'skin', (o) => { const i = el('i'); i.style.background = o.swatch; return i; });
   fill('#accessories', ACCESSORIES, 'accessory', (o) => el('span', { textContent: o.icon, ariaHidden: 'true' }));
-  renderer.showModel(id);
+  renderer.showHero(id, true);
   show('custom', $(`${focusTab ? '#who' : '#skins'} [aria-pressed=true]`));
 }
-function closeCustom() {
-  renderer.showModel(null);
-  show('title', $('#dress'));
+function showTitle(from = '#start') {
+  renderer.showHero(lastChar());
+  show('title', $(from));
+}
+
+function showSettings() {
+  const fill = (box, list, now, choose) => $(box).replaceChildren(...list.map(([value, name]) => {
+    const b = el('button', { className: 'pick', textContent: name });
+    b.setAttribute('aria-pressed', value === now);
+    b.onclick = () => {
+      choose(value);
+      for (const c of $(box).children) c.setAttribute('aria-pressed', c === b);
+    };
+    return b;
+  }));
+  fill('#volumes', T.volumes.map((name, i) => [i, name]), save.volume, (volume) => { remember({ volume }); SFX.punch(); });
+  // 文言は読み込み時に決まるので、言語を変えたら開き直す
+  fill('#langs', [['ja', '日本語'], ['en', 'English']], LANG, (lang) => {
+    if (lang === LANG) return;
+    remember({ lang });
+    const url = new URL(location.href);
+    url.searchParams.set('lang', lang);
+    location.replace(url);
+  });
+  show('settings', $('#volumes [aria-pressed=true]'));
 }
 
 const faces = {};
@@ -140,6 +162,7 @@ function showChars() {
 }
 
 function newMatch(playerId, firstOniId = null) {
+  renderer.showHero(playerId);
   match = createMatch({ mode, playerId, firstOniId });
   dress(matchLooks(playerId));
   showReady();
@@ -171,7 +194,7 @@ function showReady() {
   $('#pick').hidden = $('#oniNews').hidden = over;
   const foes = over ? [] : Object.entries(match.grudges).filter(([, to]) => to === match.playerId).map(([id]) => id);
   $('#grudge').textContent = foes.map((id) => T.grudge(T.names[id])).join(' ');
-  $('#go b').textContent = over ? T.toFinal : T.startRound;
+  $('#go').textContent = over ? T.toFinal : T.startRound;
   if (!over) {
     $('#oniFace').replaceChildren(face(match.nextOniId));
     $('#oniName').textContent = mode === 'oni' ? T.youOni : T.nextOni(T.names[match.nextOniId]);
@@ -194,6 +217,7 @@ function showReady() {
       return card;
     }));
   }
+  $('#lookHint').textContent = prev ? '' : T.lookHint[touch ? 'touch' : 'keys'];
   $('#ready .back').textContent = prev ? T.quit : T.back;
   show('ready', $('#go'));
 }
@@ -228,10 +252,11 @@ function showFinal() {
 }
 
 const back = {
-  mode: () => show('title'), char: showModes, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, custom: closeCustom,
+  mode: () => showTitle(), char: showModes, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
 $('#dress').onclick = () => { unlockAudio(); showCustom(); };
+$('#config').onclick = () => { unlockAudio(); showSettings(); };
 for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showChars(); };
 for (const b of $$('.back')) b.onclick = () => back[state]();
 $('#go').onclick = go;
@@ -331,6 +356,7 @@ function frame(now) {
   const dt = Math.min(0.1, raw);
   last = now;
   if (state === 'play') {
+    renderer.turn(input.look(dt));
     owed += dt;
     while (owed >= STEP) {
       owed -= STEP;
@@ -350,7 +376,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 dress(menuLooks());
-show('title');
+showTitle();
 checkOrientation();
 requestAnimationFrame(frame);
 

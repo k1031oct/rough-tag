@@ -21,8 +21,9 @@ function ghost(ch, on) {
 }
 
 // face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out
+// idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
-export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, mood = 'normal' }, dt) {
+export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal' }, dt) {
   ch.t += dt;
   const t = ch.t;
   if (act === 'slide2') act = 'slide';
@@ -53,6 +54,7 @@ export function animate(ch, { x, y, face, moving, dashing, act, punch = 0, reach
     armX: [swing * 0.95 * min(1, s), -swing * 0.95 * min(1, s)], armZ: 0.42 + s * 0.12,
     legX: [-swing * 0.95 * min(1, s), swing * 0.95 * min(1, s)],
   };
+  if (idle && !act) Object.assign(p, { squash: 1 + sin(t * 2.6) * 0.03, roll: sin(t * 1.3) * 0.05, headZ: sin(t * 1.3 + 0.6) * 0.09, armX: [sin(t * 1.3) * 0.16, -sin(t * 1.3) * 0.16], armZ: 0.46 + sin(t * 2.6) * 0.08 });
   if (act === 'slide') { // 足から低く滑る
     Object.assign(p, { tip: -1.02, lift: 3, shift: 22, lean: 0, roll: 0, bob: 0, headX: 0.62, headZ: 0, armX: [0.5, -2.2], armZ: 0.8, legX: [-0.55, -0.1], squash: 1 });
   } else if (act === 'punch' || act === 'reach' || act === 'stiff') {

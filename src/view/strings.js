@@ -1,11 +1,15 @@
+import { save } from './save.js';
+
 const STRINGS = {
   en: {
-    title: 'ROUGH Tag', subtitle: 'rough 鬼ごっこ', catch: 'Tag, but you can punch.', start: 'Start',
+    title: 'ROUGH Tag', subtitle: 'rough 鬼ごっこ', catch: 'Tag, but you can punch.', start: 'Play',
     rule1: 'Fouls work, even on friends. But if Teacher Hoo SEES one, you gain infamy.',
     rule2: 'Infamy 50: he follows you. Infamy 100: frozen for 5 seconds.',
     rule3: 'A tag by IT is fair play. It is never a foul.',
+    settings: 'Settings', language: 'Language', volume: 'Sound', volumes: ['Off', 'Low', 'Mid', 'High'], howTo: 'How to play',
+    look: 'Turn the camera', lookKeys: 'Q E / drag', lookHint: { keys: 'Q / E or drag: turn the camera', touch: 'Swipe an empty spot: turn the camera' },
     move: 'Move', dash: 'Dash', special: 'Signature foul', common: 'Common foul',
-    dress: 'Dress up', dressWho: (n) => `Dress up ${n}`, skin: 'Color', accessory: 'Accessory', dressNote: 'Looks only. It never changes how you play.', done: 'Done',
+    dress: 'Customize', dressWho: (n) => `Customize ${n}`, skin: 'Color', accessory: 'Accessory', dressNote: 'Looks only. It never changes how you play.', done: 'Done',
     chooseMode: 'Choose a mode', chooseChar: 'Choose your character', chooseFoul: { run: 'Your fouls', oni: 'Pick one common foul for this round' },
     run: 'Run Away!', runNote: 'Stay untagged for 90 seconds. 3 rounds.',
     oni: "You're IT!", oniNote: 'Tag all five runners in 90 seconds. 3 rounds.',
@@ -50,12 +54,14 @@ const STRINGS = {
     },
   },
   ja: {
-    title: 'rough 鬼ごっこ', subtitle: 'ROUGH Tag', catch: '鬼ごっこ、ただし殴れる。', start: 'はじめる',
+    title: 'rough 鬼ごっこ', subtitle: 'ROUGH Tag', catch: '鬼ごっこ、ただし殴れる。', start: 'あそぶ',
     rule1: '犯則は味方にも当たる。ホー先生に見られると悪名がたまる。',
     rule2: '悪名50で先生につけ回される。100で5秒間動けない。',
     rule3: '鬼のタッチは正規のルール。犯則にはならない。',
+    settings: 'せってい', language: '言語', volume: '音量', volumes: ['なし', '小', '中', '大'], howTo: 'あそびかた',
+    look: 'カメラを回す', lookKeys: 'Q E／ドラッグ', lookHint: { keys: 'Q / E かドラッグで、カメラを回せます', touch: '画面の空いた所をなぞると、カメラを回せます' },
     move: '移動', dash: 'ダッシュ', special: '固有犯則', common: '共通犯則',
-    dress: '着せ替え', dressWho: (n) => `${n}の着せ替え`, skin: 'からだの色', accessory: 'アクセサリー', dressNote: '見た目だけが変わります。強さは変わりません。', done: '決定',
+    dress: 'カスタマイズ', dressWho: (n) => `${n}のカスタマイズ`, skin: 'からだの色', accessory: 'アクセサリー', dressNote: '見た目だけが変わります。強さは変わりません。', done: '決定',
     chooseMode: 'モードを選ぶ', chooseChar: 'キャラを選ぶ', chooseFoul: { run: '使える犯則', oni: 'このラウンドで使う共通犯則を1つ選ぶ' },
     run: 'にげろ！', runNote: '90秒間つかまるな。3ラウンド。',
     oni: 'おに！', oniNote: '90秒で5体全員をつかまえろ。3ラウンド。',
@@ -101,8 +107,8 @@ const STRINGS = {
   },
 };
 
-// 言語切替UIは段階4。それまではブラウザの言語に従い、?lang=en / ?lang=ja で上書きできる。
-const wanted = new URLSearchParams(location.search).get('lang') ?? navigator.language;
+// ?lang=en / ?lang=ja → 設定画面で選んだ言語 → ブラウザの言語、の順に見る
+const wanted = String(new URLSearchParams(location.search).get('lang') ?? save.lang ?? navigator.language);
 export const LANG = wanted.startsWith('ja') ? 'ja' : 'en';
 export const T = STRINGS[LANG];
 export const foulName = (kind) => T.fouls_[kind][0];

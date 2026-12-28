@@ -1,6 +1,7 @@
 // ワールドの状態を読んで3Dで描く。ロジックの状態は変更しない。
 import * as THREE from 'three';
 import { FOULS, TUNE } from '../logic/config.js';
+import { CHARACTER_IDS } from '../logic/characters.js';
 import { SFX } from './audio.js';
 import { animate } from './animate.js';
 import { createCamera } from './camera.js';
@@ -215,45 +216,46 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   }
 
   // タイトル画面の顔見せ。ピョコが隣のハリキを殴って、どんなゲームかを一目で伝える
-  const LINEUP = ['puko', 'dogu', 'pyoko', 'hariki', 'tanukeru', 'kuroe', 'hoo'];
-  const SPOT = { x: 470, z: 474, gap: 58 };
-  let titleClock = 1.2;
-
-  // 着せ替え画面：1体だけを画面の左側に大きく映し、ゆっくり回す
-  let model = null;
+  // ホーム画面：選択中のキャラを手前に大きく、ほかのキャラを校庭に置く
+  const SPOT = { x: 560, z: 474 };
+  const AROUND = [[474, 366], [518, 366], [640, 372], [462, 205], [596, 215]]; // 先頭の2体は殴る役と殴られる役
+  const SCENE = 3.4; // 奥の殴り合いの周期（秒）
+  const JAB = 7; // 手前のキャラがパンチを見せる周期（秒）
+  let hero = 'pyoko';
+  let dressing = false; // カスタマイズ画面では、ゆっくり回して全身を見せる
+  let clock = 0;
   let cheer = 0;
-  function poseModel(dt) {
-    props.hide();
-    for (const [id, ch] of cast) ch.root.visible = id === model;
-    titleClock += dt;
-    cheer = Math.max(0, cheer - dt);
-    const a = Math.PI / 2 + Math.sin(titleClock * 0.8) * 1.15;
-    animate(actor(model), { x: SPOT.x, y: SPOT.z, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, act: null, mood: cheer > 0 ? 'happy' : 'normal' }, dt);
-    const width = 128 * Math.max(1.3, camera.aspect);
-    ground.front.visible = false;
-    scene.fog.far = 9000;
-    eye.showcase(SPOT.x + width * 0.25, SPOT.z, width, -0.06);
-  }
-  function poseTitle(dt) {
+  function poseHome(dt) {
     props.hide();
     for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
-    const before = titleClock;
-    titleClock = (titleClock + dt) % 3.4;
-    const punch = Math.max(0, 1 - titleClock / 0.4);
-    LINEUP.forEach((id, i) => {
-      const ch = actor(id);
-      const hit = id === 'hariki' && titleClock > 0.12 && titleClock < 2;
-      const hitter = id === 'pyoko' && (titleClock < 0.5 || titleClock > 3.1);
-      const x = SPOT.x + (i - 3) * SPOT.gap;
-      animate(ch, { x, y: SPOT.z, face: hitter ? { x: 1, y: 0.35 } : { x: 0, y: 1 }, moving: false, dashing: false, act: hit ? 'stun' : hitter && punch ? 'punch' : null, punch: hitter ? punch : 0, mood: hitter ? 'foul' : 'normal' }, dt);
-      if (hit && before <= 0.12) effects.burst(x, SPOT.z);
+    const was = clock % SCENE;
+    clock += dt;
+    cheer = Math.max(0, cheer - dt);
+
+    const t = clock % JAB;
+    const jab = !dressing && t > JAB - 1.2; // 悪い顔 → パンチ → 笑顔
+    const punch = jab ? Math.max(0, 1 - Math.max(0, t - JAB + 0.6) / 0.4) : 0;
+    const a = Math.PI / 2 + (dressing ? Math.sin(clock * 0.8) * 1.15 : 0.12 + Math.sin(clock * 0.5) * 0.22);
+    animate(actor(hero), {
+      x: SPOT.x, y: SPOT.z, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, idle: true,
+      act: jab && t > JAB - 0.6 && punch > 0 ? 'punch' : null, punch: t > JAB - 0.6 ? punch : 0,
+      mood: cheer > 0 || (!dressing && clock > JAB && t < 1.4) ? 'happy' : jab ? 'foul' : 'normal',
+    }, dt);
+
+    const now = clock % SCENE;
+    const hit = now > 0.12 && now < 2;
+    const swing = Math.max(0, 1 - now / 0.4);
+    CHARACTER_IDS.filter((id) => id !== hero).forEach((id, i) => {
+      const [x, y] = AROUND[i];
+      const hitter = i === 0 && (now < 0.5 || now > 3.1);
+      const act = i === 1 && hit ? 'stun' : hitter && swing ? 'punch' : null;
+      animate(actor(id), { x, y, face: hitter ? { x: 1, y: 0.2 } : { x: (SPOT.x - 40 - x) / 260, y: 1 }, moving: false, dashing: false, idle: i > 1, act, punch: hitter ? swing : 0, mood: hitter ? 'foul' : 'normal' }, dt);
     });
-    // 背の低い画面では文字の場所を優先する（#cast の高さと揃える）
-    const tall = innerHeight >= 600;
-    const width = (tall ? 6.2 : 8.4) * camera.aspect;
+    if (hit && was <= 0.12) effects.burst(...AROUND[1]);
+    animate(actor('hoo'), { x: 712, y: 235, face: { x: Math.cos(clock * 0.4) * 0.8, y: 1 }, moving: false, dashing: false, act: null }, dt);
     ground.front.visible = false;
     scene.fog.far = 9000;
-    eye.showcase(SPOT.x, SPOT.z, SPOT.gap * width, tall ? 0.34 : 0.56);
+    eye.home(SPOT.x, SPOT.z);
   }
 
   const v = new THREE.Vector3();
@@ -294,11 +296,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       cone.update(world);
       ground.front.visible = true;
       scene.fog.far = 2900;
-      eye.follow(me, me.moving, dt);
+      eye.follow(me, dt);
       ground.update([me], camera, dt);
     } else {
-      if (model) poseModel(dt);
-      else poseTitle(dt);
+      poseHome(dt);
       ground.update([], camera, 1);
     }
     effects.update(dt);
@@ -337,9 +338,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   setQuality(forced ?? 0);
   return {
     render, react, portrait, dress,
-    // 着せ替え画面で映すキャラ（null で終わり）。happy: 選んだ直後に笑う
-    showModel(id, happy = false) { model = id; cheer = happy ? 1.2 : 0; if (!happy) titleClock = 0; },
+    // ホーム画面で手前に映すキャラ
+    showHero(id, turning = false) { if (hero !== id || dressing !== turning) clock = 0; hero = id; dressing = turning; },
+    cheer() { cheer = 1.2; },
     heading: eye.heading,
+    turn: eye.turn,
     // ラウンドの始まり：プレイヤーの背後から鬼（自分が鬼なら場の中央）の方を見る
     reset(world) {
       const me = world.actors.find((a) => a.isPlayer);

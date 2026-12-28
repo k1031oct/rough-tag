@@ -1,4 +1,7 @@
 // 効果音はすべてその場で合成する（音声素材ファイルなし）。
+import { save } from './save.js';
+
+const LEVELS = [0, 0.3, 0.6, 1]; // 音量：なし・小・中・大
 let ctx = null;
 
 export function unlockAudio() {
@@ -8,14 +11,15 @@ export function unlockAudio() {
 }
 
 function tone(type, from, to, dur, vol = 0.12, delay = 0) {
-  if (ctx?.state !== 'running') return;
+  const level = LEVELS[save.volume];
+  if (ctx?.state !== 'running' || !level) return;
   const t = ctx.currentTime + delay;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(from, t);
   osc.frequency.exponentialRampToValueAtTime(to, t + dur);
-  gain.gain.setValueAtTime(vol, t);
+  gain.gain.setValueAtTime(vol * level, t);
   gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
   osc.connect(gain).connect(ctx.destination);
   osc.start(t);

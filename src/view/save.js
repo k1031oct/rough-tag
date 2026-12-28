@@ -1,6 +1,6 @@
 // 端末内への保存。使えない環境（プライベート閲覧や埋め込み枠）では、その場限りの記録になる。
 const KEY = 'rough-tag/v1';
-const EMPTY = { points: 0, best: {}, cleared: {}, lastChar: 'pyoko', lastCommon: {}, looks: {} };
+const EMPTY = { points: 0, best: {}, cleared: {}, lastChar: 'pyoko', lastCommon: {}, looks: {}, volume: 3, lang: null };
 
 function load() {
   try {
@@ -8,6 +8,7 @@ function load() {
     const obj = (v) => (v && typeof v === 'object' ? v : {});
     return {
       ...EMPTY, ...d,
+      volume: [0, 1, 2, 3].includes(d.volume) ? d.volume : EMPTY.volume,
       points: Number.isFinite(d.points) ? d.points : 0,
       best: { ...obj(d.best) }, cleared: { ...obj(d.cleared) }, lastCommon: { ...obj(d.lastCommon) }, looks: { ...obj(d.looks) },
     };
