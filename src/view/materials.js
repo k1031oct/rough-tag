@@ -21,9 +21,11 @@ function rough(m, bump, scale) {
   return m;
 }
 
+const TUFT = { wide: 1.1, long: 2.2 }; // 毛の房の幅と長さ
+
 // 仕上げ：全部の立体に共通の陰。地面に近い所と、下を向いた面に、環境光が届きにくくする
-// rim: 輪郭の明るみ（毛や葉が光を通す感じ） / detail: 地面の細かい模様 / leaf: 葉（裏面も表と同じ明るさ）
-function finish(m, { rim = 0, detail = null, leaf = false } = {}) {
+// rim: 輪郭の明るみ（毛や葉が光を通す感じ） / detail: 地面の細かい模様 / leaf: 葉（裏面も表と同じ明るさ） / tuft: 毛の房（shapes.js の tufts）
+function finish(m, { rim = 0, detail = null, leaf = false, tuft = false } = {}) {
   m.onBeforeCompile = (s) => {
     s.uniforms.uRim = { value: rim };
     if (detail) s.uniforms.uDetail = { value: detail };
@@ -34,7 +36,16 @@ function finish(m, { rim = 0, detail = null, leaf = false } = {}) {
         #ifdef USE_INSTANCING
           spot = instanceMatrix * spot;
         #endif
-        vSpot = (modelMatrix * spot).xyz;`);
+        vSpot = (modelMatrix * spot).xyz;
+        ${tuft ? `{ // 輪郭に来た房だけを伸ばし、いつもカメラに広い面を向ける。正面を向いた房は長さ0になり、描かれない
+          vec3 out3 = normalize(transformedNormal);
+          vec3 eye3 = normalize(-mvPosition.xyz);
+          vec3 up3 = normalize(normalMatrix * grow);
+          float show = smoothstep(0.62, 0.25, dot(out3, eye3));
+          mvPosition.xyz += show * (normalize(cross(up3, eye3)) * blade.x * TUFT_WIDE + up3 * blade.y * TUFT_LONG) - out3 * 0.35;
+          gl_Position = projectionMatrix * mvPosition;
+        }` : ''}`);
+    if (tuft) s.vertexShader = `#define TUFT_WIDE ${TUFT.wide.toFixed(2)}\n#define TUFT_LONG ${TUFT.long.toFixed(2)}\nattribute vec3 grow;\nattribute vec2 blade;\n${s.vertexShader}`;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform float uRim;
@@ -61,7 +72,7 @@ function finish(m, { rim = 0, detail = null, leaf = false } = {}) {
         #include <opaque_fragment>`);
     if (leaf) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal *= faceDirection;');
   };
-  m.customProgramCacheKey = () => `finish/${rim > 0}/${Boolean(detail)}/${leaf}`;
+  m.customProgramCacheKey = () => `finish/${rim > 0}/${Boolean(detail)}/${leaf}/${tuft}`;
   return m;
 }
 
@@ -70,6 +81,9 @@ export function coat({ base = 'fur', mark = 'plain', rim = 0.6, bump = 0.34, ...
   const map = coatTexture(base, mark);
   return finish(rough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, map, ...extra }), map, bump), { rim, leaf: base === 'leaf' });
 }
+
+// 体表に植える毛の房。色も光の当たり方も、根元の体表に合わせる
+export const fuzz = ({ base = 'fur', mark = 'plain' } = {}) => finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, map: coatTexture(base, mark) }), { rim: 0.25, tuft: true });
 
 export const foliage = () => coat({ base: 'leaf', rim: 0.3, bump: 2, side: THREE.DoubleSide });
 // 塗った木や紙、しっくい。うっすらした塗りむらで、のっぺりさせない

@@ -1,8 +1,8 @@
 // キャラクターを基本形状で組み立てる。原点は足元、正面は +Z、1単位 = ロジックの1px。
 // coat は模様の付いた体表、gloss はつやのある部品（鼻・小物）。目と口は表情の画像を貼る。
 import * as THREE from 'three';
-import { coat, gloss } from './materials.js';
-import { ball, box, cone, dome, merge, pill, ring, shade, starGeometry, tinted, tube } from './shapes.js';
+import { coat, fuzz, gloss } from './materials.js';
+import { ball, box, cone, dome, merge, pill, ring, shade, starGeometry, tinted, tube, tufts } from './shapes.js';
 import { accessoryParts, skinOf } from './cosmetics.js';
 import { FACE, MOODS, faceTexture, mouthTexture } from './textures.js';
 
@@ -154,20 +154,23 @@ const HEAD_Y = 31;
 const SQUASH = { head: [1.24, 1.02, 1.12], torso: [1.02, 0.78, 1], limb: 0.8 };
 const SOFT = 0.2; // 色に混ぜる乳白色の割合
 
+// 毛の房を植える密度と、部位ごとの毛の流れ（REPORT.md の Q51。試作なので、ピョコだけ）
+const FUZZ = { pyoko: { density: 0.13, ears: [0, 0.6, 0], tail: [0, 0, -0.6] } };
+
 // 球の正面に沿う、表情の画像を貼る面
 function patch([rx, ry, rz], phi, top, bottom) {
   return new THREE.SphereGeometry(1, 20, 14, Math.PI / 2 - phi, phi * 2, top, bottom - top).scale(rx, ry, rz);
 }
 
-// look: 着せ替え { skin, accessory }（cosmetics.js）
-export function createCharacter(id, look) {
+// look: 着せ替え { skin, accessory }（cosmetics.js） / fur: 輪郭に毛の房を植える（試作。FUZZ にあるキャラだけ）
+export function createCharacter(id, look, { fur = false } = {}) {
   const skin = skinOf(id, look);
   const base = LOOKS[id];
   const extra = accessoryParts(id, look);
-  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra), base.soft ?? SOFT);
+  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra, fur ? FUZZ[id] : null), base.soft ?? SOFT);
 }
 
-function build(id, s, extra) {
+function build(id, s, extra, furry) {
   const root = new THREE.Group(); // 位置と向き
   const pose = new THREE.Group(); // 転倒などの姿勢
   const body = new THREE.Group(); // 弾み・傾き
@@ -175,7 +178,9 @@ function build(id, s, extra) {
   pose.add(body);
   const skin = coat({ base: s.base, mark: s.mark });
   const shine = gloss();
-  const joint = (parent, at, coated, shiny) => {
+  const hairs = furry && fuzz({ base: s.base, mark: s.mark });
+  const fringe = []; // 毛の房。画質を下げたら隠す
+  const joint = (parent, at, coated, shiny, comb) => {
     const g = new THREE.Group();
     g.position.set(...at);
     for (const [parts, material] of [[coated, skin], [shiny, shine]]) {
@@ -183,6 +188,12 @@ function build(id, s, extra) {
       const m = new THREE.Mesh(merge(parts), material);
       m.castShadow = m.receiveShadow = true;
       g.add(m);
+    }
+    if (furry && coated?.length) {
+      const m = new THREE.Mesh(tufts(coated, furry.density, comb), hairs);
+      m.receiveShadow = true; // 影は落とさない（体の影と見分けがつかない）
+      g.add(m);
+      fringe.push(m);
     }
     parent.add(g);
     return g;
@@ -205,8 +216,8 @@ function build(id, s, extra) {
   for (const g of [...legs, ...arms]) g.scale.setScalar(SQUASH.limb);
   const urchin = s.urchin && joint(pose, [0, 27, 0], null, spines([0, 0, 0], 23, 19, 46, () => true));
   if (urchin) urchin.visible = false;
-  const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k))) : [];
-  const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.());
+  const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k), furry?.ears)) : [];
+  const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.(), furry?.tail);
   const cape = s.cape && joint(body, [s.cape.at[0], 20, s.cape.at[2]], null, s.cape.gloss());
 
   // 表情：目と口の画像を差し替える
@@ -257,5 +268,5 @@ function build(id, s, extra) {
   for (let i = 0; i < 4; i++) stars.add(new THREE.Mesh(starGeometry(5.4), starMat));
   root.add(stars);
 
-  return { id, root, pose, body, head, legs, arms, ears, tail, cape, urchin, build: s.build ?? [1, 1, 1], limb: SQUASH.limb, worn, spin: 0, setMood, get mood() { return mood; }, glove, horns, stars, earSpread: s.ears?.spread ?? 0, wings: Boolean(s.wing), setLens, yaw: 0, stride: 0, speed: 0, lag: 0, t: Math.random() * 9, last: null };
+  return { id, root, pose, body, head, legs, arms, ears, tail, cape, urchin, fringe, build: s.build ?? [1, 1, 1], limb: SQUASH.limb, worn, spin: 0, setMood, get mood() { return mood; }, glove, horns, stars, earSpread: s.ears?.spread ?? 0, wings: Boolean(s.wing), setLens, yaw: 0, stride: 0, speed: 0, lag: 0, t: Math.random() * 9, last: null };
 }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { box, leafy, merge, shade } from '../src/view/shapes.js';
+import { ball, box, leafy, merge, shade, tufts } from '../src/view/shapes.js';
 import { createCamera } from '../src/view/camera.js';
 import { STAGES, STAGE_IDS } from '../src/logic/stages.js';
 
@@ -54,4 +54,24 @@ test('画質：3段階を保ち、最低では影・映り込み・細かい凹�
   assert.match(light, /scene\.environment = rich \? sky : null/);
   assert.match(mesh, /g\.visible = level < 2/);
   for (const id of STAGE_IDS) assert.match(mesh, new RegExp(`FLOOR = .*${id}: \\['`));
+});
+
+test('毛の房（試作）：値は有限で、密度どおりの数を表面に植える。根元に畳んであるので、影には出ない', () => {
+  const g = tufts([ball('#ffffff', [18, 16, 16])], 0.13);
+  const count = g.attributes.position.count / 6; // 1房は三角形2つ
+  assert.ok(Math.abs(count / (4 * Math.PI * 16.6 ** 2 * 0.13) - 1) < 0.08, `${count}房`);
+  for (const [name, a] of Object.entries(g.attributes)) assert.ok(a.array.every(Number.isFinite), name);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    assert.ok(Math.abs(Math.hypot(p.getX(i) / 18, p.getY(i) / 16, p.getZ(i) / 16) - 1) < 0.03);
+    assert.equal(p.getX(i), p.getX(i - (i % 6)));
+  }
+});
+
+test('毛の房（試作）：?fur=1 のときのピョコだけに植え、最高画質でだけ見せる', () => {
+  const [chars, renderer, main] = ['../src/view/characters.js', '../src/view/renderer.js', '../src/main.js'].map(read);
+  assert.match(chars, /const FUZZ = \{ pyoko: \{[^}]*\} \};/);
+  assert.match(chars, /fur \? FUZZ\[id\] : null/);
+  assert.match(renderer, /m\.visible = quality\.level === 0/);
+  assert.match(main, /fur: params\.get\('fur'\) === '1'/);
 });

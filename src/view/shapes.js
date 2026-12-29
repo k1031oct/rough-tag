@@ -112,6 +112,45 @@ export function leafy(color, [rx, ry, rz], at, n = 90, size = 7, seg = 12) {
   return [shade(ball(color, [rx * 0.96, ry * 0.96, rz * 0.96], at, undefined, seg), () => 0.72), g];
 }
 
+// 毛の房：部品の表面に、短い毛の房（三角形2つ）をまばらに植える。REPORT.md の Q51 の試作
+// どの頂点も根元に置き、毛先への広がりは materials.js の tuft が、輪郭に来た房だけ描くときに付ける
+// density: 表面の広さ1あたりの房の数 / comb: 毛の流れる向き / keep: 植える場所を選ぶ
+export function tufts(parts, density, comb = [0, -1, 0], keep = () => true) {
+  const [P, N, C, U, G, F] = [[], [], [], [], [], []];
+  const [a, b, c, ab, ac] = Array.from({ length: 5 }, () => new THREE.Vector3());
+  const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
+  let owed = 0.5; // 三角形を順にたどり、広さがたまるごとに1房ずつ植える（ほぼ等間隔になる）
+  let made = 0;
+  for (const g of parts) {
+    const { position, normal, color, uv } = g.attributes;
+    for (let t = 0; t < g.index.count; t += 3) {
+      const ids = [0, 1, 2].map((k) => g.index.getX(t + k));
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, ids[k]));
+      owed += ab.subVectors(b, a).cross(ac.subVectors(c, a)).length() * 0.5 * density;
+      while (owed >= 1) {
+        owed -= 1;
+        const i = made++;
+        let [p, q] = [rnd(i, 1), rnd(i, 2)];
+        if (p + q > 1) [p, q] = [1 - p, 1 - q];
+        const mix = (attr) => [attr.getX, attr.getY, attr.getZ].slice(0, attr.itemSize).map((get) => get.call(attr, ids[0]) * (1 - p - q) + get.call(attr, ids[1]) * p + get.call(attr, ids[2]) * q);
+        const root = mix(position);
+        if (!keep(...root)) continue;
+        const n = ab.fromArray(mix(normal)).normalize().toArray();
+        const grow = n.map((v, k) => v + comb[k] * 0.7 + (rnd(i, 3 + k) - 0.5) * 0.6);
+        const size = 0.7 + rnd(i, 6) * 0.6;
+        const [tone, coat] = [mix(color), mix(uv)];
+        // [横, 伸び]。長い毛と短い毛を1本ずつ、少し開いて並べる
+        for (const [x, y] of [[-0.62, 0], [0.3, 0], [-0.5, 1], [-0.2, 0], [0.62, 0], [0.72, 0.72]]) {
+          P.push(...root); N.push(...n); C.push(...tone); U.push(...coat); G.push(...grow); F.push(x * size, y * size);
+        }
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3], ['grow', G, 3], ['blade', F, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  return g;
+}
+
 export function starGeometry(r, depth = r * 0.5) {
   const s = new THREE.Shape();
   for (let i = 0; i < 10; i++) {

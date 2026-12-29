@@ -41,7 +41,8 @@ let renderer;
 try {
   // ?quality=0|1|2 で画質を固定できる（0が最高。指定なしなら実測で自動調整）
   const quality = params.has('quality') ? Number(params.get('quality')) : undefined;
-  renderer = createRenderer({ view: $('#game'), hud: $('#hud'), stage: world.stage, quality });
+  // ?fur=1 で、ピョコの輪郭に毛の房を植えた試作を見られる（REPORT.md の Q51）
+  renderer = createRenderer({ view: $('#game'), hud: $('#hud'), stage: world.stage, quality, fur: params.get('fur') === '1' });
 } catch (e) {
   $('#nogl').textContent = T.noWebgl;
   document.body.dataset.state = 'nogl';
