@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
-import { FOULS, ONI_FOULS, RUNNER_KIT, STRUGGLE } from '../src/logic/config.js';
+import { FOULS, ONI_FOULS, RUNNER_KIT, SIDELINE, STRUGGLE } from '../src/logic/config.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
 import { canFoul, useFoul } from '../src/logic/fouls.js';
 import { canSee } from '../src/logic/referee.js';
@@ -434,7 +434,7 @@ test('全キャラ・両モードを自動で進めても、状態が壊れず�
         step(w, { x: Math.cos(t), y: Math.sin(t * 0.7), dash: n % 200 < 60, foul: n % 50 ? null : fouls[(n / 50) % fouls.length] });
         for (const a of w.actors) {
           const b = w.stage.bounds;
-          assert.ok(a.x >= b.x && a.x <= b.x + b.w && a.y >= b.y && a.y <= b.y + b.h, `${a.id} ${a.x},${a.y}`);
+          assert.ok(a.x >= b.x && a.x <= b.x + b.w && (a.role === 'out' ? a.y === b.y - SIDELINE.gap : a.y >= b.y && a.y <= b.y + b.h), `${a.id} ${a.x},${a.y}`);
           assert.ok(a.stamina >= 0 && a.stamina <= 100 && a.infamy >= 0 && a.infamy <= 100);
         }
         assert.equal(w.actors.filter((a) => a.role === 'oni').length, 1);

@@ -80,7 +80,7 @@ function scanCenter(world) {
   return inView ? Math.atan2(oni.y - h.y, oni.x - h.x) : h.heading;
 }
 
-function clearMark(world) {
+export function clearMark(world) {
   world.referee.markedId = null;
   world.referee.markLeft = 0;
 }
@@ -108,7 +108,7 @@ export function addInfamy(world, actor, amount, seen) {
     actor.stats.penalties += 1;
     if (world.referee.markedId === actor.id) clearMark(world);
     world.events.push({ type: 'penalty', id: actor.id });
-  } else if (actor.infamy >= SPEC.markAt) {
+  } else if (actor.infamy >= SPEC.markAt && actor.role !== 'out') { // 場外の者はマークしない（先生を場内から引き離せてしまうため）
     world.referee.markedId = actor.id;
     world.referee.markLeft = TUNE.markTime;
     world.events.push({ type: 'mark', id: actor.id });

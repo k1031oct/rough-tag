@@ -41,7 +41,9 @@ export function createCamera(bounds) {
     return Math.max(0.3, t) * BACK;
   }
 
+  // 場外の相手を追うときは、先の方を見て、場内の奥まで映す
   function follow(me, dt) {
+    const ahead = me.role === 'out' ? AHEAD * 1.7 : AHEAD;
     lens(FOV);
     const k = snap ? 1 : 1 - Math.exp(-12 * dt);
     at.x += (me.x - at.x) * k;
@@ -52,7 +54,7 @@ export function createCamera(bounds) {
     snap = false;
     const near = BACK - back; // 詰めたぶん高くして、足元と前方を見せる
     camera.position.set(at.x - fx * back, HEIGHT + near * 0.34 + at.h, at.z - fz * back);
-    camera.lookAt(at.x + fx * AHEAD, 38 - near * 0.12 + at.h, at.z + fz * AHEAD);
+    camera.lookAt(at.x + fx * ahead, 38 - near * 0.12 + at.h, at.z + fz * ahead);
     camera.updateMatrixWorld();
   }
 

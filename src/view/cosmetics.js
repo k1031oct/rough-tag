@@ -129,6 +129,12 @@ const find = (list, id) => list.find((o) => o.id === id) ?? list[0];
 export const skinOf = (id, look) => find(SKINS[id] ?? [skin('normal', '', '', '#fff')], look?.skin);
 export const accessoryOf = (look) => find(ACCESSORIES, look?.accessory);
 export const accessoryParts = (id, look) => (MOUNT[id] ? accessoryOf(look).parts(MOUNT[id]) : []);
+// 落ちた小物の形（logic/trinkets.js）。付けている物がそのまま落ちる。何も付けていなければ、ポケットのハンカチ
+export const HANKY = 'hanky';
+export const trinketOf = (look) => (accessoryOf(look).id === 'none' ? HANKY : accessoryOf(look).id);
+export const trinketParts = (id) => (id === HANKY
+  ? [box('#ffffff', [17, 2.4, 17], [0, 1.4, 0], [0, 12, 0], 1), box('#7fb8ef', [17.2, 2.6, 3], [0, 1.5, 3], [0, 12, 0], 1), box('#ffffff', [12, 2.4, 12], [1, 3.6, -1], [0, 40, 0], 1)]
+  : accessoryOf({ accessory: id }).parts({ top: [0, 1, 0], clip: [0, 6, -3], eyes: [8.8, 7, 0] }));
 // 選べるか。owned は保存データの持ち物
 export const unlocked = (id, s, owned) => !s.season || owned[`skin/${id}/${s.id}`] === true;
 // 保存された値がなくなった項目を指していても、既定の見た目に直す

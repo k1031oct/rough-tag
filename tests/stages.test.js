@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
-import { FOULS, REFEREE, TERRAIN, TUNE } from '../src/logic/config.js';
+import { FOULS, REFEREE, SIDELINE, TERRAIN, TUNE } from '../src/logic/config.js';
 import { useFoul } from '../src/logic/fouls.js';
 import { canSee } from '../src/logic/referee.js';
 import { createMatch, endRound, startRound } from '../src/logic/match.js';
@@ -291,10 +291,11 @@ for (const id of STAGE_IDS) {
         const t = steps / 60;
         step(w, { x: Math.cos(t), y: Math.sin(t * 0.7), dash: true });
         assert.equal(w.actors.filter((a) => a.role === 'oni').length, 1);
+        const calm = w.actors.some((a) => a.role === 'oni' && a.lock?.kind === 'penalty'); // 鬼が5秒動けない間は、逃げ場所で待っていてよい
         for (const a of w.actors) {
-          assert.ok(inRect(a, w.stage.bounds) && Number.isFinite(a.z) && a.z >= 0 && a.z < 130);
+          assert.ok((a.role === 'out' ? a.y === w.stage.bounds.y - SIDELINE.gap : inRect(a, w.stage.bounds)) && Number.isFinite(a.z) && a.z >= 0 && a.z < 130);
           const k = track.get(a);
-          if (a === me || a.role === 'out' || a.lock || !a.moving || Math.hypot(a.x - k.x, a.y - k.y) > 26) Object.assign(k, { x: a.x, y: a.y, t: 0 });
+          if (a === me || calm || a.role === 'out' || a.lock || !a.moving || Math.hypot(a.x - k.x, a.y - k.y) > 26) Object.assign(k, { x: a.x, y: a.y, t: 0 });
           // 隅に追い詰められた一瞬の足踏みは許す
           else if ((k.t += STEP) > 5) { stuck.push(`seed${seed} ${a.id} ${a.role} ${Math.round(a.x)},${Math.round(a.y)} z${Math.round(a.z)} ${a.brain.state} 鬼まで${Math.round(dist(a, w.actors.find((o) => o.role === 'oni')))}`); k.t = -Infinity; }
         }

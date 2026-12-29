@@ -266,7 +266,9 @@ function indoors({ bounds: b }) {
     const k = i ? -1 : 1;
     return [box('#ffffff', [5, 52, 78], [x, 176, cz], undefined, 1.5), box('#e0503f', [5.6, 20, 28], [x + k * 0.6, 168, cz]), box('#ffffff', [6, 15, 22], [x + k * 0.8, 168, cz]), ring('#ff6b3c', 15, 1.8, [x + k * 19, 154, cz], [90, 0, 0]), ring('#ffffff', 11, 0.9, [x + k * 19, 142, cz], [90, 0, 0])];
   });
-  group.add(plain(floor), plain([...back, ...wall(bt - t, [l, cz], 90), ...wall(bt - t, [r, cz], -90), ...hoops]));
+  const rear = plain(back); // 奥の壁。場外の者を映すカメラが、この裏に回ったら隠す
+  rear.userData.z = t + 12;
+  group.add(plain(floor), rear, plain([...wall(bt - t, [l, cz], 90), ...wall(bt - t, [r, cz], -90), ...hoops]));
   // 天井の梁と照明
   const roof = [box('#e9d3ab', [r - l, 6, bt - t], [cx, H, cz])];
   for (let x = l + 60; x < r; x += 130) roof.push(box('#c98f5c', [12, 18, bt - t], [x, H - 12, cz], undefined, 2));
@@ -276,7 +278,7 @@ function indoors({ bounds: b }) {
   group.add(new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
   front.add(plain(wall(r - l, [cx, bt], 180)));
   group.add(front);
-  return { group, front };
+  return { group, front, rear };
 }
 
 export const surroundings = (stage) => (stage.id === 'gym' ? indoors(stage) : outdoors(stage));

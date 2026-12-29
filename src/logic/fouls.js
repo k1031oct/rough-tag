@@ -4,7 +4,9 @@ import { FOULS, TERRAIN, TUNE } from './config.js';
 import { angleDiff, clamp, dist, norm, pathClear, resolveCollision, sightClear, wallClear } from './geometry.js';
 import { addInfamy, witness } from './referee.js';
 import { canHurl, hurl, takeHold } from './seize.js';
+import { lob, canLob } from './sideline.js';
 import { award } from './tricks.js';
+import { nearTrinket, pickUp, pitch } from './trinkets.js';
 
 export const getOni = (world) => world.actors.find((a) => a.role === 'oni');
 // 地中にいる間は、触れることも触れられることもない
@@ -31,21 +33,31 @@ function nearest(a, list, range, reach) {
   return best;
 }
 
-// slot: 'special'（キャラ固有）、'taunt'（あおり）と 'seize'（掴む。掴んでいる間は投げる）はだれでもいつでも、共通犯則の種類のどれか。使えないものは null
-export function slotKind(a, slot) {
+// slot: 'special'（キャラ固有）、'taunt'（あおり）と 'seize' はだれでもいつでも、共通犯則の種類のどれか。使えないものは null
+// 'seize' は「掴む・拾う → もう一度で投げる」。掴める相手が正面にいなければ、足元の小物を拾う（pickup だけは反則ではない）
+// 場外（role が out）では 'lob' だけが使える
+export function slotKind(world, a, slot) {
+  if (a.role === 'out') return slot === 'lob' ? slot : null;
   if (slot === 'taunt') return slot;
-  if (slot === 'seize') return a.seizing ? 'hurl' : slot;
+  if (slot === 'seize') {
+    if (a.seizing) return 'hurl';
+    if (a.holding) return 'pitch';
+    return nearTrinket(world, a) && (a.cooldown.seize > 0 || !seizeTarget(world, a)) ? 'pickup' : slot;
+  }
   if (slot !== 'special') return a.loadout[a.role]?.includes(slot) ? slot : null;
   const kind = CHARACTERS[a.id].signature;
   return kind === 'double' && a.again > 0 ? 'slide2' : kind;
 }
 
 export function canFoul(world, a, slot) {
-  const kind = slotKind(a, slot);
-  if (!kind || world.phase !== 'play' || a.role === 'out' || a.lock || a.motion) return false;
+  const kind = slotKind(world, a, slot);
+  if (!kind || world.phase !== 'play' || a.lock || a.motion) return false;
+  if (kind === 'pickup') return true;
   if (a.seizing && kind !== 'hurl') return false; // 両手がふさがっている
   const f = FOULS[kind];
   if (kind === 'hurl') return a.stamina >= f.stamina && canHurl(a);
+  if (kind === 'pitch') return a.stamina >= f.stamina;
+  if (kind === 'lob' && !canLob(a)) return false;
   if (a.stamina < f.stamina || (kind !== 'slide2' && a.cooldown[slot] > 0)) return false;
   if (kind === 'kick') return kickable(world, a) !== null;
   if (kind === 'trap') return world.traps.filter((t) => t.owner === a.id).length < f.max;
@@ -54,10 +66,11 @@ export function canFoul(world, a, slot) {
 
 export function useFoul(world, a, slot) {
   if (!canFoul(world, a, slot)) return false;
-  const kind = slotKind(a, slot);
+  const kind = slotKind(world, a, slot);
+  if (kind === 'pickup') return pickUp(world, a);
   a.stamina -= FOULS[kind].stamina;
   if (kind === 'slide2') a.again = 0;
-  else if (kind !== 'hurl') a.cooldown[slot] = FOULS[kind].cooldown;
+  else if (kind !== 'hurl' && kind !== 'pitch') a.cooldown[slot] = FOULS[kind].cooldown;
   const foul = { kind: kind === 'double' ? 'slide' : kind, by: a.id, hit: false, seen: false, done: false, credited: false };
   a.gesture = { kind: foul.kind, left: TUNE.gestureTime };
   world.events.push({ type: 'foul', kind: foul.kind, id: a.id });
@@ -102,6 +115,15 @@ export function instant(world, a, foul) {
 export function disable(world, target, kind, left) {
   stopMotion(world, target);
   target.lock = { kind, left };
+}
+
+// 物が当たって、一瞬よろける。つかみ合いの最中・倒れている・起き上がった直後の相手には効かない
+// （投げ物で、捕獲を止めたり、起き上がれないようにしたりはできない）
+export function stagger(world, target, foul, time) {
+  if (target.lock || !vulnerable(target)) return false;
+  disable(world, target, 'stiff', time);
+  succeed(world, foul, target);
+  return true;
 }
 
 export function stopMotion(world, a) {
@@ -168,6 +190,8 @@ const START = {
     instant(world, a, foul);
   },
   hurl,
+  pitch,
+  lob,
   taunt(world, a, foul) {
     const target = tauntTarget(world, a);
     if (target) a.face = toward(a, target);

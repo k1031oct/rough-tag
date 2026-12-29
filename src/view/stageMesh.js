@@ -412,6 +412,7 @@ export function createStage(stage) {
   return {
     group,
     front: around.front,
+    rear: around.rear,
     sky: around.sky,
     rail: around.rail,
     obstacles,

@@ -9,6 +9,8 @@ import { createReferee, stepInfamy, stepReferee } from './referee.js';
 import { collide, disable, getOni, level, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
 import { grab, stepGrab } from './grab.js';
 import { shielded, stepSeize } from './seize.js';
+import { sendOut, stepLobs, stepSideline } from './sideline.js';
+import { stepTrinkets } from './trinkets.js';
 import { creditTrickCatch, stepTricks } from './tricks.js';
 import { jump, ledgeAhead, stepStage, stepTerrain, surfaceAt } from './terrain.js';
 import { aiInput, createBrain } from './ai.js';
@@ -16,6 +18,7 @@ import { aiInput, createBrain } from './ai.js';
 export const STEP = 1 / 60;
 const FOOTING = { bush: TERRAIN.bushSpeed, pond: TERRAIN.pondSpeed, sandbox: TERRAIN.sandSpeed }; // 場所ごとの足の速さ
 // 入力。jump と press は押した瞬間だけ true（press はどのボタンでもよい。あがきに使う）
+// aim と skip は場外だけ：狙う向き { x, y } と、残り時間を見ずにラウンドを終える操作
 const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null, emote: false };
 
 // mode: 'run'（にげろ：鬼は交代制） / 'oni'（おに：プレイヤーが鬼。捕まった相手は抜ける）
@@ -37,14 +40,14 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
     const grudge = isPlayer ? null : grudges[id] ?? null;
     // 使える共通犯則。AIの鬼はロケットダッシュとわなを必ず持ち、残りの1つは毎回変わる
     const loadout = isPlayer
-      ? { runner: RUNNER_KIT, oni: [ONI_FOULS.includes(common) ? common : 'rocket'] }
-      : { runner: [...RUNNER_KIT, 'kick'], oni: ['rocket', 'trap', pick(ONI_FOULS.slice(2))] };
+      ? { out: ['lob'], runner: RUNNER_KIT, oni: [ONI_FOULS.includes(common) ? common : 'rocket'] }
+      : { out: ['lob'], runner: [...RUNNER_KIT, 'kick'], oni: ['rocket', 'trap', pick(ONI_FOULS.slice(2))] };
     return {
       id, x, y, isPlayer, loadout, grudge,
       perks: isPlayer ? { ...NO_PERKS, ...perks } : NO_PERKS,
       emote: 0, // あおり以外のエモートの残り時間（ルールには影響しない）
       nextGrudge: null,
-      role: id === firstOniId ? 'oni' : 'runner', // runner / oni / out（おにモードで捕まった）
+      role: id === firstOniId ? 'oni' : 'runner', // runner / oni / out（捕まって場外にいる。sideline.js）
       face: { x: 1, y: 0 },
       z: surfaceAt(stage, x, y).z, vz: 0, air: false, climbing: false, // 足元の高さと、縦の動き
       top: 0, // 宙に浮いてからの最高点
@@ -64,6 +67,8 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       seizing: null, // 掴んでいる相手（seize.js）
       toss: null, // 殴られた・投げられた勢いの残り { by, foul, left }
       ride: 0, snared: 0, perched: 0, trial: null, trickWait: {}, // ギミック技の判定用（tricks.js）
+      bare: false, holding: null, downed: false, // 自分の小物が落ちている / 手に持っている小物の持ち主 / 倒れている（trinkets.js）
+      lobs: 0, heckled: 0, // 場外から投げられる残り / 次の投げ込みが効くまで（sideline.js）
       motion: null, // 犯則による移動 { kind, dir, left, speed, foul }
       gesture: null, // 犯則のしぐさ { kind, left }（表示用）
       again: 0, // 二段スライディングの2回目を出せる残り時間
@@ -81,13 +86,17 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
   const first = actors.find((a) => a.role === 'oni');
   for (const a of actors) a.face = a === first ? { x: 0, y: 1 } : norm(first.x - a.x, first.y - a.y);
   const world = {
-    mode, rng, actors, playerId, firstOniId,
+    mode, rng, actors,
+    dice: createRng((seed ^ 0x5bd1e995) >>> 0), // 小物と場外用。rng と分けて、ほかの動きの抽選を変えない
+    playerId, firstOniId,
     stage: { ...stage, obstacles: [...stage.obstacles] }, // 蹴った玉が障害物として増減する
     lastOniId: null,
     noTagBack: 0,
     grab: null, // つかみ合いの最中 { oniId, preyId, t, at, width }
     referee: createReferee(stage),
     traps: [], clouds: [], decoys: [], props: [],
+    trinkets: [], lobs: [], lobGap: 0,
+    fallen: null, // プレイヤーが捕まった時点の成績（にげろモード）。ラウンドの残りは場外から続く
     nextId: 0,
     phase: 'countdown', // countdown → play → over
     countdown: TUNE.countdown,
@@ -121,23 +130,30 @@ export function step(world, playerInput = IDLE, dt = STEP) {
   stepStage(world);
   stepReferee(world, dt);
   for (const a of world.actors) {
-    if (a.role === 'out') continue;
     tickTimers(a, dt);
+    if (a.role === 'out') {
+      stepSideline(world, a, playerInput, dt);
+      if (a.isPlayer && world.fallen && playerInput.skip) finish(world);
+      if (world.phase === 'over') return;
+      continue;
+    }
     act(world, a, a.brain ? aiInput(world, a, dt) : playerInput, dt);
     if (world.phase === 'over') return;
   }
   if (world.phase !== 'play') return;
   stepThings(world, dt);
+  stepLobs(world, dt);
   stepSeize(world, playerInput.press, dt);
   stepGrab(world, playerInput.press, dt);
   if (world.phase === 'play' && !world.grab) tag(world);
   if (world.phase === 'play') stepTricks(world, dt);
+  if (world.phase === 'play') stepTrinkets(world, dt);
   if (world.phase === 'play' && world.timeLeft <= 0) finish(world, world.mode === 'oni' ? 'timeup' : 'escaped');
 }
 
 function tickTimers(a, dt) {
   stepInfamy(a, dt);
-  for (const k of ['guard', 'again', 'blind', 'wobble', 'lureGuard']) a[k] = Math.max(0, a[k] - dt);
+  for (const k of ['guard', 'again', 'blind', 'wobble', 'lureGuard', 'heckled']) a[k] = Math.max(0, a[k] - dt);
   for (const k in a.cooldown) a.cooldown[k] = Math.max(0, a.cooldown[k] - dt);
   if (a.gesture && (a.gesture.left -= dt) <= 0) a.gesture = null;
   if (a.lured && (a.lured.left -= dt) <= 0) a.lured = null;
@@ -226,15 +242,15 @@ function tag(world) {
 function capture(world, oni, a) {
   creditTrickCatch(world, oni, a);
   a.caughtAt ??= SPEC.roundTime - world.timeLeft;
-  world.events.push({ type: 'tag', id: a.id, by: oni.id });
-  if (a.id === world.playerId) {
-    finish(world, 'caught');
+  world.events.push({ type: 'tag', id: a.id, by: oni.id, x: a.x, y: a.y, z: a.z });
+  if (a.id === world.playerId) { // 成績はここで決まる。鬼は交代せず、残り時間は4体で続く
+    world.fallen = summary(world, 'caught');
+    sendOut(world, a);
+    world.events.push({ type: 'fallen', id: a.id });
     return;
   }
   if (world.mode === 'oni') {
-    disable(world, a, 'out', 0);
-    a.lock = null;
-    a.role = 'out';
+    sendOut(world, a);
     if (!world.actors.some((o) => o.role === 'runner')) finish(world, 'sweep');
     return;
   }
@@ -247,11 +263,11 @@ function capture(world, oni, a) {
   world.noTagBack = TUNE.noTagBack + a.lock.left;
 }
 
-function finish(world, outcome) {
+// ラウンドの成績
+function summary(world, outcome) {
   const player = getPlayer(world);
   const runners = world.actors.filter((a) => a.id !== world.firstOniId);
-  world.phase = 'over';
-  world.result = {
+  return {
     mode: world.mode, outcome,
     // 最初の逃走者5体のうち、プレイヤーより長く捕まらずにいる数 + 1
     rank: outcome === 'caught' ? 1 + runners.filter((a) => a !== player && a.caughtAt === null).length : 1,
@@ -259,8 +275,16 @@ function finish(world, outcome) {
     caught: runners.filter((a) => a.caughtAt !== null).length,
     survived: SPEC.roundTime - world.timeLeft,
     timeLeft: world.timeLeft,
-    grudges: Object.fromEntries(world.actors.filter((a) => a.nextGrudge).map((a) => [a.id, a.nextGrudge])),
     ...player.stats,
   };
-  world.events.push({ type: 'over', outcome });
+}
+
+// 場外に出たあとのことは、成績に響かない（次のラウンドへのうらみだけは、最後まで見る）
+function finish(world, outcome) {
+  world.phase = 'over';
+  world.result = {
+    ...(world.fallen ?? summary(world, outcome)),
+    grudges: Object.fromEntries(world.actors.filter((a) => a.nextGrudge).map((a) => [a.id, a.nextGrudge])),
+  };
+  world.events.push({ type: 'over', outcome: world.result.outcome });
 }

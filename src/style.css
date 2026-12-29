@@ -223,6 +223,10 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .act.seize { right: 94px; bottom: 164px; background-color: rgba(194, 106, 28, .9); }
 .act.emote { right: 18px; bottom: 178px; width: 52px; height: 52px; font-size: 22px; background-color: rgba(43, 34, 51, .7); }
 .act.wait { opacity: .4; background-image: linear-gradient(rgba(20, 14, 26, .75) var(--wait, 0%), transparent 0); }
+.act.skip { display: none; right: 14px; bottom: 14px; background-color: rgba(43, 34, 51, .8); font-size: 14px; }
+.outside .act:not(.foul0, .skip) { display: none; }
+.outside .act.skip { display: block; }
+.outside .act.foul0 { width: 84px; height: 84px; }
 @media (max-height: 620px) {
   .sheet header { padding: 6px 16px; }
   .sheet header .go { height: 42px; }

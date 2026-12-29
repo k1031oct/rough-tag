@@ -192,7 +192,7 @@ function build(id, s, extra) {
   const head = joint(body, [0, HEAD_Y, 0], [ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])], s.head?.gloss?.());
   torso.scale.set(...SQUASH.torso);
   head.scale.set(...SQUASH.head);
-  if (extra.length) joint(head, [0, 0, 0], null, extra);
+  const worn = extra.length ? joint(head, [0, 0, 0], null, extra) : null; // アクセサリー。落としている間は隠す
   const foot = () => [ball(s.foot, [6, 4.8, 8.4], [0, -3.4, 2.4])];
   const legs = [1, -1].map((k) => joint(body, [k * 6.6, 5.4, 0], foot()));
   const arm = () => [pill(s.body, 4.6, 8, [0, -5.5, 0]), ball(s.paw, [5, 4.8, 5], [0, -11.5, 0.6])];
@@ -254,5 +254,5 @@ function build(id, s, extra) {
   for (let i = 0; i < 4; i++) stars.add(new THREE.Mesh(starGeometry(5.4), starMat));
   root.add(stars);
 
-  return { id, root, pose, body, head, legs, arms, ears, tail, cape, urchin, build: s.build ?? [1, 1, 1], limb: SQUASH.limb, spin: 0, setMood, get mood() { return mood; }, glove, horns, stars, earSpread: s.ears?.spread ?? 0, wings: Boolean(s.wing), setLens, yaw: 0, stride: 0, speed: 0, lag: 0, t: Math.random() * 9, last: null };
+  return { id, root, pose, body, head, legs, arms, ears, tail, cape, urchin, build: s.build ?? [1, 1, 1], limb: SQUASH.limb, worn, spin: 0, setMood, get mood() { return mood; }, glove, horns, stars, earSpread: s.ears?.spread ?? 0, wings: Boolean(s.wing), setLens, yaw: 0, stride: 0, speed: 0, lag: 0, t: Math.random() * 9, last: null };
 }

@@ -4,6 +4,7 @@ const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special', KeyF: 'taunt', KeyG: 'seize', KeyR: 'emote',
+  Enter: 'skip', // 場外で、残り時間を見ずに次へ進む
   // マウスを使わないとき（右手は矢印キー）
   KeyZ: 'foul0', KeyX: 'foul1', KeyC: 'lookL', KeyV: 'lookR',
 };
@@ -159,7 +160,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
       const act = ACTS.find((k) => pressed.has(k)) ?? null;
       const out = {
-        x, y, act, dash: held.has('dash'), jump: pressed.has('jump') || pressed.has('hop'), emote: pressed.has('emote'),
+        x, y, act, dash: held.has('dash'), jump: pressed.has('jump') || pressed.has('hop'), emote: pressed.has('emote'), skip: pressed.has('skip'),
         press: act !== null || pressed.has('dash') || pressed.has('jump'),
       };
       pressed.clear();
