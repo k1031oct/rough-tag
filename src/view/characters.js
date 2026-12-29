@@ -154,20 +154,27 @@ const HEAD_Y = 31;
 const SQUASH = { head: [1.24, 1.02, 1.12], torso: [1.02, 0.78, 1], limb: 0.8 };
 const SOFT = 0.2; // 色に混ぜる乳白色の割合
 
-// 毛の房を植える密度と、部位ごとの毛の流れ（REPORT.md の Q51・Q53。試作なので、ピョコだけ）。口元と足先には植えない
-const FUZZ = { pyoko: { density: 0.22, ears: [0, 0.6, 0], tail: [0, 0, -0.6] } };
+// 毛の房（shapes.js の tufts）を植えるキャラと、部位ごとの毛の流れ。口元と足先には植えない。針のハリキと、羽のクロエ・ホー先生にはない
+// tail が null のしっぽには植えない
+const FUZZ_DENSITY = 0.22;
+const FUZZ = {
+  pyoko: { ears: [0, 0.6, 0], tail: [0, 0, -0.6] },
+  dogu: { tail: null },
+  tanukeru: { ears: [0, 0.6, 0], tail: [0, 0.6, -0.6] },
+  puko: { ears: [0, 0.6, 0], tail: [0, 0.6, -0.3] },
+};
 
 // 球の正面に沿う、表情の画像を貼る面
 function patch([rx, ry, rz], phi, top, bottom) {
   return new THREE.SphereGeometry(1, 20, 14, Math.PI / 2 - phi, phi * 2, top, bottom - top).scale(rx, ry, rz);
 }
 
-// look: 着せ替え { skin, accessory }（cosmetics.js） / fur: 輪郭に毛の房を植える（試作。FUZZ にあるキャラだけ）
-export function createCharacter(id, look, { fur = false } = {}) {
+// look: 着せ替え { skin, accessory }（cosmetics.js）
+export function createCharacter(id, look) {
   const skin = skinOf(id, look);
   const base = LOOKS[id];
   const extra = accessoryParts(id, look);
-  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra, fur ? FUZZ[id] : null), base.soft ?? SOFT);
+  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra, FUZZ[id]), base.soft ?? SOFT);
 }
 
 function build(id, s, extra, furry) {
@@ -190,7 +197,7 @@ function build(id, s, extra, furry) {
       g.add(m);
     }
     if (furry && hair && coated?.length) {
-      const m = new THREE.Mesh(tufts(coated, furry.density, hair.comb, hair.keep), hairs);
+      const m = new THREE.Mesh(tufts(coated, FUZZ_DENSITY, hair.comb, hair.keep), hairs);
       m.receiveShadow = true; // 影は落とさない（体の影と見分けがつかない）
       g.add(m);
       fringe.push(m);
@@ -219,7 +226,7 @@ function build(id, s, extra, furry) {
   const urchin = s.urchin && joint(pose, [0, 27, 0], null, spines([0, 0, 0], 23, 19, 46, () => true));
   if (urchin) urchin.visible = false;
   const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k), { comb: furry?.ears })) : [];
-  const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.(), { comb: furry?.tail });
+  const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.(), furry?.tail === null ? null : { comb: furry?.tail });
   const cape = s.cape && joint(body, [s.cape.at[0], 20, s.cape.at[2]], null, s.cape.gloss());
 
   // 表情：目と口の画像を差し替える

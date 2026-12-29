@@ -112,7 +112,7 @@ export function leafy(color, [rx, ry, rz], at, n = 90, size = 7, seg = 12) {
   return [shade(ball(color, [rx * 0.96, ry * 0.96, rz * 0.96], at, undefined, seg), () => 0.72), g];
 }
 
-// 毛の房：部品の表面に、短い毛の房（三角形2つ）をまばらに植える。REPORT.md の Q51 の試作
+// 毛の房：部品の表面に、短い毛の房（三角形2つ）をまばらに植える
 // どの頂点も根元に置き、毛先への広がりは materials.js の tuft が、輪郭に来た房だけ描くときに付ける
 // density: 表面の広さ1あたりの房の数 / comb: 毛の流れる向き / keep: 植える場所を選ぶ
 export function tufts(parts, density, comb = [0, -1, 0], keep = () => true) {

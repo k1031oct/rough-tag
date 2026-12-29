@@ -27,7 +27,7 @@ const SLY_TIME = 1.1; // 犯則の瞬間から悪い顔を続ける時間
 const FEAR = 135; // 鬼がこれより近いと怯える
 const EYE_HEIGHT = 34;
 
-export function createRenderer({ view, hud: hudCanvas, stage, quality: forced, fur = false }) {
+export function createRenderer({ view, hud: hudCanvas, stage, quality: forced }) {
   const gl = new THREE.WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' });
   gl.toneMapping = THREE.NeutralToneMapping;
   gl.shadowMap.enabled = true;
@@ -37,7 +37,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced, f
 
   // 画質：重い端末では実測のコマ時間を見て段階的に下げる
   const quality = { level: 0 };
-  // 0: すべて / 1: 解像度と影の細かさを下げる / 2: 影・映り込み・細かい凹凸・草をやめる（足元の丸い影は残る）
+  // 0: すべて / 1: 輪郭の毛をなくし、解像度と影の細かさを下げる / 2: 影・映り込み・細かい凹凸・草をやめる（足元の丸い影は残る）
   function setQuality(level) {
     quality.level = level;
     light.setLevel(level);
@@ -79,7 +79,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced, f
   const lookKey = (id) => `${looks[id]?.skin}/${looks[id]?.accessory}`;
   const actor = (id, model = id) => {
     if (!cast.has(id)) {
-      const ch = createCharacter(model, looks[model], { fur });
+      const ch = createCharacter(model, looks[model]);
       trim(ch);
       Object.assign(ch, { model, key: lookKey(model) });
       cast.set(id, ch);

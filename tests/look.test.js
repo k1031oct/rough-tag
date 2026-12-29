@@ -56,7 +56,7 @@ test('画質：3段階を保ち、最低では影・映り込み・細かい凹�
   for (const id of STAGE_IDS) assert.match(mesh, new RegExp(`FLOOR = .*${id}: \\['`));
 });
 
-test('毛の房（試作）：値は有限で、密度どおりの数を表面に植える。根元に畳んであるので、影には出ない', () => {
+test('毛の房：値は有限で、密度どおりの数を表面に植える。根元に畳んであるので、影には出ない', () => {
   const g = tufts([ball('#ffffff', [18, 16, 16])], 0.13);
   const count = g.attributes.position.count / 6; // 1房は三角形2つ
   assert.ok(Math.abs(count / (4 * Math.PI * 16.6 ** 2 * 0.13) - 1) < 0.08, `${count}房`);
@@ -68,12 +68,11 @@ test('毛の房（試作）：値は有限で、密度どおりの数を表面�
   }
 });
 
-test('毛の房（試作）：?fur=1 のときのピョコだけに植え、最高画質でだけ見せる', () => {
-  const [chars, renderer, main] = ['../src/view/characters.js', '../src/view/renderer.js', '../src/main.js'].map(read);
-  assert.match(chars, /const FUZZ = \{ pyoko: \{[^}]*\} \};/);
-  assert.match(chars, /fur \? FUZZ\[id\] : null/);
+test('毛の房：毛のある4体だけに植え、最高画質でだけ見せる', () => {
+  const [chars, renderer] = ['../src/view/characters.js', '../src/view/renderer.js'].map(read);
+  const list = chars.match(/const FUZZ = \{\n([\s\S]*?)\n\};/)[1];
+  assert.deepEqual([...list.matchAll(/^  (\w+):/gm)].map((m) => m[1]), ['pyoko', 'dogu', 'tanukeru', 'puko']);
   assert.match(renderer, /m\.visible = quality\.level === 0/);
-  assert.match(main, /fur: params\.get\('fur'\) === '1'/);
   assert.match(chars, /foot\(\), null, null\)/, '足先には植えない');
   assert.match(chars, /\{ keep: clear \}/, '口元には植えない');
 });
