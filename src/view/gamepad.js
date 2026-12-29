@@ -8,6 +8,14 @@ export const PLAY = {
   [PAD.LB]: ['taunt'], [PAD.RB]: ['special'], [PAD.LT]: ['dash'], [PAD.RT]: ['seize'],
   [PAD.VIEW]: ['emote', 'skip'],
 };
+// メニューだけの割り当て。遊んでいる間の PLAY とは、画面（main.js の state）で使い分ける。
+// page: ショップ・シーズン・カスタマイズの間を移る / part: いまの画面の中の分類を移る。数は進む向き
+export const FLIP = { [PAD.LB]: ['page', -1], [PAD.RB]: ['page', 1], [PAD.LT]: ['part', -1], [PAD.RT]: ['part', 1] };
+// 並びの中の隣。端まで行くと反対の端へ回る。いまの位置が並びにないときは、進む向きの端から始める
+export const beside = (list, now, by) => {
+  const i = list.indexOf(now);
+  return i < 0 ? list.at(by > 0 ? 0 : -1) : list[(i + by + list.length) % list.length];
+};
 // 画面の札に出すボタンの名前
 export const PAD_KEY = { foul0: 'X', foul1: 'B', foul2: 'Y', special: 'RB', taunt: 'LB', seize: 'RT', lob: 'X' };
 

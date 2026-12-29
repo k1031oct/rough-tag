@@ -5,12 +5,12 @@ import { createWorld, getPlayer, step, STEP } from './logic/world.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
-import { PAD, PLAY, createPad } from './view/gamepad.js';
+import { FLIP, PAD, PLAY, beside, createPad } from './view/gamepad.js';
 import { device, foulState, keysOf, slotsOf } from './view/hud.js';
 import { SFX, sceneSong, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { createSlow } from './view/jelly.js';
-import { requestAdBreak } from './view/platform.js';
+import { quitApp, requestAdBreak } from './view/platform.js';
 import { ACCESSORIES, SKINS, accessoryOf, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
 import { REWARD, payout } from './meta/economy.js';
 import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, offer, perksOf } from './meta/shop.js';
@@ -50,7 +50,7 @@ try {
   throw e;
 }
 
-// 画面の流れ：title（⇄ shop / season / custom（互いにも行き来できる）/ settings）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ shop / season / custom（互いにも行き来できる）/ settings / bye）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -547,13 +547,18 @@ function showFinal() {
 }
 
 const back = {
-  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => showTitle('#toSeason'), custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
+  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => showTitle('#toSeason'), custom: () => showTitle('#dress'), settings: () => showTitle('#config'), bye: () => showTitle('#leave'),
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
 $('#toShop').onclick = () => { unlockAudio(); PAGES.shop(); };
 $('#toSeason').onclick = () => { unlockAudio(); PAGES.season(); };
 $('#dress').onclick = () => { unlockAudio(); PAGES.custom(); };
 $('#config').onclick = () => { unlockAudio(); showSettings(); };
+$('#leave').onclick = () => {
+  renderer.showHero(lastChar(), { title: true, calm: true });
+  show('bye'); // 閉じられなかったときは、この画面が残る
+  quitApp();
+};
 for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showStages(); };
 for (const b of $$('.back')) b.onclick = () => back[state]();
 $('#go').onclick = go;
@@ -614,6 +619,30 @@ function setPad(on) {
   if (state === 'ready') fillHints();
 }
 for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => setPad(false), true);
+// 画面の中の分類を隣へ移す。分類のない画面では何も起きない
+const PARTS = {
+  shop(by) { // 棚。移った先の品物をすぐ選べるよう、一覧の中を選んでおく
+    shelf = beside(Object.keys(SHELVES), shelf, by);
+    goodId = null;
+    $('#shop .list').scrollTop = 0;
+    showShop();
+  },
+  season: (by) => beside($$('#track button'), $('#track [aria-pressed=true]'), by).click(), // 報酬の段階
+  custom(by) { // 色・アクセサリー・キャラ
+    const groups = ['skins', 'accessories', 'who'];
+    const next = beside(groups, groups.find((g) => $(`#${g}`).contains(document.activeElement)), by);
+    $(`#${next} [aria-pressed=true]`).focus();
+  },
+  settings(by) { // あそびかたの、操作・コントローラー・ルール
+    const tab = beside($$('#guides button'), $('#guides [aria-pressed=true]'), by);
+    tab.click();
+    tab.focus();
+  },
+};
+function flip([what, by]) {
+  if (what === 'part') PARTS[state]?.(by);
+  else if (state in PAGES) PAGES[beside(Object.keys(PAGES), state, by)]();
+}
 function readPad(dt) {
   const p = pad.poll(dt, document.hasFocus());
   if (p.used) setPad(true);
@@ -626,11 +655,13 @@ function readPad(dt) {
   }
   if (portrait.matches) return;
   if (hits.size) unlockAudio();
+  const turn = [...hits].find((i) => i in FLIP);
   if (hits.has(PAD.A)) {
     const b = document.activeElement;
     if (b?.closest(`#${state}`)) b.click();
     else moveFocus([0, 1]); // どこも選んでいなければ、最初のボタンを選ぶ
   } else if (hits.has(PAD.B) || (hits.has(PAD.MENU) && state === 'pause')) cancel();
+  else if (turn !== undefined) flip(FLIP[turn]);
   else if (p.dir) moveFocus(p.dir);
   if (p.turn.y) for (const box of $$(`#${state} :is(.side, .list)`)) box.scrollTop += p.turn.y * 700 * dt; // 右スティックで一覧を送る
 }

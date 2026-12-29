@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { PAD, PAD_KEY, PLAY, createPad } from '../src/view/gamepad.js';
+import { FLIP, PAD, PAD_KEY, PLAY, beside, createPad } from '../src/view/gamepad.js';
 
 // 標準配置のコントローラーのふりをする
 function fake({ index = 0, mapping = 'standard' } = {}) {
@@ -114,13 +114,34 @@ test('コントローラー：すべての操作に、重ならないボタン�
     [['foul0'], ['foul1'], ['dash'], ['jump'], ['foul2', 'special'], ['seize'], ['taunt', 'emote']]);
 });
 
+test('コントローラー：メニューでは LB・RB で画面、LT・RT で分類が切り替わり、遊ぶ間の割り当ては変わらない', () => {
+  const four = [PAD.LB, PAD.RB, PAD.LT, PAD.RT];
+  assert.deepEqual(four.map((i) => FLIP[i]), [['page', -1], ['page', 1], ['part', -1], ['part', 1]]);
+  assert.equal(Object.keys(FLIP).length, 4); // 決定・もどると重ならない
+  assert.deepEqual(four.map((i) => PLAY[i]), [['taunt'], ['special'], ['dash'], ['seize']]);
+  const table = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8').match(/<div id="guidePad"[\s\S]*?<\/table>/)[0];
+  for (const [key, what, sony] of [['padPage', 'page', ['L1', 'R1']], ['padPart', 'part', ['L2', 'R2']]]) {
+    const row = table.match(new RegExp(`data-t="${key}"></th>(.*?)</tr>`))[1];
+    const keys = [...row.matchAll(/<kbd>(.*?)<\/kbd>/g)].map((m) => m[1]);
+    assert.deepEqual(keys.slice(0, 2).map((k) => FLIP[PAD[k]]), [[what, -1], [what, 1]]);
+    assert.deepEqual(keys.slice(2), sony);
+  }
+});
+
+test('コントローラー：切り替えは隣へ1つずつで、端まで行くと反対の端へ回る', () => {
+  const list = ['a', 'b', 'c'];
+  assert.deepEqual(list.map((x) => beside(list, x, 1)), ['b', 'c', 'a']);
+  assert.deepEqual(list.map((x) => beside(list, x, -1)), ['c', 'a', 'b']);
+  assert.deepEqual([beside(list, undefined, 1), beside(list, undefined, -1)], ['a', 'c']);
+});
+
 test('コントローラー：案内の文言が日英ともそろっている', async () => {
   const old = globalThis.location;
   try {
     for (const lang of ['ja', 'en']) {
       globalThis.location = { search: `?lang=${lang}` };
       const { T } = await import(`../src/view/strings.js?pad-${lang}`);
-      for (const k of ['gamepad', 'padMove', 'padLook', 'padMenu']) assert.ok(T[k], `${lang}: ${k}`);
+      for (const k of ['gamepad', 'padMove', 'padLook', 'padMenu', 'padPage', 'padPart']) assert.ok(T[k], `${lang}: ${k}`);
       for (const k of ['struggleHow', 'mashHow', 'lookHint', 'sideHow']) for (const d of ['keys', 'pad']) assert.ok(T[k][d], `${lang}: ${k}.${d}`);
     }
   } finally {

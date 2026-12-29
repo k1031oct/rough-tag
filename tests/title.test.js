@@ -1,5 +1,6 @@
 // タイトル画面の段取り（全員の位置と仕草）とロゴ
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createCamera } from '../src/view/camera.js';
@@ -68,6 +69,23 @@ test('タイトル：画面の形が変わっても、止まっている全員�
       });
     }
   }
+});
+
+test('タイトル：「ゲームをおわる」は普通のボタンで、終了画面にはお礼と、もどるボタンがある', async () => {
+  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+  const section = (id) => html.split(`<section id="${id}"`)[1].split('</section>')[0];
+  assert.match(section('title'), /<button id="leave" class="go" data-t="leave">/);
+  assert.match(section('bye'), /data-t="bye"[\s\S]*data-t="byeNote"[\s\S]*<button class="go main back"/);
+  const { quitApp } = await import('../src/view/platform.js');
+  const old = globalThis.window;
+  let closed = 0;
+  globalThis.window = { close() { closed++; } };
+  try {
+    quitApp();
+  } finally {
+    globalThis.window = old;
+  }
+  assert.equal(closed, 1);
 });
 
 test('ロゴ：日英の題名の文字がすべてそろい、座標は有限', async () => {

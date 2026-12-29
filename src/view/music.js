@@ -35,8 +35,8 @@ export const SONGS = {
   },
 };
 
-// 画面 → 曲。一時停止中は止める（null）。ラウンドの合間は、メニューの曲でひと息つく
-const SCENES = { play: 'play', pause: null, final: 'result' };
+// 画面 → 曲。一時停止中と終了画面では止める（null）。ラウンドの合間は、メニューの曲でひと息つく
+const SCENES = { play: 'play', pause: null, bye: null, final: 'result' };
 export const songFor = (state) => (state in SCENES ? SCENES[state] : 'menu');
 
 const BAR = 8;

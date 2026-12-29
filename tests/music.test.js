@@ -46,6 +46,7 @@ test('BGM：画面ごとに曲が決まり、プレイ中が一番速く、結�
   assert.equal(songFor('play'), 'play');
   assert.equal(songFor('final'), 'result');
   assert.equal(songFor('pause'), null);
+  assert.equal(songFor('bye'), null);
   assert.ok(SONGS.play.bpm > SONGS.menu.bpm && SONGS.menu.bpm > SONGS.result.bpm);
 });
 

@@ -10,7 +10,7 @@ button { border-radius: 0; font: inherit; color: inherit; border: 0; cursor: poi
 button:focus-visible, .pad button:focus { outline: 3px solid #ffe14d; outline-offset: 3px; } /* マウスの後にコントローラーへ持ち替えても、選択位置が見える */
 
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 14px; overflow: auto; text-align: center; background: rgba(43, 34, 51, .72); }
-[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=shop] #shop, [data-state=season] #season, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=nogl] #nogl { display: flex; }
+[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=shop] #shop, [data-state=season] #season, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=bye] #bye, [data-state=nogl] #nogl { display: flex; }
 [hidden] { display: none !important; }
 /* 面は背景色の違いで分ける。角は落とさず、枠線は使わない（黄色の枠は、キーボードで選んでいる場所の印だけ） */
 h2 { font-size: clamp(24px, 7vmin, 48px); line-height: 1.1; font-weight: 900; }
@@ -55,24 +55,26 @@ h3 { font-size: 14px; opacity: .75; }
 #toSeason { background: #2f7a4c; transform: rotate(1.5deg); }
 #dress { background: #2b7690; transform: rotate(-1deg); }
 #title #start { height: clamp(56px, 16vh, 120px); font-size: clamp(28px, 8.4vh, 62px); font-weight: 900; }
-#title #config { position: absolute; right: max(3vw, 14px); bottom: max(3vh, 10px); width: auto; padding: 0 20px; height: 44px; font-size: 15px; }
+#title :is(#config, #leave) { position: absolute; right: max(3vw, 14px); bottom: max(3vh, 10px); width: auto; padding: 0 20px; height: 44px; font-size: 15px; }
 /* タイトルのボタンは、水に浮かぶようにゆっくり漂う。漂うのは translate、傾きと浮き上がりは transform で、互いに邪魔しない
    指しているものは止まって浮き上がり（押しやすさのため）、浮いた分だけ下へ当たりを広げて、縁でちらつかせない */
-#title :is(nav .go, #config, #plate) { position: relative; animation: float 5.2s ease-in-out infinite; box-shadow: 0 16px 12px -9px rgba(43, 20, 50, .5); }
-#title :is(#config, #plate) { position: absolute; }
+#title :is(nav .go, #config, #leave, #plate) { position: relative; animation: float 5.2s ease-in-out infinite; box-shadow: 0 16px 12px -9px rgba(43, 20, 50, .5); }
+#title :is(#config, #leave, #plate) { position: absolute; }
+#title #leave { right: calc(max(3vw, 14px) + 118px); padding: 0 14px; }
 #toShop { animation-duration: 4.6s !important; animation-delay: -1.2s !important; }
 #toSeason { animation-duration: 5.4s !important; animation-delay: -3.1s !important; }
 #dress { animation-duration: 4.9s !important; animation-delay: -2.2s !important; }
 #config { animation-duration: 5.8s !important; animation-delay: -.8s !important; }
+#leave { animation-duration: 5s !important; animation-delay: -2.7s !important; }
 #plate { animation-duration: 6.4s !important; animation-delay: -4s !important; transition: transform .16s ease-out; }
 @keyframes float { 0%, 100% { translate: 0 2px; } 50% { translate: 0 -3px; } }
-#title :is(nav .go, #config, #plate):is(:hover, :focus-visible) { box-shadow: 0 24px 16px -12px rgba(43, 20, 50, .42); }
-#title :is(nav .go, #config, #plate):hover { animation-play-state: paused; }
-#title :is(nav .go, #config):is(:hover, :focus-visible) { transform: translateY(-5px) scale(1.04) rotate(-1deg); }
+#title :is(nav .go, #config, #leave, #plate):is(:hover, :focus-visible) { box-shadow: 0 24px 16px -12px rgba(43, 20, 50, .42); }
+#title :is(nav .go, #config, #leave, #plate):hover { animation-play-state: paused; }
+#title :is(nav .go, #config, #leave):is(:hover, :focus-visible) { transform: translateY(-5px) scale(1.04) rotate(-1deg); }
 #title #plate:is(:hover, :focus-visible) { transform: translateY(-4px); }
-#title :is(nav .go, #config, #plate):hover::after { content: ''; position: absolute; inset: 0 0 -9px; }
-#title :is(nav .go, #config, #plate):active { transform: translateY(1px); box-shadow: 0 9px 7px -6px rgba(43, 20, 50, .55); }
-@media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg, #title :is(nav .go, #config, #plate) { animation: none !important; } }
+#title :is(nav .go, #config, #leave, #plate):hover::after { content: ''; position: absolute; inset: 0 0 -9px; }
+#title :is(nav .go, #config, #leave, #plate):active { transform: translateY(1px); box-shadow: 0 9px 7px -6px rgba(43, 20, 50, .55); }
+@media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg, #title :is(nav .go, #config, #leave, #plate) { animation: none !important; } }
 
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 4px; width: 100%; }
 .pick { background: #54456a; padding: 4px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
@@ -298,6 +300,12 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 #pause > * { rotate: -2deg; }
 #pause h2 { background: #2b2233; padding: 8px 40px 12px; font-size: clamp(34px, 11vmin, 84px); }
 #pause .go { width: 340px; height: 72px; font-size: 26px; font-weight: 900; }
+/* 終了画面：一時停止と同じ形 */
+#bye { background: rgba(43, 34, 51, .6); }
+#bye > * { rotate: -2deg; }
+#bye :is(h2, p) { background: #2b2233; }
+#bye h2 { padding: 8px 40px 12px; font-size: clamp(26px, 8vmin, 64px); }
+#bye p { padding: 6px 20px 8px; font-size: clamp(14px, 3.4vmin, 22px); font-weight: 700; }
 #pauseBtn { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 56px; width: 44px; height: 44px; background: rgba(43, 34, 51, .7); font-weight: 800; display: none; }
 #touch { display: none; }
 .touch[data-state=play] #touch, .touch[data-state=play] #pauseBtn { display: block; }
