@@ -31,7 +31,8 @@ export function tinted(map, build, soft = 0) {
   }
 }
 
-const dye = (color) => new THREE.Color(tint?.[color] ?? color).lerp(MILK, milk);
+// THREE.Color を直接渡すと、乳白色を混ぜない（目や口の黒い線を、灰色にしないため）
+export const dye = (color) => (color.isColor ? color.clone() : new THREE.Color(tint?.[color] ?? color).lerp(MILK, milk));
 
 // 箱：面ごとに、真正面から模様を当てる（薄い板でも模様が伸びない）
 function planarUv(g) {
