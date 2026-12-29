@@ -1,4 +1,4 @@
-// マウス・キーボード・タッチを、ロジックが受け取る { x, y, dash, jump, press, emote } と、押された犯則ボタン act にまとめる。
+// マウス・キーボード・タッチ・コントローラーを、ロジックが受け取る { x, y, dash, jump, press, emote } と、押された犯則ボタン act にまとめる。
 // カメラの回転（マウスの移動、C / V、画面の空いた所をなぞる）は、移動とは別に look で渡す。
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
@@ -21,6 +21,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
   const pressed = new Set();
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
   const drag = { id: null, x: 0, angle: 0 };
+  const pad = { x: 0, y: 0, turn: 0, dash: false }; // コントローラーの、いまの状態（main.js が毎コマ渡す）
   let enabled = false;
 
   function down(k) {
@@ -136,6 +137,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
     pressed.clear();
     drag.id = null;
     drag.angle = 0;
+    Object.assign(pad, { x: 0, y: 0, turn: 0, dash: false });
     endStick();
   }
   const ACTS = ['special', 'foul0', 'foul1', 'foul2', 'seize', 'taunt'];
@@ -146,10 +148,16 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
       if (on) lock();
       else if (locked()) document.exitPointerLock();
     },
+    // コントローラーの1コマ分。acts: 押された瞬間の操作名、dash: ダッシュのボタンが押されているか
+    pad({ move, turn, dash }, acts) {
+      if (!enabled) return;
+      for (const k of acts) pressed.add(k);
+      Object.assign(pad, move, { turn: turn.x, dash: dash && (pad.dash || acts.includes('dash')) }); // キーと同じで、遊び始めてから押した分だけ効く
+    },
     // この1コマで回す角度（正の値で右を向く）
     look(dt) {
       const keys = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0);
-      const angle = keys * LOOK_SPEED * dt + drag.angle;
+      const angle = Math.max(-1, Math.min(1, keys + pad.turn)) * LOOK_SPEED * dt + drag.angle;
       drag.angle = 0;
       return angle;
     },
@@ -158,9 +166,10 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
       let x = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
       let y = (held.has('down') ? 1 : 0) - (held.has('up') ? 1 : 0);
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
+      else if (!x && !y) ({ x, y } = pad);
       const act = ACTS.find((k) => pressed.has(k)) ?? null;
       const out = {
-        x, y, act, dash: held.has('dash'), jump: pressed.has('jump') || pressed.has('hop'), emote: pressed.has('emote'), skip: pressed.has('skip'),
+        x, y, act, dash: held.has('dash') || pad.dash, jump: pressed.has('jump') || pressed.has('hop'), emote: pressed.has('emote'), skip: pressed.has('skip'),
         press: act !== null || pressed.has('dash') || pressed.has('jump'),
       };
       pressed.clear();

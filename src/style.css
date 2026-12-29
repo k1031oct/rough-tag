@@ -7,7 +7,7 @@ main::after { content: ''; position: fixed; inset: 0; pointer-events: none; back
 [data-state=play] main::after { opacity: .45; }
 main canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 button { border-radius: 0; font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
-button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 3px; }
+button:focus-visible, .pad button:focus { outline: 3px solid #ffe14d; outline-offset: 3px; } /* マウスの後にコントローラーへ持ち替えても、選択位置が見える */
 
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 14px; overflow: auto; text-align: center; background: rgba(43, 34, 51, .72); }
 [data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=shop] #shop, [data-state=season] #season, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=nogl] #nogl { display: flex; }
@@ -162,7 +162,8 @@ h3 { font-size: 14px; opacity: .75; }
 .keys i { font-style: normal; }
 .touchNote { display: none; }
 .touch .touchNote { display: block; }
-.touch #settings .keys { display: none; }
+.touch #guideKeys .keys { display: none; }
+#guidePad td { white-space: nowrap; }
 kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding: 1px 7px; }
 
 /* ホームの名札：手前のキャラの名前・性格・得意な反則。押すと次のキャラに替わる。--own はキャラの色 */

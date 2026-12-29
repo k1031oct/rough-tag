@@ -5,7 +5,8 @@ import { createWorld, getPlayer, step, STEP } from './logic/world.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
-import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
+import { PAD, PLAY, createPad } from './view/gamepad.js';
+import { device, foulState, keysOf, slotsOf } from './view/hud.js';
 import { SFX, sceneSong, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { createSlow } from './view/jelly.js';
@@ -36,6 +37,7 @@ $('#logo').setAttribute('aria-label', T.title);
 
 const params = new URLSearchParams(location.search);
 const input = createInput($('#touch'), $('main'), () => { if (state === 'play') show('pause'); });
+const pad = createPad();
 let world = createWorld({ seed: 5 }); // 最初のラウンドが始まるまでの仮の場
 let renderer;
 try {
@@ -60,6 +62,7 @@ function show(next, focus) {
   state = next;
   document.body.dataset.state = next;
   input.enable(next === 'play');
+  pad.settle();
   sceneSong(next);
   const screen = $(`#${next}`);
   if (!screen) return;
@@ -358,9 +361,10 @@ function showSettings() {
     url.searchParams.set('lang', lang);
     location.replace(url);
   });
-  const guide = (rules) => { $('#guideKeys').hidden = rules; $('#guideRules').hidden = !rules; };
-  guide(false);
-  fill('#guides', [[false, T.controls], [true, T.rules]], false, guide);
+  const guide = (id) => { for (const e of ['guideKeys', 'guidePad', 'guideRules']) $(`#${e}`).hidden = e !== id; };
+  const first = device() === 'pad' ? 'guidePad' : 'guideKeys';
+  guide(first);
+  fill('#guides', [['guideKeys', T.controls], ['guidePad', T.gamepad], ['guideRules', T.rules]], first, guide);
   show('settings', $('#volumes [aria-pressed=true]'));
 }
 
@@ -442,6 +446,15 @@ const summary = (r) => [
 
 const keyName = (keys) => keys.map((k) => T.mouse[k] ?? k).join(' / ');
 
+// 始める前の案内。使っている操作の種類に合わせる（途中で持ち替えたら書き直す）
+function fillHints() {
+  $('#lookHint').textContent = match.results.length ? '' : T.lookHint[device()];
+  for (const [i, k] of $$('#fouls kbd').entries()) {
+    k.hidden = device() === 'touch';
+    k.textContent = keyName(keysOf(i < RUNNER_KIT.length ? 'common' : 'special', i));
+  }
+}
+
 // ラウンドの合間：前のラウンドの結果、次の鬼、共通犯則の選択
 function showReady() {
   const prev = match.results.at(-1);
@@ -474,7 +487,7 @@ function showReady() {
     const list = pick ? ONI_FOULS : [...RUNNER_KIT, CHARACTERS[match.playerId].signature];
     $('#fouls').replaceChildren(...list.map((kind, i) => {
       const card = el(pick ? 'button' : 'div', { className: 'card foul' },
-        el('b', {}, ...(pick || touch ? [] : [el('kbd', { textContent: keyName(KEYS[i] ?? SPECIAL_KEY) })]), foulName(kind)), el('span', { textContent: foulNote(kind) }),
+        el('b', {}, ...(pick ? [] : [el('kbd')]), foulName(kind)), el('span', { textContent: foulNote(kind) }),
         el('em', { textContent: T.cost(FOULS[kind].stamina, FOULS[kind].infamy) }));
       if (!pick) return card;
       card.dataset.foul = kind;
@@ -486,7 +499,7 @@ function showReady() {
       return card;
     }));
   }
-  $('#lookHint').textContent = prev ? '' : T.lookHint[touch ? 'touch' : 'keys'];
+  fillHints();
   $('#ready .back').textContent = prev ? T.quit : T.back;
   show('ready', $('#go'));
   stand(match.playerId, { act, stage: STAGES[match.stageId] });
@@ -586,11 +599,41 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     moveFocus(ARROWS[e.code]);
   }
-  if (e.code !== 'Escape' && e.code !== 'KeyP') return;
+  if (e.code === 'Escape' || (e.code === 'KeyP' && (state === 'play' || state === 'pause'))) cancel();
+});
+function cancel() {
   if (state === 'play') show('pause');
   else if (state === 'pause') show('play');
-  else if (e.code === 'Escape') back[state]?.();
-});
+  else back[state]?.();
+}
+
+// コントローラー。併用できるよう、画面の案内だけを最後に使った物に合わせる
+function setPad(on) {
+  if (document.body.classList.contains('pad') === on) return;
+  document.body.classList.toggle('pad', on);
+  if (state === 'ready') fillHints();
+}
+for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => setPad(false), true);
+function readPad(dt) {
+  const p = pad.poll(dt, document.hasFocus());
+  if (p.used) setPad(true);
+  const { hits } = p;
+  if (state === 'play') {
+    // 使っている最中に切れたら（電池切れなど）、ウィンドウを離れたときと同じく一時停止する
+    if (hits.has(PAD.MENU) || (p.lost && device() === 'pad')) show('pause');
+    else input.pad(p, [...hits].flatMap((i) => PLAY[i] ?? []));
+    return;
+  }
+  if (portrait.matches) return;
+  if (hits.size) unlockAudio();
+  if (hits.has(PAD.A)) {
+    const b = document.activeElement;
+    if (b?.closest(`#${state}`)) b.click();
+    else moveFocus([0, 1]); // どこも選んでいなければ、最初のボタンを選ぶ
+  } else if (hits.has(PAD.B) || (hits.has(PAD.MENU) && state === 'pause')) cancel();
+  else if (p.dir) moveFocus(p.dir);
+  if (p.turn.y) for (const box of $$(`#${state} :is(.side, .list)`)) box.scrollTop += p.turn.y * 700 * dt; // 右スティックで一覧を送る
+}
 // 曲は、どこを押しても（キーでも）最初の操作から始める
 for (const type of ['pointerup', 'keydown']) addEventListener(type, unlockAudio, true);
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
@@ -648,8 +691,9 @@ const slow = createSlow(); // 自分が殴った・殴られた瞬間だけ、�
 function frame(now) {
   const raw = (now - last) / 1000;
   const real = Math.min(0.1, raw);
-  const dt = state === 'play' ? real * slow.scale(real) : real;
   last = now;
+  readPad(real);
+  const dt = state === 'play' ? real * slow.scale(real) : real;
   if (state === 'play') {
     renderer.turn(input.look(real));
     owed += dt;

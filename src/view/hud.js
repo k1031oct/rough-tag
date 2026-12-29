@@ -5,6 +5,7 @@ import { concealed, covered } from '../logic/terrain.js';
 import { lobKind } from '../logic/sideline.js';
 import { slotKind, canFoul, seizeTarget, tauntTarget } from '../logic/fouls.js';
 import { holderOf } from '../logic/seize.js';
+import { PAD_KEY } from './gamepad.js';
 import { T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
@@ -15,6 +16,9 @@ export const KEYS = [['L', 'Z'], ['R', 'X'], ['Q']];
 export const SPECIAL_KEY = ['E'];
 export const TAUNT_KEY = ['F'];
 export const SEIZE_KEY = ['G'];
+// いま使っている操作の種類：コントローラー / タッチ / キーボードとマウス。最後に使った物に合わせて、画面の案内を変える
+export const device = () => (['pad', 'touch'].find((c) => document.body.classList.contains(c)) ?? 'keys');
+export const keysOf = (slot, i = 0) => (device() === 'pad' ? [PAD_KEY[slot === 'special' ? slot : `foul${i}`]] : slot === 'special' ? SPECIAL_KEY : KEYS[i]);
 
 // ボタンの並び：共通犯則（最大3つ）と固有犯則
 export const slotsOf = (me) => (me.role === 'out' ? ['lob'] : [...(me.loadout[me.role] ?? []), 'special']);
@@ -125,7 +129,7 @@ export function createHud(canvas) {
     const now = Math.min(1, g.t / STRUGGLE.time);
     block(x + now * w - 4, y - 9, 8, 42, '#ffe14d');
     text(T.struggle, W / 2, y - 32, 30, '#ffe14d');
-    text(T.struggleHow[touch ? 'touch' : 'keys'], W / 2, y + 48, 16, '#fff');
+    text(T.struggleHow[device()], W / 2, y + 48, 16, '#fff');
   }
 
   // 掴まれている：連打すると早く抜けられる
@@ -135,7 +139,7 @@ export function createHud(canvas) {
     block(x - 5, y - 5, w + 10, 26, INK);
     block(x, y, w * Math.max(0, Math.min(1, left / FOULS.seize.hold)), 16, '#ff9c5a');
     text(T.mash, W / 2, y - 30, 30, '#ffe14d');
-    text(T.mashHow[touch ? 'touch' : 'keys'], W / 2, y + 42, 16, '#fff');
+    text(T.mashHow[device()], W / 2, y + 42, 16, '#fff');
   }
 
   // 画面下の技：大きなキーの札と、その下の名前だけ。待ち時間は、札が下から色づいて分かる
@@ -282,16 +286,17 @@ export function createHud(canvas) {
       const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 70, 15, '#fff');
       if (me.role === 'out') {
-        if (!touch) chip(W / 2, KEYS[0], world, me, 'lob');
+        if (!touch) chip(W / 2, keysOf('lob'), world, me, 'lob');
         text(`${T.lobs[lobKind(me)]}　${T.lobsLeft(me.lobs)}`, W / 2, H - 92, 18, me.lobs ? '#ffe9a8' : '#b9b2c2');
-        if (!touch) text(T.sideHow, W / 2, H - 116, 14, '#fff');
+        if (!touch) text(T.sideHow[device()], W / 2, H - 116, 14, '#fff');
       } else if (!touch) {
         const slots = slotsOf(me);
+        const pad = device() === 'pad';
         const gap = Math.min(126, (W - 40) / (slots.length + 2));
         const left = W / 2 - ((slots.length + 1) * gap) / 2;
-        slots.forEach((slot, i) => chip(left + i * gap, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
-        chip(left + slots.length * gap, TAUNT_KEY, world, me, 'taunt', tauntTarget(world, me) !== null); // 相手に届く距離なら光る
-        chip(left + (slots.length + 1) * gap, SEIZE_KEY, world, me, 'seize', me.seizing !== null || me.holding !== null || slotKind(world, me, 'seize') === 'pickup' || seizeTarget(world, me) !== null);
+        slots.forEach((slot, i) => chip(left + i * gap, keysOf(slot, i), world, me, slot));
+        chip(left + slots.length * gap, pad ? [PAD_KEY.taunt] : TAUNT_KEY, world, me, 'taunt', tauntTarget(world, me) !== null); // 相手に届く距離なら光る
+        chip(left + (slots.length + 1) * gap, pad ? [PAD_KEY.seize] : SEIZE_KEY, world, me, 'seize', me.seizing !== null || me.holding !== null || slotKind(world, me, 'seize') === 'pickup' || seizeTarget(world, me) !== null);
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {
