@@ -177,9 +177,10 @@ function outdoors(stage) {
 
   // 柵。手前側は低くして場内を隠さない
   const p = [];
-  const post = (x, z, h) => p.push(box('#b98055', [6, h, 6], [x, h / 2, z], undefined, 1.5), ball('#d9a273', [3.4, 2.4, 3.4], [x, h, z], undefined, 8));
+  const near = []; // 手前の柵。タイトル画面では隠す
+  const post = (x, z, h, to = p) => to.push(box('#b98055', [6, h, 6], [x, h / 2, z], undefined, 1.5), ball('#d9a273', [3.4, 2.4, 3.4], [x, h, z], undefined, 8));
   const [l, r, t, bt] = [b.x - 5, b.x + b.w + 5, b.y - 5, b.y + b.h + 5];
-  for (let i = 0; i <= 24; i++) { post(l + ((r - l) * i) / 24, t, 26); post(l + ((r - l) * i) / 24, bt, 13); }
+  for (let i = 0; i <= 24; i++) { post(l + ((r - l) * i) / 24, t, 26); post(l + ((r - l) * i) / 24, bt, 13, near); }
   for (let i = 1; i < 12; i++) { post(l, t + ((bt - t) * i) / 12, 22); post(r, t + ((bt - t) * i) / 12, 22); }
   const cx = (l + r) / 2;
   const cz = (t + bt) / 2;
@@ -187,7 +188,9 @@ function outdoors(stage) {
     p.push(box('#cf9767', [r - l, 4, 2.5], [cx, y, t], undefined, 1));
     for (const x of [l, r]) p.push(box('#cf9767', [2.5, 4, bt - t], [x, y * 0.85, cz], undefined, 1));
   }
-  p.push(box('#cf9767', [r - l, 4, 2.5], [cx, 8, bt], undefined, 1));
+  near.push(box('#cf9767', [r - l, 4, 2.5], [cx, 8, bt], undefined, 1));
+  const rail = solid(merge(near), matte());
+  group.add(rail);
 
   BACKDROP[stage.id](p, cx, t);
   group.add(solid(merge(p), matte()));
@@ -232,7 +235,7 @@ function outdoors(stage) {
   const dome = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false }));
   dome.position.set(cx, 0, cz);
   group.add(dome);
-  return { group, front };
+  return { group, front, sky: dome.material, rail };
 }
 
 // 体育館の中。壁と天井で囲み、空は見えない

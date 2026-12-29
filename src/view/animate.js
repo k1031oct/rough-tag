@@ -22,6 +22,7 @@ function ghost(ch, on) {
 }
 
 // face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out|win|lose|emerge
+// glare: にらむ（タイトル画面）
 // idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
 export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal' }, dt) {
@@ -81,6 +82,8 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     own.lose(p, { t });
   } else if (own && act === 'win') {
     own.win(p, { t });
+  } else if (act === 'glare') { // 悪だくみ：背中を丸めて、上目づかいでにらむ
+    Object.assign(p, { lean: 0.2, headX: 0.04, headZ: sin(t * 3) * 0.05, bob: 0, roll: 0, armX: [-0.75, -0.75], armZ: -0.12 + sin(t * 9) * 0.06, squash: 0.95 + sin(t * 9) * 0.015 });
   } else if (act === 'emerge') { // 土の中から、両手を上げて飛び出す
     const k = min(1, ch.since / 0.5);
     Object.assign(p, { lift: sin(k * PI) * 34, bob: 0, roll: 0, lean: -0.1, headX: -0.3, spin: k * PI * 2, armX: [-0.3, -0.3], armZ: 2.2, legX: [0.4, -0.4], squash: 1.16 - k * 0.16 });

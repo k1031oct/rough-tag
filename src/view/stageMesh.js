@@ -412,6 +412,8 @@ export function createStage(stage) {
   return {
     group,
     front: around.front,
+    sky: around.sky,
+    rail: around.rail,
     obstacles,
     // カメラとプレイヤーの間に入った障害物を透かす。ほかのキャラが隠れている分は透かさない
     // world: 遊んでいる最中だけ渡す

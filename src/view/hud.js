@@ -175,6 +175,24 @@ export function createHud(canvas) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
     },
+    // 集中線：画面の外から at（0〜1の座標）へ向かう、とがった線。k: 強さ 0〜1
+    rays(k, at, time) {
+      const [x, y] = [at.x * W, at.y * H];
+      const far = Math.hypot(W, H);
+      const step = Math.floor(time * 12); // コマ送りのように、ときどき形を変える
+      const rough = (i) => { const v = Math.sin(i * 127.1 + step * 31.7) * 43758.5; return v - Math.floor(v); };
+      for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * Math.PI * 2 + rough(i) * 0.07;
+        const near = 1.25 - k * (0.3 + rough(i + 99) * 0.2); // 中心から線の先までの距離（楕円）
+        const wide = 0.008 + rough(i + 7) * 0.02;
+        c.fillStyle = i % 5 ? INK : '#d8343f';
+        c.beginPath();
+        c.moveTo(x + Math.cos(a) * near * W * 0.5, y + Math.sin(a) * near * H * 0.62);
+        c.lineTo(x + Math.cos(a - wide) * far, y + Math.sin(a - wide) * far);
+        c.lineTo(x + Math.cos(a + wide) * far, y + Math.sin(a + wide) * far);
+        c.fill();
+      }
+    },
     clear() {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, canvas.width, canvas.height);

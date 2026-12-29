@@ -27,14 +27,20 @@ h3 { font-size: 14px; opacity: .75; }
 .side h3 { margin-top: 6px; }
 #volumes { grid-template-columns: repeat(4, 1fr); }
 .side p { font-size: 13px; opacity: .8; }
-#title .side { width: 42%; padding: 0 max(7%, 12vh) 0 max(5vw, 24px); gap: 0; }
-h1 { font-family: 'Arial Black', 'Hiragino Kaku Gothic StdN', 'Hiragino Sans', 'BIZ UDPGothic', 'Yu Gothic UI', Meiryo, sans-serif; font-weight: 900; line-height: 1; display: flex; flex-direction: column; align-items: flex-start; }
-h1 span { font-size: min(7vw, 17vh); letter-spacing: -.04em; white-space: nowrap; }
-h1 span:first-child { font-size: min(3.6vw, 9vh); letter-spacing: 0; background: #ffe14d; color: #2b2233; padding: .06em .3em .14em; margin-bottom: .16em; }
-h1 small { font-size: min(1.5vw, 3.6vh); letter-spacing: .16em; opacity: .6; margin-top: .7em; }
-#title .catch { font-size: clamp(14px, min(1.9vw, 4.6vh), 26px); font-weight: 700; opacity: 1; margin: 3.5vh 0 5vh; }
-#title nav { display: flex; flex-direction: column; gap: 8px; }
-#title .go { height: clamp(44px, 11vh, 72px); font-size: clamp(17px, 4vh, 26px); }
+/* タイトル：3Dの校庭を画面いっぱいに見せ、ロゴと導線だけを重ねる */
+.front { position: absolute; left: max(3.4vw, 18px); top: 0; height: 100%; width: min(47vw, 92vh); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+#logo { width: 100%; rotate: -4deg; margin-left: -1vw; }
+#logo svg { display: block; width: 100%; height: auto; max-height: 47vh; overflow: visible; }
+#logo .sly, .sly #logo .calm { visibility: hidden; }
+.sly #logo .sly { visibility: visible; }
+.ch { transform-box: fill-box; transform-origin: center; animation: slam .34s cubic-bezier(.2, 1.5, .5, 1) calc(var(--i) * .06s + .1s) backwards; }
+@keyframes slam { from { transform: scale(2.6) rotate(14deg); opacity: 0; } }
+.sly #logo svg { animation: rattle .16s linear 3; }
+@keyframes rattle { 25% { transform: translate(-5px, 3px) rotate(-1deg); } 75% { transform: translate(5px, -3px) rotate(1deg); } }
+#title .catch { position: relative; font-size: clamp(14px, min(1.9vw, 4.2vh), 26px); font-weight: 800; background: #2b2233; padding: .3em .8em .35em; margin: 1.6vh 0 3vh; }
+#title nav { display: flex; flex-direction: column; gap: 8px; width: min(100%, 48vh, 340px); min-width: 210px; }
+#title .go { width: 100%; text-align: left; height: clamp(44px, 9.6vh, 68px); font-size: clamp(17px, 3.8vh, 26px); }
+@media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg { animation: none; } }
 
 #who { position: absolute; right: 0; bottom: 10px; width: 50%; display: flex; justify-content: center; gap: 4px; }
 .who { width: 52px; height: 52px; padding: 0; background: #2b2233; }
@@ -184,6 +190,8 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .card.stage b { font-size: 18px; margin-top: 5px; }
   .card.stage span { font-size: 12px; }
   #stages .card { padding-bottom: 7px; }
+  #title nav { gap: 5px; }
+  #title .catch { margin: 1vh 0 2vh; }
   #plate { padding: 6px 32px 7px 14px; border-left-width: 7px; gap: 0; }
 }
 

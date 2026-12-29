@@ -11,6 +11,7 @@ import { PERSONA } from './view/persona.js';
 import { requestAdBreak } from './view/platform.js';
 import { ACCESSORIES, SKINS, cleanLook, randomLook } from './view/cosmetics.js';
 import { record, remember, save } from './view/save.js';
+import { logoSvg } from './view/logo.js';
 import { drawStageMap } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
@@ -26,7 +27,8 @@ document.documentElement.lang = LANG;
 document.title = `${T.title} / ${T.subtitle}`;
 document.body.classList.toggle('touch', touch);
 for (const e of $$('[data-t]')) e.textContent = T[e.dataset.t];
-$('#logo').append(...T.title.split(' ').map((w) => el('span', { textContent: w })), el('small', { textContent: T.subtitle }));
+$('#logo').innerHTML = logoSvg(T.title.split(' '));
+$('#logo').setAttribute('aria-label', T.title);
 
 const params = new URLSearchParams(location.search);
 const input = createInput($('#touch'), $('main'), () => { if (state === 'play') show('pause'); });
@@ -123,16 +125,17 @@ $('#plate').onclick = () => {
   unlockAudio();
   remember({ lastChar: CHARACTER_IDS[(CHARACTER_IDS.indexOf(lastChar()) + 1) % CHARACTER_IDS.length] });
   fillPlate();
-  renderer.showHero(lastChar());
+  renderer.showHero(lastChar(), { title: true });
   renderer.cheer();
 };
 function showTitle(from = '#start') {
-  renderer.showHero(lastChar());
+  renderer.showHero(lastChar(), { title: true });
   fillPlate();
   show('title', $(from));
 }
 
 function showSettings() {
+  renderer.showHero(lastChar(), { title: true, calm: true });
   const fill = (box, list, now, choose) => $(box).replaceChildren(...list.map(([value, name]) => {
     const b = el('button', { className: 'pick', textContent: name });
     b.setAttribute('aria-pressed', value === now);
@@ -420,6 +423,7 @@ function frame(now) {
   if (inField) syncControls();
   else $('#game').classList.remove('blind');
   renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);
+  document.body.classList.toggle('sly', state === 'title' && renderer.sly);
   requestAnimationFrame(frame);
 }
 dress(menuLooks());

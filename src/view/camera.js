@@ -72,5 +72,22 @@ export function createCamera(bounds) {
     camera.lookAt(cx, tall * 0.41, z);
     camera.updateMatrixWorld();
   }
-  return { camera, resize, follow, turn: (angle) => { yaw += angle; }, reset, home, heading: () => yaw };
+  // タイトル画面：全員を画面の右寄りに収め、ゆっくり左右へ流れながら奥行きを見せる
+  // push: 寄る強さ 0〜1 / shake: 揺れ 0〜1 / drift: 流れる位置 -1〜1
+  function title(x, z, { push = 0, shake = 0, drift = 0 } = {}) {
+    const fov = 30;
+    lens(fov);
+    const narrow = Math.min(1, Math.max(0, 1.7 - camera.aspect) / 0.3); // 横が狭いほど導線の幅が目立つ
+    const tall = Math.max(166, (312 + narrow * 40) / camera.aspect); // 全員が入るまで引く
+    const distance = (tall / (2 * Math.tan((fov * Math.PI) / 360))) * (1 - push * 0.1);
+    const right = 0.18 + narrow * 0.03;
+    const cx = x - tall * camera.aspect * right * (1 - push * 0.1) - push * 7;
+    const jolt = shake * shake * 5;
+    camera.position.set(cx + drift * 20 + Math.sin(shake * 40) * jolt, 80 - push * 16 + Math.cos(shake * 33) * jolt, z + distance);
+    camera.lookAt(cx, 64 - push * 3, z);
+    camera.rotateZ(push * -0.045);
+    camera.updateMatrixWorld();
+    return distance;
+  }
+  return { camera, resize, follow, title, turn: (angle) => { yaw += angle; }, reset, home, heading: () => yaw };
 }

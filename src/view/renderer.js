@@ -14,6 +14,7 @@ import { createHud } from './hud.js';
 import { FLAIR, PERSONA } from './persona.js';
 import { createProps } from './props.js';
 import { createStage } from './stageMesh.js';
+import { AWAY, CLEARED, HERO, LOOP, START, beat, impact, titleCast } from './titleScene.js';
 import { T, foulName } from './strings.js';
 
 const BENCH = 58; // 捕まったキャラが座る間隔
@@ -39,7 +40,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   }
 
   // 主光（影あり）を強く、空からの光を弱くして明暗差を付け、反対側から寒色の光で輪郭を起こす
-  scene.add(new THREE.HemisphereLight('#dcecff', '#d0a070', 1.7));
+  const ambient = new THREE.HemisphereLight('#dcecff', '#d0a070', 1.7);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight('#fff0d2', 3.1);
   const back = new THREE.DirectionalLight('#a9c8ff', 1.1);
   back.position.set(500, 300, -600);
@@ -304,11 +306,56 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const SCENE = 3.4; // 奥の殴り合いの周期（秒）
   const JAB = 7; // 手前のキャラがパンチを見せる周期（秒）
   let hero = 'pyoko';
+  let onTitle = false; // タイトル（と設定）では全員集合の場面、ほかのメニューでは手前に1体
+  let quiet = false; // 設定を読んでいる間は、悪だくみの場面を飛ばす
   let dressing = false; // カスタマイズ画面では、ゆっくり回して全身を見せる
   let clock = 0;
   let cheer = 0;
+  // 悪だくみの間だけ、背景を赤黒く沈めて、手前のキャラを浮かび上がらせる
+  const calmMedia = matchMedia('(prefers-reduced-motion: reduce)');
+  const DAY = { fog: new THREE.Color('#cfe8ec'), back: new THREE.Color('#a9c8ff'), sky: new THREE.Color('#ffffff') };
+  const DUSK = { fog: new THREE.Color('#4a0f33'), back: new THREE.Color('#ff3b52'), sky: new THREE.Color('#6b1238') };
+  let gloom = 0;
+  function setGloom(k) {
+    if (k === gloom) return;
+    gloom = k;
+    scene.fog.color.lerpColors(DAY.fog, DUSK.fog, k);
+    back.color.lerpColors(DAY.back, DUSK.back, k);
+    back.intensity = 1.1 + k * 2.4;
+    sun.intensity = 3.1 - k * 0.7;
+    ambient.intensity = 1.7 - k * 0.7;
+    ground.sky?.color.lerpColors(DAY.sky, DUSK.sky, k);
+  }
+  function poseTitle(dt) {
+    for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
+    const was = clock;
+    clock += dt;
+    if (quiet && clock % LOOP > AWAY) clock = 0;
+    cheer = Math.max(0, cheer - dt);
+    const now = beat(clock);
+    const still = calmMedia.matches;
+    const drift = still ? 0 : Math.sin(clock * 0.35);
+    const all = titleCast(clock, { camera: HERO.x - 40 });
+    [hero, ...CHARACTER_IDS.filter((id) => id !== hero), 'hoo'].forEach((id, i) => {
+      animate(actor(id), i === 0 && cheer > 0 ? { ...all[0], act: 'win', punch: 0, mood: 'happy' } : all[i], dt);
+      if (dt > 0 && all[i].dashing && Math.random() < 0.3) effects.dust(all[i].x, all[i].y, 1, 0.4);
+    });
+    const at = impact(was, clock);
+    if (at) effects.burst(at.x, at.y);
+    if (dt > 0 && !still && Math.random() < 0.05) effects.splash(HERO.x - 200 + Math.random() * 400, HERO.y - 60 - Math.random() * 160, 'leaf', 1);
+    ground.front.visible = false;
+    setGloom(now.bad);
+    const distance = eye.title(HERO.x, HERO.y - 24, { push: still ? 0 : now.bad, shake: still ? 0 : now.hit, drift });
+    // 手前の4体は霞まず、その奥から沈む
+    scene.fog.near = 900 * ((distance + 48) / 900) ** now.bad;
+    scene.fog.far = 9000 * ((distance + 540) / 9000) ** now.bad;
+  }
   function poseHome(dt) {
     props.hide();
+    if (onTitle) {
+      poseTitle(dt);
+      return;
+    }
     if (scenePose) {
       for (const [id, ch] of cast) ch.root.visible = id === hero;
       const [x, y] = sceneStage.show;
@@ -382,6 +429,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (overlay) watchSpeed(raw);
     cone.group.visible = meRing.visible = oniRing.visible = overlay;
     useStage(overlay ? world.stage : sceneStage);
+    const titled = onTitle && !overlay;
+    for (const { o, group: g } of ground.obstacles) if (CLEARED.has(o.kind)) g.visible = !titled;
+    if (ground.rail) ground.rail.visible = !titled;
+    if (!titled) {
+      setGloom(0);
+      scene.fog.near = 900;
+    }
     if (overlay) {
       for (const [id, ch] of cast) if (!id.startsWith('decoy')) ch.root.visible = true;
       const me = poseAll(world, dt);
@@ -401,6 +455,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     floats = floats.filter((f) => (f.age += dt) < f.life);
     for (const [id, q] of bubbles) if ((q.left -= dt) <= 0) bubbles.delete(id);
     if (banner) banner.left -= dt;
+    if (titled && gloom > 0) hud.rays(gloom, project(hero, 40), calmMedia.matches ? 0 : clock);
     if (overlay) hud.draw(world, project, bearing, { floats, bubbles, banner });
   }
 
@@ -434,10 +489,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   return {
     render, react, portrait, dress,
     // ホーム画面で手前に映すキャラ
-    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD } = {}) {
-      if (hero !== id || dressing !== turning) clock = 0;
-      [hero, dressing, scenePose, sceneStage] = [id, turning, act, at];
+    // title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
+    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false } = {}) {
+      if (title !== onTitle || (!title && (hero !== id || dressing !== turning))) clock = title ? START : 0;
+      [hero, dressing, scenePose, sceneStage, onTitle, quiet] = [id, turning, act, at, title, calm];
     },
+    // 悪だくみの最中か（ロゴの顔を合わせるため）
+    get sly() { return onTitle && beat(clock).bad > 0.5; },
     cheer() { cheer = 1.2; },
     heading: eye.heading,
     turn: eye.turn,
@@ -450,6 +508,6 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       fakes = []; floats = []; bubbles = new Map(); banner = null; effects.reset(); props.reset(); actor('decoy0', 'tanukeru').root.visible = false;
     },
     info: () => ({ level: quality.level, calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures }),
-    debug: { cast, camera, scene, TUNE },
+    debug: { cast, camera, scene, TUNE, seek: (t) => { clock = t; } },
   };
 }
