@@ -8,6 +8,7 @@ const BACK = 262; // プレイヤーからの距離
 const HEIGHT = 122;
 const AHEAD = 92; // 注視点をプレイヤーの前方へずらす量
 const BODY = { w: 112, h: 122, mid: 49 }; // 窓に収める広さと、その真ん中の高さ（耳や帽子の先まで入る）
+const RIGHT = { x: 0.46, y: 0, w: 0.54, h: 1 }; // 窓の指定がないとき
 const MARGIN = 62; // 柵の外へ出てよい距離
 
 export function createCamera(bounds) {
@@ -61,16 +62,15 @@ export function createCamera(bounds) {
     snap = true;
   }
 
-  // ホーム画面：低い位置から校庭を見わたし、(x, z) のキャラを画面の右寄りに大きく映す
-  // size: 画面の高さに入る長さ。大きいほど引く
-  // box: 画面の中の窓 { x, y, w, h }（0〜1）。渡すと、窓の真ん中にキャラの全身を収める
-  function home(x, z, size = 124, box = null) {
+  // メニュー：低い位置から、(x, z) のキャラの全身を窓いっぱいに収める
+  // box: 画面の中の窓 { x, y, w, h }（0〜1）
+  function home(x, z, box = RIGHT) {
     const fov = 27;
     lens(fov);
-    const tall = box ? Math.max(BODY.h / box.h, BODY.w / (box.w * camera.aspect)) : Math.max(size, 176 / camera.aspect);
+    const tall = Math.max(BODY.h / box.h, BODY.w / (box.w * camera.aspect));
     const distance = tall / (2 * Math.tan((fov * Math.PI) / 360));
-    const cx = x - tall * camera.aspect * (box ? box.x + box.w / 2 - 0.5 : 0.24);
-    const cy = box ? BODY.mid + tall * (box.y + box.h / 2 - 0.5) : tall * 0.41;
+    const cx = x - tall * camera.aspect * (box.x + box.w / 2 - 0.5);
+    const cy = BODY.mid + tall * (box.y + box.h / 2 - 0.5);
     camera.position.set(cx, cy + distance * 0.13, z + distance);
     camera.lookAt(cx, cy, z);
     camera.updateMatrixWorld();

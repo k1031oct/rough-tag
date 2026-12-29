@@ -4,7 +4,7 @@
 //    headX・headY・headZ 頭 / armX・legX [右, 左]（負の値で前へ） / armZ 腕の開き（数値か [右, 左]） / spin 体の向き / tailX しっぽ
 // c: t 時刻 / s 歩きの強さ 0〜1 / fast ダッシュ中 / swing 足の振り -1〜1 / step 歩みの位相 / since 今の動きに入ってからの時間
 //
-// color: 名札と固有犯則の演出の色 / rate: 足の運びの速さ / walk: 歩き方 / idle: 立っているときの仕草
+// color: 名札と固有犯則の演出の色 / rate: 足の運びの速さ / flop: 走るときの頭と腕の揺れの大きさ / walk: 歩き方 / idle: 立っているときの仕草
 // held: つかまれたときのもがき方 / lose: つかまった後 / win: 勝ったとき / loseMood: つかまった後の表情
 const { sin, cos, abs, max, min, PI } = Math;
 
@@ -25,7 +25,7 @@ const beat = (v) => [max(0, sin(v)), max(0, -sin(v))]; // 右、左、右、左�
 export const PERSONA = {
   // とぼけた忍び屋：地面をかくように、低く小走り。立つと左右をうかがう。つかまると死んだふり
   dogu: {
-    color: '#c9824f', rate: 1.45, loseMood: 'normal',
+    color: '#c9824f', rate: 1.45, flop: 0.8, loseMood: 'normal',
     walk(p, { s, swing }) {
       blend(p, s, { lean: 0.42, bob: 1.2, roll: swing * 0.1, headX: -0.3, headZ: 0, armX: [-1 + swing * 0.8, -1 - swing * 0.8], armZ: 0.42, squash: 0.92 });
     },
@@ -48,7 +48,7 @@ export const PERSONA = {
   },
   // はしゃぐ負けず嫌い：両足をそろえて跳ねて走る。じっとしていられない。つかまると地団駄
   pyoko: {
-    color: '#ff5464', rate: 1, loseMood: 'scared',
+    color: '#ff5464', rate: 1, flop: 1, loseMood: 'scared',
     walk(p, { s, step }) {
       const h = abs(sin(step * 0.5));
       const kick = cos(step * 0.5) * (sin(step * 0.5) < 0 ? -1 : 1);
@@ -75,7 +75,7 @@ export const PERSONA = {
   },
   // 食えない口達者：もみ手をしながら、腹を突き出して忍び足。立つと腹つづみ。つかまると土下座
   tanukeru: {
-    color: '#f0b445', rate: 0.74, loseMood: 'happy',
+    color: '#f0b445', rate: 0.74, flop: 1.1, loseMood: 'happy',
     walk(p, { s, swing, fast }) {
       blend(p, s, { lean: fast ? 0.12 : -0.16, roll: swing * 0.27, headX: 0.12, headZ: -swing * 0.1, bob: abs(swing) * 6, armX: [-1.2 + swing * 0.14, -1.2 - swing * 0.14], armZ: -0.22, legX: [-swing * 1.35, swing * 1.35] });
     },
@@ -97,7 +97,7 @@ export const PERSONA = {
   },
   // けんかっ早い正面突破：腕を振って、のしのし踏み鳴らす。立つとシャドーボクシング。つかまると大暴れ
   hariki: {
-    color: '#ff8a3c', rate: 0.92, loseMood: 'foul',
+    color: '#ff8a3c', rate: 0.92, flop: 0.9, loseMood: 'foul',
     walk(p, { s, swing, step }) {
       const h = abs(cos(step));
       blend(p, s, { lean: 0.3, roll: swing * 0.12, bob: h * 8, squash: 0.86 + h * 0.2, headX: -0.22, headZ: 0, armX: [-0.5 + swing * 1.4, -0.5 - swing * 1.4], armZ: 0.62, legX: [-swing * 1.25, swing * 1.25] });
@@ -120,7 +120,7 @@ export const PERSONA = {
   },
   // のんき者：左右にゆらゆら、よたよた歩く。立つとうとうとして、はっと起きる。つかまっても寝る
   puko: {
-    color: '#b98cf0', rate: 0.64, loseMood: 'normal',
+    color: '#b98cf0', rate: 0.64, flop: 1.25, loseMood: 'normal',
     walk(p, { s, swing, step }) {
       blend(p, s, { lean: -0.05, roll: swing * 0.38, bob: abs(swing) * 3, headX: 0.05, headZ: sin(step - 0.9) * 0.28, armX: [swing * 0.25, -swing * 0.25], armZ: 0.5, legX: [-swing * 0.75, swing * 0.75], squash: 1 + abs(swing) * 0.05 });
       p.tailZ = -swing * 0.35 * s;
@@ -145,7 +145,7 @@ export const PERSONA = {
   },
   // 気取り屋：翼を後ろへ流し、頭を低くしてすべるように走る。立つと羽づくろい。つかまるとそっぽを向く
   kuroe: {
-    color: '#6f9bff', rate: 1.2, loseMood: 'normal',
+    color: '#6f9bff', rate: 1.2, flop: 0.45, loseMood: 'normal',
     walk(p, { t, s, swing, fast }) {
       blend(p, s, { lean: fast ? 0.72 : 0.48, bob: 1.5, roll: swing * 0.05, headX: fast ? -0.62 : -0.42, headZ: 0, armX: [1, 1], armZ: (fast ? 1 : 0.55) + sin(t * 20) * 0.05, legX: [-swing * 1.1, swing * 1.1], squash: 1 });
     },

@@ -21,7 +21,8 @@ export const SPOTS = [
 ];
 export const HOO = { x: 588, y: 299, z: 29 }; // 滑り台の上から見張る
 const RING = { x: 464, y: 398, rx: 92, ry: 27 }; // 追いかけっこの道
-// タイトルの間だけ片付ける校庭の部品（立ち位置と重なるもの）
+export const TITLE_STALL = { x: 690, z: 330 }; // 校庭の売店（places.js）を置く場所
+// メニューの間だけ片付ける校庭の部品（立ち位置と重なるもの）
 export const CLEARED = new Set(['podium', 'ramp', 'tires']);
 
 const clamp = (v) => Math.min(1, Math.max(0, v));

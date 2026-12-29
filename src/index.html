@@ -33,9 +33,9 @@
       <button id="toShop" class="go" data-t="shop"></button>
       <button id="toSeason" class="go" data-t="season"></button>
       <button id="dress" class="go" data-t="dress"></button>
-      <button id="config" class="go" data-t="settings"></button>
     </nav>
   </div>
+  <button id="config" class="go" data-t="settings"></button>
   <button id="plate">
     <span class="name"><b id="plateName"></b><i id="plateRole"></i></span>
     <span id="plateTrait"></span>
@@ -52,13 +52,13 @@
       <p id="shelfNote"></p>
       <div id="goods"></div>
     </div>
-    <div class="look"></div>
     <div class="detail">
       <div class="top"><b class="what"></b><em class="state"></em></div>
       <p class="note"></p>
       <p class="news"></p>
       <button class="go main deal"></button>
     </div>
+    <div class="look"></div>
   </div>
 </section>
 
@@ -71,13 +71,13 @@
       <div id="track"></div>
       <p data-t="seasonNote"></p>
     </div>
-    <div class="look"></div>
     <div class="detail">
       <div class="top"><b class="what"></b><em class="state"></em></div>
       <p class="note"></p>
       <p class="news"></p>
       <button class="go main deal"></button>
     </div>
+    <div class="look"></div>
   </div>
 </section>
 
@@ -91,13 +91,13 @@
       <h3 data-t="accessory"></h3>
       <div id="accessories" class="looks"></div>
     </div>
-    <div class="look"></div>
     <div class="detail">
       <div class="top"><b class="what"></b><em class="state"></em></div>
       <p class="note"></p>
       <p class="news"></p>
       <button class="go main deal"></button>
     </div>
+    <div class="look"></div>
   </div>
 </section>
 
@@ -109,7 +109,8 @@
     <h3 data-t="language"></h3>
     <div id="langs" class="picks"></div>
     <h3 data-t="howTo"></h3>
-    <div class="keys">
+    <div id="guides" class="picks"></div>
+    <div id="guideKeys"><div class="keys">
       <table>
         <tr><th></th><th data-t="withMouse"></th><th data-t="keysOnly"></th></tr>
         <tr><th data-t="move"></th><td><kbd>W A S D</kbd></td><td><kbd>← ↑ ↓ →</kbd></td></tr>
@@ -123,46 +124,64 @@
         <tr><th data-t="tauntKey"></th><td colspan="2"><kbd>F</kbd> <kbd>R</kbd></td></tr>
       </table>
     </div>
-    <p class="touchNote" data-t="touchHow"></p>
-    <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li><li data-t="rule4"></li><li data-t="rule5"></li><li data-t="rule6"></li><li data-t="rule7"></li><li data-t="rule8"></li></ul>
+    <p class="touchNote" data-t="touchHow"></p></div>
+    <ul id="guideRules" class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li><li data-t="rule4"></li><li data-t="rule5"></li><li data-t="rule6"></li><li data-t="rule7"></li><li data-t="rule8"></li></ul>
     <button class="go main back" data-t="done"></button>
   </div>
 </section>
 
-<section id="mode" class="screen menu">
-  <h2 data-t="chooseMode"></h2>
-  <div class="cards modes">
-    <button class="card" data-mode="run"><b data-t="run"></b><span data-t="runNote"></span><em></em></button>
-    <button class="card" data-mode="oni"><b data-t="oni"></b><span data-t="oniNote"></span><em></em></button>
-    <button class="card" disabled><b data-t="plot"></b><span data-t="plotNote"></span><em></em></button>
+<section id="mode" class="screen page">
+  <div class="sheet">
+    <header><button class="go back" data-t="back"></button><h2 data-t="chooseMode"></h2><b id="points" class="purse"></b></header>
+    <div class="list modes">
+      <button class="card" data-mode="run"><b data-t="run"></b><span data-t="runNote"></span><em></em></button>
+      <button class="card" data-mode="oni"><b data-t="oni"></b><span data-t="oniNote"></span><em></em></button>
+      <button class="card" disabled><b data-t="plot"></b><span data-t="plotNote"></span><em></em></button>
+    </div>
+    <div class="look"></div>
   </div>
-  <p id="points"></p>
-  <button class="go back" data-t="back"></button>
 </section>
 
-<section id="stage" class="screen menu">
-  <h2 data-t="chooseStage"></h2>
-  <div id="stages" class="cards modes"></div>
-  <button class="go back" data-t="back"></button>
-</section>
-
-<section id="char" class="screen menu">
-  <h2 data-t="chooseChar"></h2>
-  <div id="chars" class="cards"></div>
-  <button class="go back" data-t="back"></button>
-</section>
-
-<section id="ready" class="screen menu">
-  <div id="last"><span id="lastFace"></span><div><h2 id="outcome"></h2><p id="lastLine"></p><p id="lastStats"></p></div></div>
-  <p class="head"><b id="roundNo"></b><span id="marks"></span></p>
-  <p id="oniNews"><span id="oniFace"></span><b id="oniName"></b></p>
-  <p id="grudge"></p>
-  <div id="pick">
-    <h3 id="pickHead"></h3>
-    <div id="fouls" class="cards"></div>
+<section id="stage" class="screen page">
+  <div class="sheet">
+    <header><button class="go back" data-t="back"></button><h2 data-t="chooseStage"></h2></header>
+    <div id="stages" class="list"></div>
+    <div class="look"></div>
   </div>
-  <p id="lookHint"></p>
-  <div class="row"><button id="go" class="go main" data-t="startRound"></button><button class="go back" data-t="quit"></button></div>
+</section>
+
+<section id="char" class="screen page">
+  <div class="sheet">
+    <header><button class="go back" data-t="back"></button><h2 data-t="chooseChar"></h2></header>
+    <div class="list"><div id="chars"></div></div>
+    <div class="detail">
+      <div class="top"><b class="what"></b><em class="state"></em></div>
+      <p class="note"></p>
+      <p class="news"></p>
+      <button class="go main deal"></button>
+    </div>
+    <div class="look"></div>
+  </div>
+</section>
+
+<section id="ready" class="screen page">
+  <div class="sheet">
+    <header><button class="go back" data-t="quit"></button><h2 id="roundNo"></h2><span id="marks"></span></header>
+    <div class="list">
+      <div id="last"><h2 id="outcome"></h2><p id="lastStats"></p></div>
+      <p id="oniNews"><span id="oniFace"></span><b id="oniName"></b></p>
+      <p id="grudge"></p>
+      <div id="pick">
+        <h3 id="pickHead"></h3>
+        <div id="fouls"></div>
+      </div>
+    </div>
+    <div class="detail">
+      <p id="lookHint"></p>
+      <button id="go" class="go main" data-t="startRound"></button>
+    </div>
+    <div class="look"><p id="lastLine" class="say"></p></div>
+  </div>
 </section>
 
 <section id="pause" class="screen">
@@ -171,16 +190,20 @@
   <button id="quit" class="go" data-t="quit"></button>
 </section>
 
-<section id="final" class="screen">
-  <p id="finalLine"></p>
-  <div class="side">
-  <h2 id="finalOutcome"></h2>
-  <p id="stars" role="img"></p>
-  <dl id="stats"></dl>
-  <p id="earned"></p>
-  <p id="seasonUp"></p>
-  <p id="nextOni"></p>
-  <div class="row"><button id="again" class="go main" data-t="again"></button><button id="home" class="go" data-t="toModes"></button></div>
+<section id="final" class="screen page">
+  <div class="sheet">
+    <div class="list">
+      <h2 id="finalOutcome"></h2>
+      <p id="stars" role="img"></p>
+      <dl id="stats"></dl>
+      <p id="earned"></p>
+      <p id="seasonUp"></p>
+    </div>
+    <div class="detail">
+      <p id="nextOni"></p>
+      <div class="row"><button id="again" class="go main" data-t="again"></button><button id="home" class="go" data-t="toModes"></button></div>
+    </div>
+    <div class="look"><p id="finalLine" class="say"></p></div>
   </div>
 </section>
 <section id="rotate" role="alert">

@@ -8,6 +8,7 @@ import { createInput } from './view/input.js';
 import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
 import { SFX, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
+import { createSlow } from './view/jelly.js';
 import { requestAdBreak } from './view/platform.js';
 import { ACCESSORIES, SKINS, accessoryOf, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
 import { REWARD, payout } from './meta/economy.js';
@@ -67,11 +68,11 @@ function show(next, focus) {
 
 function showModes() {
   match = null;
-  renderer.showHero(lastChar());
   dress(menuLooks());
   for (const b of $$('[data-mode]')) b.querySelector('em').textContent = save.cleared[b.dataset.mode] ? `★ ${T.clearMark}` : '';
-  $('#points').textContent = `${T.points}  ${save.points}`;
+  $('#points').textContent = T.balance(save.points);
   show('mode', $(`[data-mode=${mode}]`));
+  stand(lastChar());
 }
 
 // 着せ替え。姿はキャラごとに保存し、そのキャラを自分で使うときに反映する
@@ -90,17 +91,22 @@ const menuLooks = () => Object.fromEntries(CHARACTER_IDS.map((id) => [id, ownLoo
 const matchLooks = (playerId) => Object.fromEntries(CHARACTER_IDS.map((id) => [id, id === playerId ? ownLook(id) : randomLook(id)]));
 
 // ---- 独立した3ページ（ショップ・シーズン・カスタマイズ）。どれも同じ骨組み：
-// 上にホームとほかのページへの導線と残高、左に一覧、右上の窓に選んだ物を映し、右下に説明とボタンを1つ出す
+// 上にホームとほかのページへの導線と残高、左に一覧と、その下に説明とボタンを1つ。右は「場所」で、キャラが大きく立つ
 const PAGES = {
   shop: () => { goodId = null; showShop(); },
   season: () => showSeason(),
   custom: () => { trial = null; showCustom(); },
 };
+// ページごとの場所（view/places.js）：校庭の売店・廊下の掲示板・更衣室
+const PLACE_OF = { shop: 'stall', season: 'board', custom: 'locker' };
+// 画面の右側、キャラを立たせる窓
 const windowOf = (page) => {
-  const r = $(`#${page} .look`).getBoundingClientRect();
-  return { x: r.left / innerWidth, y: r.top / innerHeight, w: r.width / innerWidth, h: r.height / innerHeight };
+  const r = $(`#${page} .look`)?.getBoundingClientRect();
+  return r && { x: r.left / innerWidth, y: r.top / innerHeight, w: r.width / innerWidth, h: r.height / innerHeight };
 };
-addEventListener('resize', () => { if (PAGES[state]) renderer.reframe(windowOf(state)); });
+// いま開いている画面の窓に、キャラを大きく立たせる。開いた後に呼ぶ（窓の大きさは、表示してから決まる）
+const stand = (id, hero = {}) => renderer.showHero(id, { ...hero, window: windowOf(state) });
+addEventListener('resize', () => { const at = windowOf(state); if (at) renderer.reframe(at); });
 
 // 一覧の中のボタン。黄色（aria-pressed）は選んでいる物
 function choice(className, on, kids, choose) {
@@ -111,7 +117,7 @@ function choice(className, on, kids, choose) {
 }
 const sign = (textContent) => el('span', { textContent, ariaHidden: 'true' });
 
-// 右下の欄。good: 状態を緑で出す / deal: ボタンの文字と働き（働きがなければ押せない）
+// 一覧の下の欄。good: 状態を緑で出す / deal: ボタンの文字と働き（働きがなければ押せない）
 function fillDetail(page, { what, state: now = '', good: fine = false, note = '', news = '', deal: [label, act] }) {
   const at = (s) => $(`#${page} .detail ${s}`);
   at('.what').textContent = what;
@@ -135,7 +141,7 @@ function openPage(page, focus, id, hero) {
     }), purse);
   if (state !== page) show(page, focus());
   else focus()?.focus();
-  renderer.showHero(id, { ...hero, window: windowOf(page) });
+  stand(id, { ...hero, place: PLACE_OF[page] });
 }
 
 // カスタマイズ：対象は選択中のキャラ。キャラ選択画面の初期位置にもなる。選んだ見た目はその場で保存する。
@@ -146,7 +152,7 @@ function showCustom(focus = 'skins') {
   const look = { ...ownLook(id), ...(trial && { skin: trial }) };
   dress({ ...menuLooks(), [id]: look });
   $('#who').replaceChildren(...CHARACTER_IDS.map((c) => {
-    const b = choice('pick who', c === id, [face(c, null, ownLook(c)), T.names[c]], () => { trial = null; remember({ lastChar: c }); showCustom('who'); });
+    const b = choice('pick who', c === id, [face(c, ownLook(c)), T.names[c]], () => { trial = null; remember({ lastChar: c }); showCustom('who'); });
     b.dataset.who = c;
     return b;
   }));
@@ -227,7 +233,7 @@ function showShop(focus = 'goods', news = null) {
   const noteOf = (o) => o.note?.[LANG] ?? (LANG === 'ja' ? `「${o.line.ja}」` : `“${o.line.en}”`);
   const card = (o) => {
     const { status } = offer(save, shelf, o.id);
-    const b = choice('pick good', o === item, [sign(o.icon), el('b', { textContent: o.name[LANG] }), el('small', { textContent: noteOf(o) }), el('em', { textContent: words[status] ?? T.balance(o.price) })], () => { goodId = o.id; showShop(); });
+    const b = choice('pick good', o === item, [sign(o.icon), el('b', { textContent: o.name[LANG] }), el('em', { textContent: words[status] ?? T.balance(o.price) })], () => { goodId = o.id; showShop(); });
     b.dataset.pick = o.id;
     b.dataset.status = status;
     return b;
@@ -288,7 +294,7 @@ function showSeason(at = null) {
     const bar = el('i', { className: 'bar' }, el('i'));
     bar.firstChild.style.width = `${Math.max(0, Math.min(1, xp / SEASON.step - i)) * 100}%`; // 段階ごとの棒が、つながって1本の道になる
     const b = choice('pick step', i === seen, [
-      el('b', { textContent: T.level(i + 1) }), skin ? face(id, null, { skin, accessory: 'none' }) : sign(r.emote ? emoteOf(r.emote).icon : '🪙'),
+      el('b', { textContent: T.level(i + 1) }), skin ? face(id, { skin, accessory: 'none' }) : sign(r.emote ? emoteOf(r.emote).icon : '🪙'),
       el('small', { textContent: skin ? T.matsuri(T.names[id]) : rewardName(r) }), el('em', { textContent: words }), bar], () => showSeason(i));
     b.dataset.status = got ? 'have' : i === level ? 'next' : 'later';
     return b;
@@ -331,17 +337,19 @@ function showSettings() {
     url.searchParams.set('lang', lang);
     location.replace(url);
   });
+  const guide = (rules) => { $('#guideKeys').hidden = rules; $('#guideRules').hidden = !rules; };
+  guide(false);
+  fill('#guides', [[false, T.controls], [true, T.rules]], false, guide);
   show('settings', $('#volumes [aria-pressed=true]'));
 }
 
 const faces = {};
-// act: 'win' / 'lose' を渡すと、そのキャラらしいリアクションの姿になる
-const face = (id, act = null, look = looks[id]) => {
-  const key = `${id}/${look?.skin}/${look?.accessory}/${act}`;
+const face = (id, look = looks[id]) => {
+  const key = `${id}/${look?.skin}/${look?.accessory}`;
   if (!faces[key]) {
     const was = looks;
     dress({ ...looks, [id]: look });
-    faces[key] = renderer.portrait(id, { act });
+    faces[key] = renderer.portrait(id);
     dress(was);
   }
   const c = el('canvas', { width: faces[key].width, height: faces[key].height, className: 'face' });
@@ -356,6 +364,7 @@ function showStages() {
     drawStageMap(map.getContext('2d'), STAGES[id], 608, 296);
     const card = el('button', { className: 'card stage' }, map, el('b', { textContent: T.stages[id][0] }), el('span', { textContent: T.stages[id][1] }));
     card.dataset.stage = id;
+    card.onfocus = card.onpointerenter = () => stand(lastChar(), { stage: STAGES[id] }); // 右側が、その場所に変わる
     card.onclick = () => {
       remember({ lastStage: id });
       showChars();
@@ -363,30 +372,35 @@ function showStages() {
     return card;
   }));
   show('stage', $(`[data-stage=${lastStage()}]`));
+  stand(lastChar(), { stage: STAGES[lastStage()] });
 }
 
-function showChars() {
-  $('#chars').replaceChildren(...CHARACTER_IDS.map((id) => {
-    const sig = CHARACTERS[id].signature;
-    const best = save.best[`${mode}/${id}`];
-    const card = el('button', { className: 'card char' },
-      face(id),
-      el('div', {},
-        el('b', { textContent: T.names[id] }), el('i', { textContent: T.roles[id] }),
-        el('strong', { textContent: foulName(sig) }), el('span', { textContent: foulNote(sig) }),
-        el('em', { textContent: best ? `${'★'.repeat(best.stars)} ${T.best(best.points)}` : '' })));
-    card.dataset.id = id;
-    card.onclick = () => {
-      remember({ lastChar: id });
-      newMatch(id);
-    };
-    return card;
+// キャラ選び：更衣室で、選んだキャラが右に立つ。もう一度押すか、下のボタンで始める
+function showChars(focus = null) {
+  const id = lastChar();
+  $('#chars').replaceChildren(...CHARACTER_IDS.map((c) => {
+    const b = choice('pick who', c === id, [face(c), T.names[c]], () => {
+      if (c === id) { newMatch(id); return; }
+      remember({ lastChar: c });
+      showChars('chars');
+      renderer.cheer();
+    });
+    b.dataset.id = c;
+    return b;
   }));
-  show('char', $(`[data-id=${lastChar()}]`));
+  const sig = CHARACTERS[id].signature;
+  const best = save.best[`${mode}/${id}`];
+  fillDetail('char', {
+    what: T.names[id], state: T.roles[id], note: `${foulName(sig)}：${foulNote(sig)}`,
+    news: best ? `${'★'.repeat(best.stars)} ${T.best(best.points)}` : '', deal: [T.goWith(T.names[id]), () => newMatch(id)],
+  });
+  const target = $(focus ? '#chars [aria-pressed=true]' : '#char .deal');
+  if (state === 'char') target.focus();
+  else show('char', target);
+  stand(id, { place: 'locker' });
 }
 
 function newMatch(playerId, firstOniId = null) {
-  renderer.showHero(playerId);
   match = createMatch({ mode, playerId, stageId: lastStage(), firstOniId });
   dress(matchLooks(playerId));
   showReady();
@@ -411,10 +425,9 @@ function showReady() {
     $('#outcome').textContent = T[prev.outcome];
     $('#outcome').dataset.good = good(prev);
     $('#lastStats').textContent = summary(prev).join('　');
-    const act = good(prev) ? 'win' : 'lose';
-    $('#lastFace').replaceChildren(face(match.playerId, act));
-    $('#lastLine').textContent = T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId];
   }
+  const act = prev && (good(prev) ? 'win' : 'lose');
+  $('#lastLine').textContent = act ? T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId] : '';
   const n = Math.min(SPEC.rounds, match.results.length + 1);
   $('#roundNo').textContent = T.round(n, SPEC.rounds);
   $('#marks').replaceChildren(...Array.from({ length: SPEC.rounds }, (_, i) => {
@@ -450,6 +463,7 @@ function showReady() {
   $('#lookHint').textContent = prev ? '' : T.lookHint[touch ? 'touch' : 'keys'];
   $('#ready .back').textContent = prev ? T.quit : T.back;
   show('ready', $('#go'));
+  stand(match.playerId, { act, stage: STAGES[match.stageId] });
 }
 
 function go() {
@@ -464,6 +478,7 @@ function go() {
   renderer.reset(world);
   owed = 0;
   overFor = 0;
+  slow.reset();
   show('play');
 }
 
@@ -474,7 +489,6 @@ function showFinal() {
   const pass = advance({ ...save, points: save.points + paid.total }, e.stars, Date.now());
   const best = record(mode, match.playerId, e, pass.change);
   const act = e.won > 0 || e.stars >= 2 ? 'win' : 'lose';
-  renderer.showHero(match.playerId, { act, stage: STAGES[match.stageId] });
   $('#finalLine').textContent = T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId];
   $('#finalOutcome').textContent = `${T.names[match.playerId]}  ${T.stages[match.stageId][0]}`;
   $('#stars').replaceChildren(...[1, 2, 3].map((n) => el('span', { textContent: '★', className: n <= e.stars ? 'on' : '' })));
@@ -490,6 +504,7 @@ function showFinal() {
     ...pass.gained.map((g) => T.reward(rewardKey(g.reward) && g.points ? T.balance(g.points) : rewardName(g.reward)))].join('　');
   $('#nextOni').textContent = mode === 'run' ? T.nextOni(T.names[match.nextOniId]) : '';
   show('final', $('#again'));
+  stand(match.playerId, { act, stage: STAGES[match.stageId] });
 }
 
 const back = {
@@ -597,17 +612,21 @@ function steer(i) {
 }
 
 let overFor = 0;
+const slow = createSlow(); // 自分が殴った・殴られた瞬間だけ、時間をゆっくり進める（ロジックの1歩は変えない）
 function frame(now) {
   const raw = (now - last) / 1000;
-  const dt = Math.min(0.1, raw);
+  const real = Math.min(0.1, raw);
+  const dt = state === 'play' ? real * slow.scale(real) : real;
   last = now;
   if (state === 'play') {
-    renderer.turn(input.look(dt));
+    renderer.turn(input.look(real));
     owed += dt;
     while (owed >= STEP) {
       owed -= STEP;
       step(world, steer(input.read()));
       renderer.react(world);
+      const me = getPlayer(world);
+      if (world.events.some((e) => e.type === 'hit' && e.kind === 'punch' && (e.id === me.id || e.targetId === me.id))) slow.hit();
     }
     overFor = world.phase === 'over' ? overFor + dt : 0;
     if (overFor > 1.3) {
@@ -615,7 +634,7 @@ function frame(now) {
       showReady();
     }
   }
-  const inField = state === 'play' || state === 'pause' || (state === 'ready' && match.results.length > 0);
+  const inField = state === 'play' || state === 'pause';
   if (inField) syncControls();
   else $('#game').classList.remove('blind');
   renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);

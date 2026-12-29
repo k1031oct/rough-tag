@@ -64,7 +64,7 @@ test('3ページの窓：画面の形が変わっても、キャラの全身が�
   for (const [aspect, box] of [[16 / 9, { x: 0.61, y: 0.09, w: 0.39, h: 0.62 }], [740 / 360, { x: 0.61, y: 0.13, w: 0.39, h: 0.48 }], [4 / 3, { x: 0.61, y: 0.09, w: 0.39, h: 0.65 }], [2.4, { x: 0.61, y: 0.12, w: 0.39, h: 0.4 }]]) {
     const eye = createCamera(SCHOOLYARD.bounds);
     eye.resize(aspect);
-    eye.home(290, 480, 124, box);
+    eye.home(290, 480, box);
     for (const dx of [-42, 42]) {
       for (const h of [0, 98]) {
         const p = new THREE.Vector3(290 + dx, h, 480).project(eye.camera);

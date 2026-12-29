@@ -6,7 +6,7 @@ import { emoteOf } from '../meta/shop.js';
 import { SCHOOLYARD } from '../logic/stages.js';
 import { concealed, surfaceAt } from '../logic/terrain.js';
 import { SFX } from './audio.js';
-import { animate } from './animate.js';
+import { animate, jolt } from './animate.js';
 import { createCamera } from './camera.js';
 import { createCharacter } from './characters.js';
 import { createCone } from './coneMesh.js';
@@ -14,9 +14,10 @@ import { createEffects } from './effects.js';
 import { EMOTE_POSES } from './emotes.js';
 import { createHud } from './hud.js';
 import { FLAIR, PERSONA } from './persona.js';
+import { PLACES, createPlaces } from './places.js';
 import { createProps } from './props.js';
 import { createStage } from './stageMesh.js';
-import { AWAY, CLEARED, HERO, LOOP, START, beat, impact, titleCast } from './titleScene.js';
+import { AWAY, CLEARED, HERO, LOOP, START, TITLE_STALL, beat, impact, titleCast } from './titleScene.js';
 import { LANG, T, foulName } from './strings.js';
 
 const BENCH = 58; // 捕まったキャラが座る間隔
@@ -77,7 +78,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const cone = createCone(EYE_HEIGHT);
   const effects = createEffects();
   const props = createProps();
-  scene.add(cone.group, effects.group, props.group);
+  const places = createPlaces();
+  scene.add(cone.group, effects.group, props.group, places.group);
 
   const cast = new Map();
   let looks = {}; // キャラごとの着せ替え { [id]: { skin, accessory } }
@@ -178,6 +180,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         const t = by(e.targetId);
         if (t && e.kind !== 'lure') {
           SFX.hit();
+          jolt(actor(t.id), 0.2);
           effects.burst(t.x, t.y, t.z);
           effects.dust(t.x, t.y, 6, 1, t.z);
         }
@@ -195,6 +198,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (e.type === 'taunt') {
         if (e.paid) { SFX.coin(); float(T.taunted(mine.pay), a, '#ffe14d', 24); } else float(T.tauntMax, a, '#fff', 24);
       }
+      if (e.type === 'land') jolt(actor(a.id), 0.35);
       if (e.type === 'land') { // 地中から出た、または急降下から着地した
         effects.dust(a.x, a.y, 20, 1.5);
         if (a.id === 'dogu') {
@@ -203,7 +207,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         } else effects.chips(a.x, a.y, 'feather', 10);
       }
       if (e.type === 'jump') SFX.jump(a.isPlayer);
-      if (e.type === 'landed') effects.dust(a.x, a.y, 5, 0.7, a.z);
+      if (e.type === 'landed') { jolt(actor(a.id), 0.12); effects.dust(a.x, a.y, 5, 0.7, a.z); }
       if (e.type === 'rustle') { SFX.rustle(a.isPlayer); effects.splash(a.x, a.y, 'leaf'); }
       if (e.type === 'chute') SFX.chute(a.isPlayer);
       if (e.type === 'fling') { SFX.fling(); if (e.wet) effects.splash(a.x, a.y, 'water', 22); else effects.burst(a.x, a.y); }
@@ -212,17 +216,18 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (e.type === 'wade') { SFX.wade(a.isPlayer); effects.splash(a.x, a.y, 'water', 8); }
       if (e.type === 'dunk') { SFX.crash(); effects.splash(a.x, a.y, 'water', 24); float(T.dunk, a, '#a8e4ff'); }
       if (e.type === 'slip') { SFX.slip(); effects.splash(a.x, a.y, 'water', 16); float(T.slip, a, '#a8e4ff'); }
-      if (e.type === 'drop') { SFX.crash(); effects.dust(a.x, a.y, 18, 1.6, a.z); float(T.drop, a, '#ffc93d'); }
+      if (e.type === 'drop') { jolt(actor(a.id), 0.45); SFX.crash(); effects.dust(a.x, a.y, 18, 1.6, a.z); float(T.drop, a, '#ffc93d'); }
       if (e.type === 'grab') { SFX.grab(); if (!a.isPlayer) bubbles.set(a.id, { text: T.struggling, left: 1.2 }); }
       if (e.type === 'wriggle') { actor(a.id).sly = SLY_TIME; SFX.wriggle(); bubbles.delete(a.id); float(T.wriggled, a, '#8ff0ac', 24); }
       if (e.type === 'rescue') { bubbles.delete(a.id); float(T.rescued, a, '#8ff0ac', 24); }
       if (e.type === 'rumor') float(T.rumor(e.amount), a, '#ffc93d');
-      if (e.type === 'crash') { SFX.crash(); effects.dust(a.x, a.y, 14, 1.4); }
+      if (e.type === 'crash') { jolt(actor(a.id), 0.45); SFX.crash(); effects.dust(a.x, a.y, 14, 1.4); }
       if (e.type === 'witness') { actor('hoo').mad = 1.6; SFX.witness(); float(T.seen(e.amount), a, '#ffd84d'); }
       if (e.type === 'mark' || e.type === 'penalty') bubbles.set('hoo', { text: T.saw, left: 1.8 });
       if (e.type === 'penalty') { SFX.penalty(); float(T.penalty, a, '#ff7b6b', 24); }
       if (e.type === 'tag') {
         SFX.tag();
+        jolt(actor(a.id), 0.3);
         bubbles.set(a.id, { text: T.caughtLines[a.id], left: 2 });
         effects.burst(a.x, a.y);
         if (world.mode === 'oni') banner = { str: T.left(world.actors.filter((o) => o.role === 'runner').length), left: 1.1 };
@@ -318,18 +323,16 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     return me;
   }
 
-  // ホーム画面：選択中のキャラを手前に大きく、ほかのキャラを校庭に置く
-  const SPOT = { x: 290, z: 480 };
-  let scenePose = null; // 結果画面：'win' か 'lose' の仕草を見せ続ける
+  // メニュー：選んでいるキャラ1体を、その画面の「場所」に大きく立たせる
+  let scenePose = null; // 決着の後：'win' か 'lose' の仕草を見せ続ける
   let sceneStage = SCHOOLYARD;
-  const AROUND = [[190, 378], [234, 378], [372, 384], [292, 262], [404, 300]]; // 先頭の2体は殴る役と殴られる役
-  const SCENE = 3.4; // 奥の殴り合いの周期（秒）
   const JAB = 7; // 手前のキャラがパンチを見せる周期（秒）
   let hero = 'pyoko';
-  let onTitle = false; // タイトル（と設定）では全員集合の場面、ほかのメニューでは手前に1体
+  let onTitle = false; // タイトル（と設定）では全員集合の場面、ほかのメニューでは1体だけ
   let quiet = false; // 設定を読んでいる間は、悪だくみの場面を飛ばす
   let demo = null; // ショップで試しに見せているエモート
-  let box = null; // ショップ・シーズン・カスタマイズでは、画面の中の窓に1体だけを映す
+  let box = null; // キャラを収める窓（画面の中の位置）
+  let place = null; // いる場所（places.js）。null ならステージの中
   let dressing = false; // カスタマイズ画面では、ゆっくり回して全身を見せる
   let clock = 0;
   let cheer = 0;
@@ -378,45 +381,26 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       poseTitle(dt);
       return;
     }
-    if (scenePose) {
-      for (const [id, ch] of cast) ch.root.visible = id === hero;
-      const [x, y] = sceneStage.show;
-      animate(actor(hero), { x, y, face: { x: 0.12, y: 1 }, moving: false, dashing: false, act: scenePose, mood: scenePose === 'win' ? 'happy' : PERSONA[hero].loseMood }, dt);
-      ground.front.visible = false;
-      eye.home(x, y);
-      return;
-    }
-    for (const [id, ch] of cast) ch.root.visible = box ? id === hero : !id.startsWith('decoy');
-    const was = clock % SCENE;
+    for (const [id, ch] of cast) ch.root.visible = id === hero;
     clock += dt;
     cheer = Math.max(0, cheer - dt);
-
+    const [x, y] = sceneStage.show;
+    ground.front.visible = false;
+    scene.fog.far = 9000;
+    eye.home(x, y, box);
+    if (scenePose) {
+      animate(actor(hero), { x, y, face: { x: 0.12, y: 1 }, moving: false, dashing: false, act: scenePose, mood: scenePose === 'win' ? 'happy' : PERSONA[hero].loseMood }, dt);
+      return;
+    }
     const t = clock % JAB;
     const jab = !dressing && !demo && t > JAB - 1.2; // 悪い顔 → パンチ → 笑顔
     const punch = jab ? Math.max(0, 1 - Math.max(0, t - JAB + 0.6) / 0.4) : 0;
     const a = Math.PI / 2 + (demo ? -0.1 : dressing ? Math.sin(clock * 0.8) * 1.15 : 0.12 + Math.sin(clock * 0.5) * 0.22);
     animate(actor(hero), {
-      x: SPOT.x, y: SPOT.z, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, idle: true, emote: demo,
+      x, y, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, idle: true, emote: demo,
       act: demo && cheer <= 0 ? 'emote' : cheer > 0 ? 'win' : jab && t > JAB - 0.6 && punch > 0 ? 'punch' : null, punch: t > JAB - 0.6 ? punch : 0,
       mood: demo && cheer <= 0 ? EMOTE_POSES[demo].mood : cheer > 0 || (!dressing && clock > JAB && t < 1.4) ? 'happy' : jab ? 'foul' : 'normal',
     }, dt);
-
-    ground.front.visible = false;
-    scene.fog.far = 9000;
-    eye.home(SPOT.x, SPOT.z, dressing ? 124 : 142, box); // 名札に頭がかからないよう、ホームでは少し引く
-    if (box) return;
-
-    const now = clock % SCENE;
-    const hit = now > 0.12 && now < 2;
-    const swing = Math.max(0, 1 - now / 0.4);
-    CHARACTER_IDS.filter((id) => id !== hero).forEach((id, i) => {
-      const [x, y] = AROUND[i];
-      const hitter = i === 0 && (now < 0.5 || now > 3.1);
-      const act = i === 1 && hit ? 'stun' : hitter && swing ? 'punch' : null;
-      animate(actor(id), { x, y, face: hitter ? { x: 1, y: 0.2 } : { x: (SPOT.x - 40 - x) / 260, y: 1 }, moving: false, dashing: false, idle: i > 1, act, punch: hitter ? swing : 0, mood: hitter ? 'foul' : 'normal' }, dt);
-    });
-    if (hit && was <= 0.12) effects.burst(...AROUND[1]);
-    animate(actor('hoo'), { x: 420, y: 215, face: { x: Math.cos(clock * 0.4) * 0.8, y: 1 }, moving: false, dashing: false, act: null }, dt);
   }
 
   const v = new THREE.Vector3();
@@ -454,8 +438,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     cone.group.visible = meRing.visible = oniRing.visible = overlay;
     useStage(overlay ? world.stage : sceneStage);
     const titled = onTitle && !overlay;
-    for (const { o, group: g } of ground.obstacles) if (CLEARED.has(o.kind)) g.visible = !titled;
-    if (ground.rail) ground.rail.visible = !titled && !box; // 窓に映すときも、足元を隠さない
+    const at = overlay || titled ? null : place;
+    places.show(titled ? 'stall' : at, titled ? TITLE_STALL : { x: SCHOOLYARD.show[0], z: SCHOOLYARD.show[1] });
+    ground.group.visible = !at || !PLACES[at].inside;
+    for (const { o, group: g } of ground.obstacles) if (CLEARED.has(o.kind)) g.visible = !titled && !at;
+    if (ground.rail) ground.rail.visible = overlay; // メニューでは、手前の柵で足元を隠さない
     if (!titled) {
       setGloom(0);
       scene.fog.near = 900;
@@ -491,10 +478,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const [bg, ch, cam] = [scene.background, actor(id), new THREE.PerspectiveCamera(20, 1, 10, 900)];
     scene.background = null;
     if (act) ch.t = 0.81; // いつ撮っても、同じ見せ場になるように
-    for (let i = 0; i < time * 20; i++) animate(ch, { x: SPOT.x, y: SPOT.z, face: lying ? { x: 1, y: 0.25 } : { x: 0.2, y: 1 }, moving: false, dashing: false, act, mood, ...more }, 0.05);
+    for (let i = 0; i < time * 20; i++) animate(ch, { x: SCHOOLYARD.show[0], y: SCHOOLYARD.show[1], face: lying ? { x: 1, y: 0.25 } : { x: 0.2, y: 1 }, moving: false, dashing: false, act, mood, ...more }, 0.05);
     ch.root.visible = true;
-    cam.position.set(SPOT.x, act ? 72 : 66, SPOT.z + (act ? 310 : 288));
-    cam.lookAt(SPOT.x, lying ? 20 : 41, SPOT.z);
+    cam.position.set(SCHOOLYARD.show[0], act ? 72 : 66, SCHOOLYARD.show[1] + (act ? 310 : 288));
+    cam.lookAt(SCHOOLYARD.show[0], lying ? 20 : 41, SCHOOLYARD.show[1]);
     gl.setPixelRatio(1);
     gl.setSize(size, size, false);
     gl.setClearColor(0, 0);
@@ -515,10 +502,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     useEmotes(next) { mine = next; },
     // ホーム画面で手前に映すキャラ
     // emote: そのエモートを続ける / title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
-    // window: 画面の中の窓（camera.js の home の box）に、その1体だけを映す
-    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null, window = null } = {}) {
+    // window: キャラを収める画面の中の窓（camera.js の home の box） / place: いる場所（places.js）
+    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null, window = null, place: where = null } = {}) {
       if (title !== onTitle || (!title && (hero !== id || dressing !== turning))) clock = title ? START : 0;
-      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box] = [id, turning, act, at, title, calm, emote, window];
+      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box, place] = [id, turning, act, where ? SCHOOLYARD : at, title, calm, emote, window, where];
     },
     // 画面の大きさが変わったとき、窓の位置だけを直す
     reframe(next) { if (box) box = next; },
