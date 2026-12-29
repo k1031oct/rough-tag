@@ -530,13 +530,15 @@ function indoors({ bounds: b }) {
   // 天井の梁と照明
   const roof = [box('#e9d3ab', [r - l, 6, bt - t], [cx, H, cz])];
   for (let x = l + 60; x < r; x += 130) roof.push(box('#c98f5c', [12, 18, bt - t], [x, H - 12, cz], undefined, 2));
-  group.add(plain(roof));
+  const top = new THREE.Group(); // 天井。見取り図を上から撮るときは外す
+  top.add(plain(roof));
   const lamps = [];
   for (let x = l + 125; x < r - 60; x += 130) for (const z of [cz - 130, cz + 130]) lamps.push(tube('#fff6d8', 20, 24, 6, [x, H - 26, z]));
-  group.add(new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
+  top.add(new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
+  group.add(top);
   front.add(plain(wall(r - l, [cx, bt], 180)));
   group.add(front);
-  return { group, front, rear };
+  return { group, front, rear, roof: top };
 }
 
 // 星の飾りを、ほかの部品とまとめられる形にする

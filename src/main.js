@@ -17,7 +17,7 @@ import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, o
 import { FULL, SEASON, TRACK, advance, ahead, current, daysLeft, endOf, levelOf, rewardKey } from './meta/season.js';
 import { record, remember, save } from './view/save.js';
 import { logoSvg } from './view/logo.js';
-import { drawStageMap } from './view/stageMap.js';
+import { MAP, drawStageMap, drawStagePhoto } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
@@ -383,10 +383,26 @@ const face = (id, look = looks[id]) => {
 };
 
 const lastStage = () => (Object.hasOwn(STAGES, save.lastStage) ? save.lastStage : 'schoolyard');
+// 見取り図の写真。最初に開いたときに、画面を止めないよう1こまに1枚ずつ撮り、あとは使い回す
+const photos = {};
+function paintMap(id) {
+  const c = $(`[data-stage=${id}] canvas`).getContext('2d');
+  if (photos[id]) drawStagePhoto(c, STAGES[id], photos[id], MAP.w, MAP.h);
+  else drawStageMap(c, STAGES[id], MAP.w, MAP.h);
+}
+let developing = false;
+function developMaps() {
+  const id = state === 'stage' && [lastStage(), ...STAGE_IDS].find((s) => !photos[s]);
+  developing = Boolean(id);
+  if (!id) return;
+  photos[id] = renderer.stageShot(STAGES[id], MAP.w, MAP.h);
+  paintMap(id);
+  setTimeout(developMaps, 30);
+}
+
 function showStages() {
   $('#stages').replaceChildren(...STAGE_IDS.map((id) => {
-    const map = el('canvas', { width: 608, height: 296 });
-    drawStageMap(map.getContext('2d'), STAGES[id], 608, 296);
+    const map = el('canvas', { width: MAP.w, height: MAP.h });
     const card = el('button', { className: 'card stage' }, map, el('b', { textContent: T.stages[id][0] }), el('span', { textContent: T.stages[id][1] }));
     card.dataset.stage = id;
     card.onfocus = card.onpointerenter = () => stand(lastChar(), { stage: STAGES[id] }); // 右側が、その場所に変わる
@@ -399,6 +415,8 @@ function showStages() {
   show('stage', $(`[data-stage=${lastStage()}]`));
   $(`[data-stage=${lastStage()}]`).scrollIntoView({ block: 'nearest' }); // 低い画面では一覧がスクロールする
   stand(lastChar(), { stage: STAGES[lastStage()] });
+  STAGE_IDS.forEach(paintMap);
+  if (!developing) { developing = true; setTimeout(developMaps, 30); }
 }
 
 // キャラ選び：更衣室で、選んだキャラが右に立つ。もう一度押すか、下のボタンで始める

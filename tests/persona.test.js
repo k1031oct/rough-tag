@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CHARACTERS, CHARACTER_IDS } from '../src/logic/characters.js';
 import { STAGES, STAGE_IDS } from '../src/logic/stages.js';
+import { MAP, flowMarks, mapFrame } from '../src/view/stageMap.js';
 import { FLAIR, PERSONA } from '../src/view/persona.js';
 import { randomLook } from '../src/view/cosmetics.js';
 import { createRng } from '../src/logic/rng.js';
@@ -75,6 +76,23 @@ test('ステージの部品は、すべて3D表示と見取り図に定義があ
     for (const z of STAGES[id].zones) {
       if (z.kind !== 'bush') assert.match(mesh, new RegExp(`^  ${z.kind}(\\(|:)|'${z.kind}'`, 'm'), `${id}/${z.kind}`);
       if (z.kind !== 'canopy') assert.match(map, new RegExp(`\\b${z.look ?? z.kind}: '#`), `${id}/${z.kind}`);
+    }
+  }
+});
+
+test('見取り図：場内がすべて写り、流れと風の矢印はどの通り道にも出て、物に重ならない', () => {
+  for (const id of STAGE_IDS) {
+    const { bounds: b, obstacles, zones } = STAGES[id];
+    const f = mapFrame(b);
+    assert.ok(Math.abs(f.w / f.h - MAP.w / MAP.h) < 1e-9, id); // 縦横の比が変わると、配置がゆがむ
+    assert.ok(f.x < b.x && f.y < b.y && f.x + f.w > b.x + b.w && f.y + f.h > b.y + b.h, id);
+    for (const z of zones.filter((q) => q.flow)) {
+      const marks = flowMarks(STAGES[id], z);
+      assert.ok(marks.length >= 2, `${id}/${z.kind}`);
+      for (const k of marks) {
+        const [x, y] = [z.x + z.w * (z.flow.x ? k : 0.5), z.y + z.h * (z.flow.y ? k : 0.5)];
+        assert.ok(!obstacles.some((o) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h), `${id}/${z.kind}`);
+      }
     }
   }
 });

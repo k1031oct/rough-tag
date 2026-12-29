@@ -19,6 +19,7 @@ import { PLACES, createPlaces } from './places.js';
 import { createLighting } from './lighting.js';
 import { setFine } from './materials.js';
 import { createProps } from './props.js';
+import { mapFrame } from './stageMap.js';
 import { createStage } from './stageMesh.js';
 import { AWAY, CLEARED, HERO, LOOP, START, TITLE_STALL, beat, impact, titleCast } from './titleScene.js';
 import { LANG, T, foulName } from './strings.js';
@@ -26,6 +27,7 @@ import { LANG, T, foulName } from './strings.js';
 const SLY_TIME = 1.1; // 犯則の瞬間から悪い顔を続ける時間
 const FEAR = 135; // 鬼がこれより近いと怯える
 const EYE_HEIGHT = 34;
+const MAP_TILT = 1.12; // 見取り図を撮る角度（ラジアン。真上が π/2）
 
 export function createRenderer({ view, hud: hudCanvas, stage, quality: forced }) {
   const gl = new THREE.WebGLRenderer({ canvas: view, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -509,10 +511,48 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     return out;
   }
 
+  // ステージ選択の見取り図：遊ぶときと同じ景色を、上から撮る。
+  // 少しだけ南へ傾けて壁や幹を見せ、傾きで縮む分は縦に伸ばすので、地面の上の配置は真上から見た図と同じになる
+  function stageShot(next, w, h) {
+    useStage(next);
+    const others = scene.children.filter((o) => o.visible && !o.isLight && o !== ground.group);
+    for (const o of others) o.visible = false;
+    setGloom(0);
+    const { x, y, w: wide, h: deep } = mapFrame(next.bounds);
+    const [cx, cz, s] = [x + wide / 2, y + deep / 2, Math.sin(MAP_TILT)];
+    const cam = new THREE.OrthographicCamera(-wide / 2, wide / 2, (deep / 2) * s, (-deep / 2) * s, 10, 2400);
+    cam.position.set(cx, 1200 * s, cz + 1200 * Math.cos(MAP_TILT));
+    cam.lookAt(cx, 0, cz);
+    const { near, far } = scene.fog;
+    [scene.fog.near, scene.fog.far] = [8000, 9000];
+    ground.group.visible = true;
+    ground.front.visible = false;
+    if (ground.roof) ground.roof.visible = false;
+    if (ground.rear) ground.rear.visible = true;
+    if (ground.rail) ground.rail.visible = true;
+    for (const { group: g } of ground.obstacles) g.visible = true;
+    ground.update([], cam, 1, { actors: [], clock: 0, stage: { gushing: false, blowing: true } }); // 突風は吹いているところを写す
+    light.field();
+    const fine = quality.level ? 1 : 2; // 倍の細かさで描いて縮め、細い線をなめらかにする
+    gl.setPixelRatio(1);
+    gl.setSize(w * fine, h * fine, false);
+    gl.render(scene, cam);
+    const out = document.createElement('canvas');
+    [out.width, out.height] = [w, h];
+    const c = out.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(view, 0, 0, w, h);
+    if (ground.roof) ground.roof.visible = true;
+    [scene.fog.near, scene.fog.far] = [near, far];
+    for (const o of others) o.visible = true;
+    resize();
+    return out;
+  }
+
   addEventListener('resize', resize);
   setQuality(forced ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)); // スマホとタブレットは1段下げて始める
   return {
-    render, react, portrait, dress,
+    render, react, portrait, stageShot, dress,
     useEmotes(next) { mine = next; },
     // ホーム画面で手前に映すキャラ
     // emote: そのエモートを続ける / title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
