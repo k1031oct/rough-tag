@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
-import { FOULS, REFEREE, STRUGGLE, SPEC, TUNE } from '../src/logic/config.js';
+import { FOULS, REFEREE, SIDELINE, STRUGGLE, SPEC, TUNE } from '../src/logic/config.js';
 import { canSee, stepInfamy, witness } from '../src/logic/referee.js';
 import { useFoul } from '../src/logic/fouls.js';
 import { pathClear } from '../src/logic/geometry.js';
@@ -133,7 +133,7 @@ test('視界は背の高い障害物でさえぎられ、低い障害物では�
   assert.ok(!canSee(w, me));
 });
 
-test('タッチは悪名の対象外。AIが捕まると鬼が交代、プレイヤーが捕まると終了', () => {
+test('タッチは悪名の対象外。AIが捕まると鬼が交代、プレイヤーが捕まると成績が決まる', () => {
   const { w, me, oni } = arena({ seen: true });
   me.x = 800;
   const prey = w.actors.find((a) => a.role === 'runner' && !a.isPlayer);
@@ -150,7 +150,8 @@ test('タッチは悪名の対象外。AIが捕まると鬼が交代、プレイ
   step(b.w, idle);
   assert.equal(b.w.phase, 'play', 'あがく時間がある');
   settle(b.w);
-  assert.equal(b.w.result.outcome, 'caught');
+  assert.equal(b.w.fallen.outcome, 'caught');
+  assert.deepEqual([b.me.role, b.w.phase], ['out', 'play'], '残り時間は場外から続く');
 });
 
 test('行動不能の鬼はタッチできない', () => {
@@ -201,7 +202,7 @@ test('AIだけで多数回進めても、鬼は常に1体、位置は枠内、�
       assert.equal(w.actors.filter((a) => a.role === 'oni').length, 1);
       for (const a of w.actors) {
         const b = w.stage.bounds;
-        assert.ok(a.x >= b.x && a.x <= b.x + b.w && a.y >= b.y && a.y <= b.y + b.h);
+        assert.ok(a.x >= b.x && a.x <= b.x + b.w && (a.role === 'out' ? a.y === b.y - SIDELINE.gap : a.y >= b.y && a.y <= b.y + b.h));
         assert.ok(a.stamina >= 0 && a.stamina <= 100 && a.infamy >= 0 && a.infamy <= 100);
       }
       assert.ok(++steps < 60 * 95);

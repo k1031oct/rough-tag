@@ -47,6 +47,11 @@ export const FOULS = {
   hurl: { side: 'any', stamina: 10, infamy: 25, stun: 1.2, time: 0.4, speed: 330 },
   shield: { side: 'any', stamina: 10, infamy: 15, unscored: true },
   dive: { side: 'any', stamina: 25, infamy: 35, stun: 1, cooldown: 4, range: 36, time: 0.5, speed: 400, aim: 210, missStiff: 0.3 /* 仮 */ },
+  // 落ちた小物を投げる（trinkets.js）。拾うのは反則ではない。すべて仮
+  // range / halfAngle: この範囲の相手には、自動で狙いを合わせる
+  pitch: { side: 'any', stamina: 10, infamy: 10, stagger: 0.35, cooldown: 0, range: 200, halfAngle: 0.6, speed: 420, time: 0.5, unscored: true },
+  // 場外からの投げ込み（sideline.js）。捕まって抜けた者だけが使う。すべて仮
+  lob: { side: 'out', stamina: 15, infamy: 15, cooldown: 6, unscored: true },
 };
 // 逃げる側がいつも持っている共通犯則（ボタンの並び順）
 export const RUNNER_KIT = ['punch', 'slide', 'sand'];
@@ -70,6 +75,38 @@ export const TUNE = {
   gestureTime: 0.25, // 犯則のしぐさを見せる時間
   markTime: 8,
   propRadius: 14,
+};
+
+// 場外からの投げ込み（仮の値。sideline.js）
+export const SIDELINE = {
+  gap: 14, seat: 58, // 奥の柵の外の、柵からの距離と、座る間隔
+  speed: 170, // プレイヤーが柵に沿って動く速さ
+  wait: 2, // 場外に出てから、最初に投げられるまで
+  max: 8, // 1ラウンドに投げられる数
+  air: 0.6, pace: 600, // 落ちるまでの時間 = air + 距離 / pace
+  lead: 0.8, // 走っている相手の、どれだけ先を狙うか（1で、まっすぐ走り続ければ必ず当たる）
+  aim: 0.5, blank: 260, // 向きからこの角度までの相手を狙う。いなければ、この距離の所へ投げる
+  spare: 5, // 一度当たった相手に、次の投げ込みが効かない時間（だれが投げても）
+  between: 2.5, // AIどうしの投げ込みの間隔
+  think: 4, // AIが次に投げるまでの、余分な待ち時間の最大
+  miss: 30, // AIの狙いのずれ
+  foe: 0.7, // AIが鬼を狙う率。残りは逃走者を道連れにする
+};
+export const LOBS = {
+  paper: { radius: 26, stagger: 0.35 }, // 紙玉：一番近い1体がよろける
+  eraser: { radius: 42, wobble: 1 }, // 黒板消し：粉を吸った全員がふらつく
+};
+
+// 落ちた小物（仮の値。trinkets.js）
+export const TRINKET = {
+  chance: 0.5, // 気絶・転倒したとき、身に着けた小物が落ちる率
+  shake: 0.6, // これより短い気絶・転倒では落ちない
+  scatter: 30, // 落ちる場所までの距離
+  reach: 34, // 拾える距離
+  size: 8,
+  lift: 16, // 飛んでいる間の、投げた者の足元からの高さ
+  seek: 140, // AIの逃走者が、鬼が遠いときに拾いに行く距離
+  grab: 0.5, // AIが、手の届く小物を拾う率（考えるたび）
 };
 
 export const EMOTE_TIME = 1.8; // あおり以外のエモートの長さ。動くと途中でやめる

@@ -227,10 +227,10 @@ test('あがき：外す・何もしないと、通常どおり捕獲。つか�
   assert.ok(a.w.grab, '猶予のうち');
   until(a.w, STRUGGLE.deaf / STRUGGLE.time + 0.03);
   step(a.w, press);
-  assert.equal(a.w.result.outcome, 'caught');
+  assert.equal(a.w.fallen.outcome, 'caught');
   const b = grabbed();
   run(b.w, STRUGGLE.time + STEP);
-  assert.equal(b.w.result.outcome, 'caught');
+  assert.equal(b.w.fallen.outcome, 'caught');
 });
 
 test('あがき：見られていれば悪名+15。疲れていると当たりが狭い', () => {
@@ -295,7 +295,7 @@ test('あがき：倒れている相手はもがけない。仲間が鬼を殴�
   Object.assign(a.foe, { x: 520, y: 400 });
   a.me.lock = { kind: 'fall', left: 1 };
   step(a.w, idle);
-  assert.equal(a.w.result.outcome, 'caught');
+  assert.equal(a.w.fallen.outcome, 'caught');
   const { w, me, foe } = grabbed();
   const ally = w.actors.find((o) => o.role === 'runner' && !o.isPlayer);
   Object.assign(ally, { x: 560, y: 400, face: { x: -1, y: 0 } });

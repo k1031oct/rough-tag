@@ -11,6 +11,7 @@ import { createCamera } from './camera.js';
 import { createCharacter } from './characters.js';
 import { createCone } from './coneMesh.js';
 import { createEffects } from './effects.js';
+import { trinketOf } from './cosmetics.js';
 import { EMOTE_POSES } from './emotes.js';
 import { createHud } from './hud.js';
 import { FLAIR, PERSONA } from './persona.js';
@@ -21,8 +22,6 @@ import { createProps } from './props.js';
 import { createStage } from './stageMesh.js';
 import { AWAY, CLEARED, HERO, LOOP, START, TITLE_STALL, beat, impact, titleCast } from './titleScene.js';
 import { LANG, T, foulName } from './strings.js';
-
-const BENCH = 58; // 捕まったキャラが座る間隔
 
 const SLY_TIME = 1.1; // 犯則の瞬間から悪い顔を続ける時間
 const FEAR = 135; // 鬼がこれより近いと怯える
@@ -178,6 +177,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         }
         if (Math.random() < 0.35 && !a.isPlayer) bubbles.set(a.id, { text: T.lines[a.id], left: 1.6 });
       }
+      if (e.type === 'spill') { SFX.spill(); if (e.id === e.owner) float(T.spill, a, '#fff', 24); }
+      if (e.type === 'pickup') SFX.pickup();
+      if (e.type === 'plop') { SFX.plop(); effects.dust(e.x, e.y, e.kind === 'eraser' ? 22 : 5, e.kind === 'eraser' ? 1.3 : 0.6, surfaceAt(world.stage, e.x, e.y).z); }
+      if (e.type === 'fallen') { SFX.lose(); banner = { str: T.fallen, left: 2.4 }; eye.reset(a, { x: a.x, y: a.y + 100 }); }
       if (e.type === 'seize') { if (!a.isPlayer) bubbles.set(a.id, { text: T.struggling, left: 1.2 }); float(T.seized, a, '#ffc93d'); }
       if (e.type === 'unhand') { SFX.wriggle(); bubbles.delete(a.id); float(T.wriggled, a, '#8ff0ac', 24); }
       if (e.type === 'shield') { actor(a.id).sly = SLY_TIME; SFX.shield(); float(T.shield, a, '#ffe14d', 24); }
@@ -221,12 +224,12 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         SFX.tag();
         jolt(actor(a.id), 0.3);
         bubbles.set(a.id, { text: T.caughtLines[a.id], left: 2 });
-        effects.burst(a.x, a.y);
+        effects.burst(e.x, e.y, e.z);
         if (world.mode === 'oni') banner = { str: T.left(world.actors.filter((o) => o.role === 'runner').length), left: 1.1 };
         else if (!a.isPlayer) banner = { str: T.itIs(T.names[a.id]), left: 1.3 };
       }
       if (e.type === 'over') {
-        SFX[e.outcome === 'escaped' || e.outcome === 'sweep' ? 'win' : 'lose']();
+        SFX[e.outcome === 'escaped' || e.outcome === 'sweep' ? 'win' : e.outcome === 'caught' ? 'start' : 'lose'](); // 捕まった音は、捕まった時に鳴らしてある
         // せりふは自分だけ（全員が話すと、吹き出しが重なって読めない）
         const me = world.actors.find((o) => o.isPlayer);
         if (verdict(world, me) === 'win') bubbles.set(me.id, { text: T.winLines[me.id], left: 2 });
@@ -249,6 +252,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const ch = actor(a.id);
     const end = verdict(world, a);
     if (end === 'win') return 'happy';
+    if (a.role === 'out' && ch.sly > 0) return 'foul';
     if (end === 'lose' || a.role === 'out') return PERSONA[a.id].loseMood;
     if (ch.sly > 0) return 'foul';
     if (a.lock?.kind === 'grab' || a.seizing) return 'foul';
@@ -264,23 +268,24 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (ch.sly > 0) ch.sly -= dt;
       if (ch.flairLeft > 0) ch.flairLeft -= dt;
     }
-    let seat = 0;
     for (const a of world.actors) {
       const lock = a.lock?.kind === 'seized' ? 'held' : a.lock?.kind ?? (a.seizing ? 'grab' : null); // 掴みの姿は、タッチのときと同じ
       const g = lock === 'penalty' ? null : a.gesture;
       const out = a.role === 'out';
-      // つかまったキャラは、奥の柵の外に並んで座る
       const end = verdict(world, a);
       const emote = end || out || lock ? null : a.motion?.kind === 'taunt' ? mine.taunt : a.emote > 0 ? mine.express : null;
       const flair = actor(a.id).flairLeft > 0 && !a.air ? actor(a.id).flair : null;
       actor(a.id).floor = out ? 0 : floorOf(world, a);
-      const at = out ? { x: b.x + b.w / 2 + (seat++ - 2) * BENCH, y: b.y - 14 } : a;
+      if (actor(a.id).worn) actor(a.id).worn.visible = !a.bare;
+      const throwing = g?.kind === 'lob' || g?.kind === 'pitch';
+      // 捕まったAIは、投げるとき以外は奥の柵の外に座っている。プレイヤーは立って歩ける
+      const outside = lock ?? (throwing ? 'hurl' : a.isPlayer ? null : 'out');
       animate(actor(a.id), {
-        x: at.x, y: at.y, z: out ? 0 : end ? floorOf(world, a) : a.z,
-        face: out ? TO_CAMERA : g?.face ?? a.face,
+        x: a.x, y: a.y, z: end ? floorOf(world, a) : a.z,
+        face: out && !a.isPlayer && !throwing ? TO_CAMERA : g?.face ?? a.face,
         moving: a.moving && !end, dashing: a.dashing,
         emote,
-        act: emote ? 'emote' : out ? 'out' : end ?? (a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' && lock !== 'held' ? g.kind : lock ?? (a.climbing ? 'climb' : a.air ? 'jump' : flair)),
+        act: emote ? 'emote' : out ? outside : end ?? (a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' && lock !== 'held' ? (throwing ? 'hurl' : g.kind) : lock ?? (a.climbing ? 'climb' : a.air ? 'jump' : flair)),
         punch: g && (g.kind === 'punch' || g.kind === 'reach') ? g.left / TUNE.gestureTime : 0,
         reach: g?.kind === 'reach' ? g.length ?? FOULS.reach.range : 62,
         oni: a.role === 'oni', wobble: a.wobble > 0 && !out, mood: emote ? EMOTE_POSES[emote].mood : moodOf(world, a, oni),
@@ -294,11 +299,12 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     }
     // 葉っぱ人形：タヌケルそっくりで、大きな葉っぱが目印
     for (const [id, ch] of cast) if (id.startsWith('decoy')) ch.root.visible = false;
-    props.update(world, dt);
+    props.update(world, dt, (id) => trinketOf(looks[id]));
     for (const d of fakes) if (!world.decoys.includes(d)) { effects.splash(d.x, d.y, 'leaf', 16); effects.dust(d.x, d.y, 14, 1.1, d.z); } // 時間切れで、どろんと消える
     fakes = [...world.decoys];
     world.decoys.forEach((d, i) => {
       const ch = actor(`decoy${i}`, d.owner);
+      if (ch.worn) ch.worn.visible = !world.actors.find((a) => a.id === d.owner).bare;
       animate(ch, { x: d.x, y: d.y, z: d.z ?? 0, face: TO_CAMERA, moving: false, dashing: false, act: null, oni: d.side === 'oni' }, dt);
       props.leafOver(i, d.x, (d.z ?? 0) + 66 + Math.sin(world.clock * 6) * 2, d.y);
     });
@@ -369,6 +375,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   }
   function poseHome(dt) {
     props.hide();
+    for (const ch of cast.values()) if (ch.worn) ch.worn.visible = true;
     if (onTitle) {
       poseTitle(dt);
       return;
@@ -449,9 +456,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       ground.front.visible = true;
       scene.fog.far = 2900;
       eye.follow(me, dt);
+      if (ground.rear) ground.rear.visible = camera.position.z > ground.rear.userData.z;
       ground.update([me], camera, dt, world);
     } else {
       poseHome(dt);
+      if (ground.rear) ground.rear.visible = true;
       ground.update([], camera, dt);
     }
     effects.update(dt);
@@ -479,6 +488,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (act) ch.t = 0.81; // いつ撮っても、同じ見せ場になるように
     for (let i = 0; i < time * 20; i++) animate(ch, { x: SCHOOLYARD.show[0], y: SCHOOLYARD.show[1], face: lying ? { x: 1, y: 0.25 } : { x: 0.2, y: 1 }, moving: false, dashing: false, act, mood, ...more }, 0.05);
     ch.root.visible = true;
+    if (ch.worn) ch.worn.visible = true;
     cam.position.set(SCHOOLYARD.show[0], act ? 72 : 66, SCHOOLYARD.show[1] + (act ? 310 : 288));
     cam.lookAt(SCHOOLYARD.show[0], lying ? 20 : 41, SCHOOLYARD.show[1]);
     gl.setPixelRatio(1);

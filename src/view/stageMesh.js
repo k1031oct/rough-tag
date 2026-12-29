@@ -420,6 +420,7 @@ export function createStage(stage) {
   return {
     group,
     front: around.front,
+    rear: around.rear,
     sky: around.sky,
     // 低い画質では、草むらなどの細かい飾りを出さない
     setLevel(level) { for (const g of around.trim ?? []) g.visible = level < 2; },

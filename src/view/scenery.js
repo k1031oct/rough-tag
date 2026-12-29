@@ -203,8 +203,8 @@ const BACKDROP = {
     p.push(box('#8f5a38', [58, 58, 3], [cx, 29, z + 9], undefined, 1), box('#b9573f', [78, 6, 30], [cx, 64, z + 20], undefined, 1.5), box('#d9cdbb', [84, 5, 34], [cx, 2, z + 22], undefined, 1));
     for (const k of [-1, 1]) { shiny.push(box('#6fa9cf', [22, 44, 2], [cx + k * 13.5, 29, z + 10.8])); p.push(tube('#fffaf0', 3, 3.6, 60, [cx + k * 33, 33, z + 31])); }
     for (let i = -14; i <= 14; i++) if (Math.abs(i) > 2) leaf.push(...leafy(i % 2 ? '#5fae50' : '#74bd5c', [14, 11, 11], [cx + i * 21, 8, z + 18], 34, 7, 8));
-    // 旗のポール
-    p.push(tube('#f4f6fa', 1.6, 2.2, 150, [cx - 190, 75, z + 46], undefined, undefined, 8), ball('#ffd04a', [3.6, 3.6, 3.6], [cx - 190, 151, z + 46], undefined, 10), box('#2f8f8a', [44, 28, 1], [cx - 167, 132, z + 46]), starGeometryAt('#ffd04a', 8, [cx - 167, 132, z + 46.6]));
+    // 旗のポール（校舎のすぐ前。場外を映すカメラをふさがない位置）
+    p.push(tube('#f4f6fa', 1.6, 2.2, 150, [cx - 190, 75, z + 18], undefined, undefined, 8), ball('#ffd04a', [3.6, 3.6, 3.6], [cx - 190, 151, z + 18], undefined, 10), box('#2f8f8a', [44, 28, 1], [cx - 167, 132, z + 18]), starGeometryAt('#ffd04a', 8, [cx - 167, 132, z + 18.6]));
     // 並んだブランコ
     const sx = cx + 215;
     for (const k of [-1, 1]) for (const d of [-1, 1]) p.push(tube('#4f9be6', 2, 2, 62, [sx + k * 42, 29, z + 48 + d * 10], [d * 19, 0, 0], undefined, 8));
@@ -306,8 +306,8 @@ function outdoors(stage) {
   const shiny = [];
   const bush = [];
   BACKDROP[stage.id](p, cx, t, shiny, bush);
-  bunting(p, [l - 6, t - 14], [cx - 110, t - 30], 66, 22);
-  bunting(p, [cx + 110, t - 30], [r + 6, t - 14], 66, 22);
+  bunting(p, [l - 6, t - 78], [cx - 110, t - 78], 66, 22); // 場外の者（柵のすぐ外）を映すカメラの前を横切らないよう、奥へ離す
+  bunting(p, [cx + 110, t - 78], [r + 6, t - 78], 66, 22);
   group.add(solid(merge(p), matte()), solid(merge(shiny), gloss({ roughness: 0.12 })));
 
   // まわりの木と茂み。どちらを向いているか分かるよう、奥は校舎、手前は並木、左右は茂みにする
@@ -421,7 +421,9 @@ function indoors({ bounds: b }) {
     const k = i ? -1 : 1;
     return [box('#ffffff', [5, 52, 78], [x, 176, cz], undefined, 1.5), box('#e0503f', [5.6, 20, 28], [x + k * 0.6, 168, cz]), box('#ffffff', [6, 15, 22], [x + k * 0.8, 168, cz]), ring('#ff6b3c', 15, 1.8, [x + k * 19, 154, cz], [90, 0, 0]), ring('#ffffff', 11, 0.9, [x + k * 19, 142, cz], [90, 0, 0])];
   });
-  group.add(plain(floor), plain([...back, ...wall(bt - t, [l, cz], 90), ...wall(bt - t, [r, cz], -90), ...hoops]));
+  const rear = plain(back); // 奥の壁。場外の者を映すカメラが、この裏に回ったら隠す
+  rear.userData.z = t + 12;
+  group.add(plain(floor), rear, plain([...wall(bt - t, [l, cz], 90), ...wall(bt - t, [r, cz], -90), ...hoops]));
   // 天井の梁と照明
   const roof = [box('#e9d3ab', [r - l, 6, bt - t], [cx, H, cz])];
   for (let x = l + 60; x < r; x += 130) roof.push(box('#c98f5c', [12, 18, bt - t], [x, H - 12, cz], undefined, 2));
@@ -431,7 +433,7 @@ function indoors({ bounds: b }) {
   group.add(new THREE.Mesh(merge(lamps), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })));
   front.add(plain(wall(r - l, [cx, bt], 180)));
   group.add(front);
-  return { group, front };
+  return { group, front, rear };
 }
 
 // 星の飾りを、ほかの部品とまとめられる形にする

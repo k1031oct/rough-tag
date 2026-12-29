@@ -1,10 +1,11 @@
 // 単純な状態遷移のAI。state: chase / wander / flee / lured / revenge
-import { FOULS, TERRAIN, TUNE } from './config.js';
+import { FOULS, TERRAIN, TRINKET, TUNE } from './config.js';
 import { clamp, dist, norm, pathClear, sightClear, steerPoint } from './geometry.js';
 import { concealed, walkable } from './terrain.js';
 import { canFoul, getOni, level, punchTarget, slotKind, taggable } from './fouls.js';
 import { canSee } from './referee.js';
 import { heldBy } from './seize.js';
+import { nearTrinket } from './trinkets.js';
 
 const THINK = 0.18;
 const ON_TOP = 40; // これより高ければ、遊具の上にいる
@@ -30,6 +31,9 @@ export function aiInput(world, a, dt) {
     return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, foul: null });
   }
   b.input = a.seizing ? drag(world, a) : a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
+  // 手の届く小物は拾っておく（投げるのは decideFoul）
+  if (!b.input.foul && b.aggression > 0 && !a.lock && !a.motion && (b.only ?? 'seize') === 'seize'
+    && nearTrinket(world, a) && slotKind(world, a, 'seize') === 'pickup' && world.dice() < TRINKET.grab) b.input.foul = 'seize';
   b.input.vault = true; // 低い障害物は、歩いていても跳び越える
   if (b.input.dash && wetAhead(world, a, b.input) && world.rng() > 0.1) b.input.dash = false; // 水たまりの前では、たいてい走るのをやめる
   return b.input;
@@ -45,7 +49,7 @@ function decideFoul(world, a, b, input, rules, ctx) {
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[(from + i) % slots.length];
     if ((b.only && b.only !== slot) || !canFoul(world, a, slot)) continue; // only: 計測用に1つだけ使わせる
-    const plan = rules[slotKind(a, slot)]?.(ctx);
+    const plan = rules[slotKind(world, a, slot)]?.(ctx);
     if (!plan || world.rng() >= will * plan.p) continue;
     Object.assign(input, plan.dir, { foul: slot });
     return;
@@ -58,6 +62,7 @@ const ONI_RULES = {
   phase: ({ d, to, clear }) => !clear && d < 200 && { p: 0.5, dir: to },
   lure: ({ d }) => d > 170 && d < 280 && { p: 0.25 },
   seize: ({ d, clear, to }) => clear && d < FOULS.seize.range && { p: 0.35, dir: to }, // 投げて倒せば、あがかれずに捕まえられる
+  pitch: ({ d, clear, to }) => clear && d > 50 && d < FOULS.pitch.range - 10 && { p: 0.5, dir: to },
   reach: ({ d, clear }) => clear && d < FOULS.reach.range - 6 && { p: 0.7 },
   burrow: ({ d }) => d > 70 && d < 200 && { p: 0.15 },
   double: ({ d, to, clear }) => clear && d < 170 && { p: 0.35, dir: to },
@@ -115,6 +120,7 @@ const RUNNER_RULES = {
     if (ally && allyD < FOULS.seize.range && d < 170) return { p: ally.isPlayer ? 0.08 : 0.25, dir: allyTo }; // 味方を掴んで盾にする
     return open && d < FOULS.seize.range && { p: 0.25, dir: to };
   },
+  pitch: ({ d, clear, to, open }) => open && clear && d < FOULS.pitch.range - 10 && { p: 0.5, dir: to },
   kick: ({ d, clear }) => clear && d > 45 && d < 230 && { p: 0.5 },
   burrow: ({ d }) => d < 80 && { p: 0.7 },
   decoy: ({ d }) => d < 190 && { p: 0.3 },
@@ -179,6 +185,10 @@ function run(world, a, b) {
   for (const q of world.decoys) if (q.side === 'oni' && dist(a, q) < dist(a, threat)) threat = q;
   const d = dist(a, threat);
   b.state = d < 260 ? 'flee' : 'wander';
+  if (b.state === 'wander' && b.aggression > 0 && !a.holding) { // 鬼が遠ければ、近くに落ちている小物を拾いに行く
+    const t = world.trinkets.find((o) => !o.foul && Math.abs(o.z - a.z) < 8 && dist(a, o) < TRINKET.seek && pathClear(land, a, o, TUNE.radius - 1));
+    if (t) return { ...(dist(a, t) > TRINKET.reach - 10 ? norm(t.x - a.x, t.y - a.y) : { x: 0, y: 0 }), dash: false };
+  }
   const area = world.stage.bounds;
   let dir = DIRS[0];
   let best = -Infinity;

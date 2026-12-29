@@ -597,11 +597,14 @@ function syncControls() {
   const me = getPlayer(world);
   $('#game').classList.toggle('blind', me.blind > 0);
   if (!touch) return;
-  const slots = slotsOf(me);
-  foulButtons.forEach((b, i) => { b.hidden = i >= slots.length - 1; });
-  for (const [i, slot] of [...slots, 'taunt', 'seize'].entries()) {
+  const outside = me.role === 'out'; // 場外では、投げ込むボタンと「次へ」だけになる
+  document.body.classList.toggle('outside', outside);
+  const slots = outside ? ['lob'] : [...slotsOf(me), 'taunt', 'seize'];
+  const commons = outside ? 1 : slots.length - 3;
+  foulButtons.forEach((b, i) => { b.hidden = i >= commons; });
+  for (const [i, slot] of slots.entries()) {
     const f = foulState(world, me, slot);
-    const b = i >= slots.length - 1 ? $(`.act.${slot}`) : foulButtons[i];
+    const b = i >= commons ? $(`.act.${slot}`) : foulButtons[i];
     const name = foulName(f.kind);
     if (b.textContent !== name) b.textContent = name;
     b.classList.toggle('wait', !f.ready);
@@ -614,6 +617,7 @@ function steer(i) {
   const a = renderer.heading();
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const me = getPlayer(world);
+  if (me.role === 'out') return { x: -i.y * c - i.x * s, y: 0, aim: { x: c, y: s }, skip: i.skip, foul: i.act === 'foul0' || i.act === 'seize' ? 'lob' : null };
   const foul = i.act?.startsWith('foul') ? me.loadout[me.role]?.[Number(i.act[4])] ?? null : i.act;
   return { x: -i.y * c - i.x * s, y: -i.y * s + i.x * c, dash: i.dash, jump: i.jump, press: i.press, emote: i.emote, foul };
 }

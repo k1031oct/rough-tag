@@ -2,6 +2,7 @@
 import { FOULS, SPEC, STRUGGLE } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
 import { concealed, covered } from '../logic/terrain.js';
+import { lobKind } from '../logic/sideline.js';
 import { slotKind, canFoul, seizeTarget, tauntTarget } from '../logic/fouls.js';
 import { holderOf } from '../logic/seize.js';
 import { T, foulName } from './strings.js';
@@ -16,14 +17,15 @@ export const TAUNT_KEY = ['F'];
 export const SEIZE_KEY = ['G'];
 
 // ボタンの並び：共通犯則（最大3つ）と固有犯則
-export const slotsOf = (me) => [...(me.loadout[me.role] ?? []), 'special'];
+export const slotsOf = (me) => (me.role === 'out' ? ['lob'] : [...(me.loadout[me.role] ?? []), 'special']);
 
 // 犯則の準備状況。ボタン（タッチ）と画面下の札（PC）で共用する
 export function foulState(world, me, slot) {
-  const kind = slotKind(me, slot);
+  const kind = slotKind(world, me, slot);
+  if (kind === 'pickup') return { kind, wait: 0, tired: false, ready: canFoul(world, me, slot) }; // 反則ではなく、待ち時間もない
   return {
     kind,
-    wait: kind === 'slide2' || kind === 'hurl' ? 0 : (me.cooldown[slot] ?? 0) / FOULS[kind].cooldown,
+    wait: kind === 'slide2' || kind === 'hurl' || kind === 'pitch' ? 0 : (me.cooldown[slot] ?? 0) / FOULS[kind].cooldown,
     tired: me.stamina < FOULS[kind].stamina,
     ready: canFoul(world, me, slot),
   };
@@ -279,13 +281,17 @@ export function createHud(canvas) {
       c.restore();
       const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 70, 15, '#fff');
-      if (!touch) {
+      if (me.role === 'out') {
+        if (!touch) chip(W / 2, KEYS[0], world, me, 'lob');
+        text(`${T.lobs[lobKind(me)]}　${T.lobsLeft(me.lobs)}`, W / 2, H - 92, 18, me.lobs ? '#ffe9a8' : '#b9b2c2');
+        if (!touch) text(T.sideHow, W / 2, H - 116, 14, '#fff');
+      } else if (!touch) {
         const slots = slotsOf(me);
         const gap = Math.min(126, (W - 40) / (slots.length + 2));
         const left = W / 2 - ((slots.length + 1) * gap) / 2;
         slots.forEach((slot, i) => chip(left + i * gap, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
         chip(left + slots.length * gap, TAUNT_KEY, world, me, 'taunt', tauntTarget(world, me) !== null); // 相手に届く距離なら光る
-        chip(left + (slots.length + 1) * gap, SEIZE_KEY, world, me, 'seize', me.seizing !== null || seizeTarget(world, me) !== null);
+        chip(left + (slots.length + 1) * gap, SEIZE_KEY, world, me, 'seize', me.seizing !== null || me.holding !== null || slotKind(world, me, 'seize') === 'pickup' || seizeTarget(world, me) !== null);
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {
