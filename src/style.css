@@ -294,7 +294,7 @@ kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padd
 #marks .win { color: #8ff0ac; }
 #marks .lose { color: #ff9c8f; }
 #oniNews { display: flex; align-items: center; gap: 6px; font-size: 26px; opacity: 1; }
-#oniNews .face { width: 96px; height: 96px; display: block; }
+#oniNews .face { width: 76px; height: 76px; display: block; }
 #grudge:empty, #nextOni:empty { display: none; }
 #grudge { color: var(--red); font-weight: 700; }
 #stars { font-size: clamp(44px, 14vmin, 84px); line-height: 1; letter-spacing: .08em; color: #dccfb6; }
@@ -482,7 +482,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .keys table { font-size: 11px; }
   .keys th, .keys td { padding: 1px 8px 1px 0; }
   .pick { min-height: 38px; padding: 2px; font-size: 12px; }
-  #oniNews .face { width: 44px; height: 44px; }
+  #oniNews .face { width: 38px; height: 38px; }
   .foul { padding: 5px 8px; }
   .foul b { font-size: 14px; }
   .foul span, .foul em { font-size: 11px; }
@@ -567,3 +567,27 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 @keyframes turn { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; transform: rotate(-90deg); } }
 @media (orientation: portrait) { #rotate { display: flex; } }
+
+/* 操作の案内：画面の端に、紙の切れ端で小さく1行。並べて選ぶ画面（.page）では、下に細い帯を空けて、中身に重ねない */
+body { --foot: 26px; }
+#hints { position: fixed; left: 0; bottom: 0; height: var(--foot); padding: 0 20px; display: flex; align-items: center; gap: 16px; font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none; background: var(--grain) var(--deep); color: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+#hints:empty { display: none; }
+#hints span { display: flex; align-items: center; gap: 4px; }
+#hints kbd { font-size: 11px; line-height: 1.45; padding: 0 6px; }
+#hints kbd:last-of-type { margin-right: 2px; }
+.page { padding-bottom: var(--foot); }
+#ready .leaf { gap: 6px; }
+:is([data-state=shop], [data-state=season], [data-state=custom], [data-state=mode], [data-state=stage], [data-state=char], [data-state=ready], [data-state=final]) #hints { right: 0; clip-path: none; justify-content: center; }
+[data-state=settings] #hints { left: auto; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, 7px 100%); }
+.act::before { content: attr(data-key); position: absolute; left: 50%; top: -9px; translate: -50% 0; background: #fff; color: #2b2233; padding: 0 5px; font-size: 10px; line-height: 1.4; white-space: nowrap; }
+.act:is(:not([data-key]), [data-key=""])::before { display: none; }
+@media (max-height: 460px) {
+  body { --foot: 18px; }
+  .page { padding-bottom: var(--foot); }
+  #season .leaf { gap: 2px; }
+  #season #facts { gap: 3px; }
+  #season #facts div { padding: 1px 8px; }
+  #ready .leaf { gap: 2px; }
+  #hints { gap: 12px; padding: 0 12px; font-size: 11px; }
+  #hints kbd { font-size: 10px; line-height: 1.3; padding: 0 5px; }
+}

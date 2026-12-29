@@ -1,6 +1,6 @@
 // マウス・キーボード・タッチ・コントローラーを、ロジックが受け取る { x, y, dash, jump, press, emote } と、押された犯則ボタン act にまとめる。
 // カメラの回転（マウスの移動、C / V、画面の空いた所をなぞる）は、移動とは別に look で渡す。
-const KEYS = {
+export const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
   ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special', KeyF: 'taunt', KeyG: 'seize', KeyR: 'emote',

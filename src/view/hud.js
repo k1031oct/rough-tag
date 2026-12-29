@@ -6,6 +6,7 @@ import { lobKind } from '../logic/sideline.js';
 import { slotKind, canFoul, seizeTarget, tauntTarget } from '../logic/fouls.js';
 import { holderOf } from '../logic/seize.js';
 import { PAD_KEY } from './gamepad.js';
+import { playHints } from './hints.js';
 import { T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
@@ -161,6 +162,37 @@ export function createHud(canvas) {
     c.globalAlpha = 1;
   }
 
+  // 操作の案内：札の並びの外側、下の両隅に小さく。画面外の相手の矢印も、ここまでは下りてこない
+  function hint([keys, what], x, y, align, size = 11) {
+    const names = keys.map((k) => T.hintKeys[k] ?? k);
+    c.font = `800 ${size}px ${FONT}`;
+    const caps = names.map((n) => c.measureText(n).width + 10);
+    const wide = caps.reduce((a, b) => a + b + 3, 3) + c.measureText(T.hints[what]).width;
+    let at = align === 'left' ? x : align === 'right' ? x - wide : x - wide / 2;
+    names.forEach((n, i) => {
+      slab(at, y - size * 0.73, caps[i], size * 1.46, INK, 2);
+      text(n, at + caps[i] / 2, y + 1, size, '#fff', 'center', null);
+      at += caps[i] + 3;
+    });
+    text(T.hints[what], at + 3, y + 1, size, '#fff', 'left');
+  }
+  function hints(outside) {
+    const { state, play } = document.body.dataset;
+    if (state !== 'play') return; // 一時停止中は、その画面の案内（#hints）だけを出す
+    if (touch) { // 両隅はスティックとボタンが使うので、その間に。ほかの操作の名前は、ボタン自身に出ている
+      const rows = playHints(play === 'mouse' ? 'keys' : play, outside).filter(([, what]) => ['jump', 'camera', 'aim', 'pause'].includes(what));
+      const size = Math.max(11, 10 / unit); // 小さい画面でも読める大きさ
+      rows.forEach((r, i) => hint(r, (W - 100 / unit) / 2, H - size - (rows.length - 1 - i) * size * 1.7, 'center', size));
+      return;
+    }
+    const rows = playHints(play === 'touch' ? 'mouse' : play, outside);
+    const half = Math.ceil(rows.length / 2);
+    rows.forEach((r, i) => {
+      const [side, n] = i < half ? [0, half - 1 - i] : [1, rows.length - 1 - i];
+      hint(r, side ? W - 14 : 14, H - 14 - n * 20, side ? 'right' : 'left');
+    });
+  }
+
   let arrows = [];
   // 画面外の相手の方向：画面の縁に矢印を出す。hot なら大きく点滅させる
   function pointer(p, b, label, color, hot = false) {
@@ -285,8 +317,9 @@ export function createHud(canvas) {
       c.restore();
       const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 70, 15, '#fff');
+      const solo = (keys) => (document.body.dataset.play === 'keys' ? keys.slice(-1) : keys); // マウスを使っていなければ、クリックの絵ではなくキーの名前
       if (me.role === 'out') {
-        if (!touch) chip(W / 2, keysOf('lob'), world, me, 'lob');
+        if (!touch) chip(W / 2, solo(keysOf('lob')), world, me, 'lob');
         text(`${T.lobs[lobKind(me)]}　${T.lobsLeft(me.lobs)}`, W / 2, H - 92, 18, me.lobs ? '#ffe9a8' : '#b9b2c2');
         if (!touch) text(T.sideHow[device()], W / 2, H - 116, 14, '#fff');
       } else if (!touch) {
@@ -294,10 +327,11 @@ export function createHud(canvas) {
         const pad = device() === 'pad';
         const gap = Math.min(126, (W - 40) / (slots.length + 2));
         const left = W / 2 - ((slots.length + 1) * gap) / 2;
-        slots.forEach((slot, i) => chip(left + i * gap, keysOf(slot, i), world, me, slot));
+        slots.forEach((slot, i) => chip(left + i * gap, solo(keysOf(slot, i)), world, me, slot));
         chip(left + slots.length * gap, pad ? [PAD_KEY.taunt] : TAUNT_KEY, world, me, 'taunt', tauntTarget(world, me) !== null); // 相手に届く距離なら光る
         chip(left + (slots.length + 1) * gap, pad ? [PAD_KEY.seize] : SEIZE_KEY, world, me, 'seize', me.seizing !== null || me.holding !== null || slotKind(world, me, 'seize') === 'pickup' || seizeTarget(world, me) !== null);
       }
+      hints(me.role === 'out');
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {
         text(marked ? `⚠ ${T.marked}` : T.watched, W - 14, 66, 18, marked ? '#ff8b78' : '#ffe14d', 'right');
