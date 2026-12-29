@@ -82,10 +82,28 @@ test('タイトル：「ゲームをおわる」は普通のボタンで、終�
   globalThis.window = { close() { closed++; } };
   try {
     quitApp();
+    // アプリ（exe）が用意した窓口があれば、それだけを呼ぶ。失敗したときは、終了画面を出して閉じてみる
+    let quits = 0;
+    let stayed = 0;
+    globalThis.window.roughQuit = () => { quits++; };
+    quitApp(() => { stayed++; });
+    await null;
+    assert.deepEqual([quits, stayed, closed], [1, 0, 1]);
+    globalThis.window.roughQuit = () => { throw new Error('だめ'); };
+    quitApp(() => { stayed++; });
+    globalThis.window.roughQuit = () => Promise.reject(new Error('だめ'));
+    quitApp(() => { stayed++; });
+    await new Promise((done) => setTimeout(done));
+    assert.deepEqual([stayed, closed], [2, 3]);
+    delete globalThis.window.roughQuit;
+    const order = [];
+    globalThis.window.close = () => order.push('close');
+    quitApp(() => order.push('stay'));
+    assert.deepEqual(order, ['stay', 'close'], '終了画面を出してから閉じる');
   } finally {
     globalThis.window = old;
   }
-  assert.equal(closed, 1);
+  assert.equal(closed, 3);
 });
 
 test('ロゴ：日英の題名の文字がすべてそろい、座標は有限', async () => {
