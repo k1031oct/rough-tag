@@ -1,6 +1,6 @@
 # rough 鬼ごっこ / ROUGH Tag
 
-鬼ごっこ、ただし殴れる。 / Tag, but you can punch.
+追う、逃げる、殴る、蹴る。 / Chase, flee, punch, kick.
 
 `dist/index.html` をブラウザで開くと遊べます（サーバー不要、通信なし）。
 言語はブラウザの設定に従い、「せってい」で切り替えられます（`?lang=en` / `?lang=ja` でも可）。
