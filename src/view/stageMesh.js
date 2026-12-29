@@ -631,6 +631,7 @@ export function createStage(stage) {
     // 低い画質では、草むらなどの細かい飾りを出さない
     setLevel(level) { for (const g of around.trim ?? []) g.visible = level < 2; },
     rail: around.rail,
+    roof: around.roof,
     obstacles,
     // カメラとプレイヤーの間に入った障害物を透かす。ほかのキャラが隠れている分は透かさない
     // world: 遊んでいる最中だけ渡す
