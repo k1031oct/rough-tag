@@ -80,6 +80,7 @@ export function createLighting(gl, scene, b) {
   mix();
   return {
     back,
+    blobs,
     focus,
     field: () => focus(b.x + b.w / 2, b.y + b.h / 2, 0),
     setLevel(next) {

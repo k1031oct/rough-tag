@@ -11,6 +11,7 @@ import { createCamera } from './camera.js';
 import { createCharacter } from './characters.js';
 import { createCone } from './coneMesh.js';
 import { createEffects } from './effects.js';
+import { createFlats } from './flats.js';
 import { trinketOf } from './cosmetics.js';
 import { EMOTE_POSES } from './emotes.js';
 import { createHud } from './hud.js';
@@ -19,6 +20,7 @@ import { PLACES, createPlaces } from './places.js';
 import { createLighting } from './lighting.js';
 import { setFine } from './materials.js';
 import { createProps } from './props.js';
+import { blobTexture } from './textures.js';
 import { mapFrame } from './stageMap.js';
 import { createStage } from './stageMesh.js';
 import { AWAY, CLEARED, HERO, LOOP, START, TITLE_STALL, beat, impact, titleCast } from './titleScene.js';
@@ -118,6 +120,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   const oniRing = marker('#ff2536');
 
   const hud = createHud(hudCanvas);
+  const flats = createFlats(view.parentElement, view);
   let fakes = []; // いま出ている葉っぱ人形
   let floats = [];
   let bubbles = new Map();
@@ -355,10 +358,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     light.setGloom(k);
     for (const m of ground.sky ?? []) m.color.lerpColors(DAY.sky, DUSK.sky, k);
   }
-  function poseTitle(dt) {
+  // hold: 舞台転換の間。手前のキャラだけが動き、ほかの全員は、書き割りの絵と同じ姿で待つ
+  function poseTitle(dt, hold = false) {
     for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
     const was = clock;
-    clock += dt;
+    if (!hold) clock += dt;
     if (quiet && clock % LOOP > AWAY) clock = 0;
     cheer = Math.max(0, cheer - dt);
     const now = beat(clock);
@@ -367,12 +371,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const all = titleCast(clock, { camera: HERO.x - 40 });
     [hero, ...CHARACTER_IDS.filter((id) => id !== hero), 'hoo'].forEach((id, i) => {
       actor(id).floor = all[i].z;
-      animate(actor(id), i === 0 && cheer > 0 ? { ...all[0], act: 'win', punch: 0, mood: 'happy' } : all[i], dt);
+      if (hold && i) { animate(actor(id), all[i], 0); return; }
+      animate(actor(id), i === 0 && hop > 0 ? { ...all[0], act: 'jump', punch: 0, mood: 'happy' } : i === 0 && cheer > 0 ? { ...all[0], act: 'win', punch: 0, mood: 'happy' } : all[i], dt);
       if (dt > 0 && all[i].dashing && Math.random() < 0.3) effects.dust(all[i].x, all[i].y, 1, 0.4);
     });
     const at = impact(was, clock);
-    if (at) effects.burst(at.x, at.y);
-    if (dt > 0 && !still && Math.random() < 0.05) effects.splash(HERO.x - 200 + Math.random() * 400, HERO.y - 60 - Math.random() * 160, 'leaf', 1);
+    if (at && !hold) effects.burst(at.x, at.y);
+    if (dt > 0 && !still && !hold && Math.random() < 0.05) effects.splash(HERO.x - 200 + Math.random() * 400, HERO.y - 60 - Math.random() * 160, 'leaf', 1);
     ground.front.visible = false;
     setGloom(now.bad);
     const distance = eye.title(HERO.x, HERO.y - 24, { push: still ? 0 : now.bad, shake: still ? 0 : now.hit, drift });
@@ -380,11 +385,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     scene.fog.near = 900 * ((distance + 48) / 900) ** now.bad;
     scene.fog.far = 9000 * ((distance + 540) / 9000) ** now.bad;
   }
-  function poseHome(dt) {
+  function poseHome(dt, hold = false) {
     props.hide();
     for (const ch of cast.values()) if (ch.worn) ch.worn.visible = true;
     if (onTitle) {
-      poseTitle(dt);
+      poseTitle(dt, hold);
       return;
     }
     for (const [id, ch] of cast) ch.root.visible = id === hero;
@@ -397,7 +402,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     eye.home(x, y, box, z);
     actor(hero).floor = z;
     if (scenePose) {
-      if (dt > 0 && z && scenePose === 'win' && Math.random() < 0.35) effects.chips(x + (Math.random() - 0.5) * 190, y - 10 + Math.random() * 40, 'confetti', 1); // 紙ふぶき
+      if (dt > 0 && !hold && z && scenePose === 'win' && Math.random() < 0.35) effects.chips(x + (Math.random() - 0.5) * 190, y - 10 + Math.random() * 40, 'confetti', 1); // 紙ふぶき
       animate(actor(hero), { x, y, z, face: { x: 0.12, y: 1 }, moving: false, dashing: false, act: scenePose, mood: scenePose === 'win' ? 'happy' : PERSONA[hero].loseMood }, dt);
       return;
     }
@@ -407,9 +412,127 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const a = Math.PI / 2 + (demo ? -0.1 : dressing ? Math.sin(clock * 0.8) * 1.15 : 0.12 + Math.sin(clock * 0.5) * 0.22);
     animate(actor(hero), {
       x, y, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, idle: true, emote: demo,
-      act: demo && cheer <= 0 ? 'emote' : cheer > 0 ? 'win' : jab && t > JAB - 0.6 && punch > 0 ? 'punch' : null, punch: t > JAB - 0.6 ? punch : 0,
+      act: hop > 0 ? 'jump' : demo && cheer <= 0 ? 'emote' : cheer > 0 ? 'win' : jab && t > JAB - 0.6 && punch > 0 ? 'punch' : null, punch: t > JAB - 0.6 ? punch : 0,
       mood: demo && cheer <= 0 ? EMOTE_POSES[demo].mood : cheer > 0 || (!dressing && clock > JAB && t < 1.4) ? 'happy' : jab ? 'foul' : 'normal',
     }, dt);
+  }
+
+  // ---- 舞台転換（画面の側は shift.js、段取りは stagehands.js）。景色を書き割りの絵に写し、小さな動物たちが押して入れ替える
+  let turned = 0; // 画面が替わった。次のコマで、替わる前と後の景色を写す。値は進む向き
+  let drawn = null; // 直前に描いたメニューの場面
+  let hop = 0; // 手前のキャラが、足元を通る書き割りの継ぎ目を跳び越す高さ（0〜1）
+  let stoodAt = null; // 手前のキャラの、転換の前の立ち位置と大きさ（画面の画素）
+  let pushedTo = null; // 書き割りを押す係の位置
+  // 足元の丸い影を、いま見えているキャラの下に置く
+  const dots = (keep = () => true) => light.ground([...cast].filter((e) => e[1].root.visible && keep(e)).map(([, { root: { position: p }, floor = 0 }]) => [p.x, floor, p.z, p.y - floor]));
+  const sceneKey = () => (onTitle ? 'title' : `${place}/${sceneStage.id}/${box ? [box.x, box.y, box.w, box.h].map((n) => n.toFixed(2)) : ''}`);
+  const snap = () => { gl.render(scene, camera); return view; };
+  // 光のほかを、keep に入る物だけ残して隠す。返す関数で元に戻る
+  function only(keep) {
+    const hidden = scene.children.filter((o) => o.visible && !o.isLight && !keep.includes(o));
+    for (const o of hidden) o.visible = false;
+    return () => { for (const o of hidden) o.visible = true; };
+  }
+  const without = (list) => {
+    const shown = list.filter((o) => o.visible);
+    for (const o of shown) o.visible = false;
+    return () => { for (const o of shown) o.visible = true; };
+  };
+  // 手前のキャラの足元の位置と、背丈（画面の画素）
+  function standing() {
+    const [foot, top] = [project(hero, 0), project(hero, 60)];
+    return { x: foot.x * innerWidth, y: foot.y * innerHeight, tall: (foot.y - top.y) * innerHeight };
+  }
+  // 替わる前の景色を写す。前のコマの並びがまだ残っているうちに呼ぶ
+  function shootOld() {
+    if (flats.moving || !drawn || drawn.key === sceneKey()) return;
+    useStage(drawn.stage);
+    const back = without([effects.group, ...(drawn.titled ? [actor(drawn.hero).root] : [...cast.values()].map((ch) => ch.root))]);
+    dots();
+    flats.first(drawn.key, snap());
+    back();
+  }
+  // 替わった後の景色を写す。タイトルの全員は、動き出しの姿まで先に進めておく
+  function shootNew() {
+    const key = sceneKey();
+    if (!flats.moving) return;
+    if (onTitle) for (let i = 0; i < 10; i++) for (const id of cast.keys()) if (id !== hero) settle(id);
+    const back = without([effects.group, actor(hero).root]);
+    dots();
+    flats.push(key, turned, snap());
+    back();
+    stoodAt = drawn?.at ?? null;
+  }
+  const settle = (id) => {
+    const i = [hero, ...CHARACTER_IDS.filter((c) => c !== hero), 'hoo'].indexOf(id);
+    if (i > 0) animate(actor(id), titleCast(clock, { camera: HERO.x - 40 })[i], 0.05);
+  };
+  // 転換の間、手前のキャラを前の立ち位置から次の立ち位置へ、ひと跳びで移す
+  function slideHero() {
+    camera.clearViewOffset();
+    const to = standing();
+    if (!flats.moving) return to;
+    const k = Math.min(1, Math.max(0, (flats.k - 0.15) / 0.7));
+    const e = k * k * (3 - 2 * k);
+    const at = stoodAt ?? to;
+    const now = { x: at.x + (to.x - at.x) * e, y: at.y + (to.y - at.y) * e - Math.sin(k * Math.PI) * to.tall * 0.42, tall: at.tall + (to.tall - at.tall) * e };
+    hop = k > 0 && k < 1 ? 1 : 0;
+    const zoom = now.tall / to.tall;
+    camera.setViewOffset(innerWidth, innerHeight, to.x - now.x / zoom, to.y - now.y / zoom, innerWidth / zoom, innerHeight / zoom);
+    return now;
+  }
+
+  // 運び手。本人たちとは別の、小さな控えの姿。初めての転換の前に、手の空いたときに作っておく
+  const crew = new Map();
+  const crewEye = new THREE.OrthographicCamera(0, 1, 1, 0, 1, 1600);
+  crewEye.position.set(0, 0, 700);
+  const shade = new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, fog: false });
+  function hire(id) {
+    if (!crew.has(id)) {
+      const ch = createCharacter(id);
+      for (const m of ch.fringe) m.visible = false; // 小さいので、毛の房は植えない
+      ch.shade = new THREE.Mesh(new THREE.PlaneGeometry(58, 13), shade);
+      ch.root.visible = ch.shade.visible = false;
+      crew.set(id, ch);
+      scene.add(ch.root, ch.shade);
+    }
+    return crew.get(id);
+  }
+  // hands: 運び手の姿（shift.js の update） / pusher: 書き割りを押す係 / floor: 床の高さ（画面の画素）
+  function drawCrew({ hands, pusher, size, floor, dt }) {
+    const list = [...hands];
+    const { seam, dir, moving } = flats;
+    if (moving && seam !== null) pushedTo = { x: seam + dir * size * 0.42, dir, t: (pushedTo?.t ?? 0) + dt };
+    else if (pushedTo) Object.assign(pushedTo, { x: pushedTo.x - pushedTo.dir * dt * size * 9, t: pushedTo.t + dt, done: true });
+    if (pushedTo) {
+      if (pushedTo.x < -size || pushedTo.x > innerWidth + size) pushedTo = pushedTo.done ? null : pushedTo;
+      if (pushedTo) for (const id of pusher) list.push({ id, x: pushedTo.x, z: 0, face: { x: -pushedTo.dir, y: 0.35 }, act: pushedTo.done ? null : 'grab', moving: true, dashing: true, stride: pushedTo.t * 34, mood: 'foul' });
+    }
+    if (!list.length) return;
+    const unit = size / 58; // 1単位が画面の何画素か
+    Object.assign(crewEye, { right: innerWidth / unit, top: innerHeight / unit });
+    crewEye.updateProjectionMatrix();
+    const roots = [];
+    const back = only([]); // 姿勢を付けると運び手が見える状態になるので、先に隠す物を決める
+    for (const { id, x, z, stride, ...pose } of list) {
+      const ch = hire(id);
+      const [px, py] = [x / unit, (innerHeight - floor + z) / unit];
+      ch.stride = stride;
+      animate(ch, { ...pose, x: px, y: 0, z: py }, dt);
+      ch.shade.position.set(px, (innerHeight - floor) / unit, -60);
+      roots.push(ch.root, ch.shade);
+    }
+    for (const o of roots) o.visible = true;
+    const { fog } = scene;
+    scene.fog = null;
+    gl.autoClear = false;
+    gl.shadowMap.autoUpdate = false; // 影は、手前のキャラを描いたときの物のまま
+    gl.clearDepth();
+    gl.render(scene, crewEye);
+    gl.shadowMap.autoUpdate = gl.autoClear = true;
+    scene.fog = fog;
+    for (const o of roots) o.visible = false;
+    back();
   }
 
   const v = new THREE.Vector3();
@@ -442,8 +565,14 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     }
   }
 
-  function render(world, dt, overlay = true, raw = dt) {
+  // show: 舞台転換の途中の、運び手の姿など（drawCrew に渡す内容）。転換していなければ null
+  function render(world, dt, overlay = true, raw = dt, show = null) {
     if (overlay) watchSpeed(raw);
+    if (overlay || !show) { flats.clear(); turned = 0; pushedTo = null; }
+    camera.clearViewOffset();
+    hop = 0;
+    if (turned) shootOld();
+    else if (flats.moving) flats.update(show.dt);
     cone.group.visible = meRing.visible = oniRing.visible = overlay;
     useStage(overlay ? world.stage : sceneStage);
     const titled = onTitle && !overlay;
@@ -466,7 +595,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (ground.rear) ground.rear.visible = camera.position.z > ground.rear.userData.z;
       ground.update([me], camera, dt, world);
     } else {
-      poseHome(dt);
+      if (flats.moving) hop = flats.k > 0.15 && flats.k < 0.85 ? 1 : 0;
+      poseHome(dt, flats.moving);
       if (ground.rear) ground.rear.visible = true;
       ground.update([], camera, dt);
     }
@@ -474,14 +604,21 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (overlay) light.field();
     else if (titled) light.focus(HERO.x, HERO.y - 90, 330);
     else light.focus(sceneStage.show[0], sceneStage.show[1] - 60, 230);
-    light.ground([...cast].filter(([, ch]) => ch.root.visible).map(([, { root: { position: p }, floor = 0 }]) => [p.x, floor, p.z, p.y - floor]));
+    if (turned && !overlay) shootNew();
+    turned = 0;
+    dots(overlay || !flats.moving ? undefined : ([id]) => id === hero);
+    if (overlay) drawn = null;
+    else drawn = { key: sceneKey(), titled, hero, stage: sceneStage, at: slideHero() };
+    const back = flats.moving ? only([actor(hero).root, light.blobs]) : null;
     gl.render(scene, camera);
+    back?.();
+    if (show) drawCrew(show);
 
     hud.clear();
     floats = floats.filter((f) => (f.age += dt) < f.life);
     for (const [id, q] of bubbles) if ((q.left -= dt) <= 0) bubbles.delete(id);
     if (banner) banner.left -= dt;
-    if (titled && gloom > 0) hud.rays(gloom, project(hero, 40), calmMedia.matches ? 0 : clock);
+    if (titled && gloom > 0 && !flats.moving) hud.rays(gloom, project(hero, 40), calmMedia.matches ? 0 : clock);
     if (overlay) hud.draw(world, project, bearing, { floats, bubbles, banner });
   }
 
@@ -549,7 +686,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     return out;
   }
 
-  addEventListener('resize', resize);
+  addEventListener('resize', () => { resize(); flats.clear(); });
   setQuality(forced ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)); // スマホとタブレットは1段下げて始める
   return {
     render, react, portrait, stageShot, dress,
@@ -566,6 +703,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     // 悪だくみの最中か（ロゴの顔を合わせるため）
     get sly() { return onTitle && beat(clock).bad > 0.5; },
     cheer() { cheer = 1.2; },
+    // メニューの画面が替わった。dir: 進む向き（1: 次へ、-1: 前へ）
+    shift(dir) { turned = dir; },
+    get shifting() { return flats.moving; },
+    // 運び手を1体ずつ用意する。まだ残っていれば true
+    prepare() { const id = [...CHARACTER_IDS, 'hoo'].find((c) => !crew.has(c)); if (id) hire(id); return Boolean(id); },
     heading: eye.heading,
     turn: eye.turn,
     // ラウンドの始まり：プレイヤーの背後から鬼（自分が鬼なら場の中央）の方を見る

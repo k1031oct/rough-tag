@@ -18,6 +18,7 @@ import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, o
 import { FULL, SEASON, TRACK, advance, ahead, current, daysLeft, endOf, levelOf, rewardKey } from './meta/season.js';
 import { record, remember, save } from './view/save.js';
 import { createPapers } from './view/paper.js';
+import { createShift, hand } from './view/shift.js';
 import { logoSvg } from './view/logo.js';
 import { MAP, drawStageMap, drawStagePhoto } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
@@ -62,16 +63,24 @@ let common = null;
 let last = 0;
 let owed = 0;
 
+// 画面どうしの切り替え：小さな動物たちが、前の画面のセットを運び去り、次の画面のセットを運び込む
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const floorLine = () => innerHeight - (parseFloat(getComputedStyle(document.body).getPropertyValue('--foot')) || 0) - 2;
+const shift = createShift({ section: (name) => $(`#${name}`), room: () => ({ w: innerWidth, h: innerHeight, floor: floorLine() }), calm: () => calm.matches || portrait.matches });
+addEventListener('resize', () => shift.clear());
+
 function show(next, focus) {
   papers.clear();
+  const was = state;
   state = next;
   document.body.dataset.state = next;
   input.enable(next === 'play');
   pad.settle();
   sceneSong(next);
   const screen = $(`#${next}`);
-  if (!screen) { showHints(); return; }
+  if (!screen) { shift.clear(); showHints(); return; } // 遊び始めたら、運んでいる途中でもすぐ片付ける
   for (const box of [screen, ...screen.querySelectorAll('.leaf')]) box.scrollTop = 0;
+  if (next !== was) renderer.shift(shift.go(was, next, lastChar(), way));
   (focus ?? screen.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
   showHints();
 }
@@ -629,7 +638,8 @@ function moveFocus([dx, dy]) {
   const list = $$(`#${state} button:not(:disabled)`).filter((b) => b.offsetParent);
   const from = list.includes(document.activeElement) ? document.activeElement : null;
   if (!from) return list[0]?.focus();
-  const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const mids = shift.still(() => new Map([...list, from].map((e) => { const r = e.getBoundingClientRect(); return [e, [r.left + r.width / 2, r.top + r.height / 2]]; })));
+  const mid = (e) => mids.get(e);
   const [x, y] = mid(from);
   const area = (b) => b.closest('.sheet > *'); // 3ページの中の区画（導線・一覧・説明）
   let best = null;
@@ -651,6 +661,7 @@ function moveFocus([dx, dy]) {
 }
 addEventListener('keydown', (e) => {
   if (portrait.matches) return;
+  shift.hurry();
   if (state !== 'play' && ARROWS[e.code]) {
     e.preventDefault();
     moveFocus(ARROWS[e.code]);
@@ -732,6 +743,7 @@ function readPad(dt) {
   }
   if (portrait.matches) return;
   if (hits.size) unlockAudio();
+  if (hits.size || p.dir) shift.hurry();
   const turn = [...hits].find((i) => i in FLIP);
   if (hits.has(PAD.A)) {
     const b = document.activeElement;
@@ -808,6 +820,10 @@ function steer(i) {
 let overFor = 0;
 const slow = createSlow(); // 自分が殴った・殴られた瞬間だけ、時間をゆっくり進める（ロジックの1歩は変えない）
 function frame(now) {
+  if (!window.__rough?.hold) draw(now); // hold: 確認用に、時間を止めて1コマずつ進める（?debug のときだけ）
+  requestAnimationFrame(frame);
+}
+function draw(now) {
   const raw = (now - last) / 1000;
   const real = Math.min(0.1, raw);
   last = now;
@@ -832,15 +848,18 @@ function frame(now) {
   const inField = state === 'play' || state === 'pause';
   if (inField) syncControls();
   else $('#game').classList.remove('blind');
-  renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);
+  const hands = shift.update(real);
+  renderer.render(world, state === 'pause' ? 0 : dt, inField, raw, shift.busy || hands.length || renderer.shifting ? { hands, pusher: shift.pusher, size: hand(innerHeight), floor: floorLine(), dt: shift.busy ? shift.passed : real } : null);
   document.body.classList.toggle('sly', state === 'title' && renderer.sly);
-  requestAnimationFrame(frame);
 }
 if (touch) used = lastUsed(used, 'touch');
 dress(menuLooks());
 showTitle();
 checkOrientation();
 requestAnimationFrame(frame);
+// 運び手は、最初の画面を出した後の手の空いたときに、1体ずつ用意する
+const hire = () => { if (!calm.matches && renderer.prepare()) setTimeout(hire, 160); };
+setTimeout(hire, 600);
 
 // 動作確認用（?debug のときだけ）
-if (params.has('debug')) window.__rough = { get world() { return world; }, get match() { return match; }, getPlayer, renderer, get looks() { return looks; } };
+if (params.has('debug')) window.__rough = { get world() { return world; }, get match() { return match; }, getPlayer, renderer, get looks() { return looks; }, shift, hold: false, step(dt) { last = performance.now() - dt * 1000; draw(last + dt * 1000); } };

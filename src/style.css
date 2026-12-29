@@ -112,6 +112,19 @@ h3 { font-size: 14px; opacity: .75; }
 .list > .leaf { flex: 0 1 auto; min-height: 0; overflow: auto; margin: -7px; padding: 7px; background: var(--grain) var(--paper); }
 .leaf > * { flex: none; }
 .leaf > p { font-size: 14px; opacity: .85; }
+/* 舞台転換（view/shift.js）。前の画面は、部品を運び終えるまで映しておく。導線（header）は運ばず、すぐ次の画面の物に替わる
+   clip: 袖にある部品へフォーカスが移っても、画面が横へずれないようにする */
+.screen.leaving { display: flex; pointer-events: none; }
+.leaving :is(header, .look) { visibility: hidden; }
+.screen.shifting { overflow: clip; }
+/* 背景の書き割り（view/flats.js）。3Dの画面の後ろに置く */
+#flats, .flat { position: fixed; inset: 0; }
+#flats { overflow: hidden; background: linear-gradient(#2b2233 0 82%, #4a3326 82%); }
+#flats:empty { display: none; }
+.flat { will-change: transform; }
+.flat::before, .flat::after { content: ''; position: absolute; top: -12px; bottom: -12px; width: 13px; background: linear-gradient(90deg, #a8713f, #dba869 40%, #8a5730); }
+.flat::before { right: 100%; }
+.flat::after { left: 100%; }
 /* めくれていく古い紙の写し（view/paper.js） */
 .flying { position: absolute !important; z-index: 4; grid-area: auto !important; margin: 0 !important; max-height: none !important; max-width: none !important; pointer-events: none; overflow: hidden !important; will-change: transform; box-shadow: 0 6px 18px rgba(43, 20, 50, .35); }
 .list h2 { font-size: 26px; }

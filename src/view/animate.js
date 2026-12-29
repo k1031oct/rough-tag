@@ -41,8 +41,9 @@ function ghost(ch, on) {
 // emote: act が emote のときの種類（emotes.js）
 // glare: にらむ（タイトル画面）
 // idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
+// strain: 重さに耐えている度合い / sway: よろけの大きさ（act が haul のとき）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
-export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal', emote = null }, dt) {
+export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal', emote = null, strain = 0, sway = 0 }, dt) {
   ch.t += dt;
   const t = ch.t;
   if (act === 'slide2') act = 'slide';
@@ -152,6 +153,9 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     Object.assign(p, { lift: 3, roll: sin(t * 26) * 0.2, lean: sin(t * 19) * 0.12, headZ: sin(t * 23) * 0.22, armX: [-1.6 + sin(t * 31) * 0.9, -1.6 - sin(t * 31) * 0.9], armZ: 0.9, legX: [sin(t * 34) * 0.8, -sin(t * 34) * 0.8], squash: 1 + sin(t * 28) * 0.06 });
   } else if (act === 'grab') { // 両手でがっちりつかむ
     Object.assign(p, { lean: 0.32, roll: sin(t * 26) * 0.06, headX: -0.2, armX: [-1.5, -1.5], armZ: 0.05 });
+  } else if (act === 'haul') { // 舞台転換：大道具を頭にのせて、両手で支える。重いほど沈み、足がもつれる
+    const heavy = 0.35 + strain * 0.65;
+    Object.assign(p, { lean: 0.05 + 0.2 * s - strain * 0.16, roll: swing * 0.16 * min(1, s) + sin(t * 9) * 0.12 * sway * heavy, squash: 0.97 - strain * 0.2 - abs(cos(ch.stride)) * 0.05 * min(1, s), headX: 0.1 + strain * 0.12, headZ: sin(t * 9 - 1) * 0.12 * sway * heavy, armX: [-2.75, -2.75], armZ: 0.5 + strain * 0.12 });
   } else if (act === 'hurl') { // 振りかぶって放り投げる
     Object.assign(p, { lean: 0.6, headX: -0.35, armX: [-2.7, -2.7], armZ: 0.2, legX: [0.7, -0.5], squash: 1.08 });
   } else if (act === 'seize') { // 両手を伸ばして飛びつく
