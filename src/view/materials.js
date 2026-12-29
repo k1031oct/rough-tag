@@ -21,7 +21,7 @@ function rough(m, bump, scale) {
   return m;
 }
 
-const TUFT = { wide: 1.1, long: 2.2 }; // 毛の房の幅と長さ
+const TUFT = { wide: 0.7, long: 2.2 }; // 毛の房の幅と長さ
 
 // 仕上げ：全部の立体に共通の陰。地面に近い所と、下を向いた面に、環境光が届きにくくする
 // rim: 輪郭の明るみ（毛や葉が光を通す感じ） / detail: 地面の細かい模様 / leaf: 葉（裏面も表と同じ明るさ） / tuft: 毛の房（shapes.js の tufts）

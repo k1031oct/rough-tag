@@ -154,8 +154,8 @@ const HEAD_Y = 31;
 const SQUASH = { head: [1.24, 1.02, 1.12], torso: [1.02, 0.78, 1], limb: 0.8 };
 const SOFT = 0.2; // 色に混ぜる乳白色の割合
 
-// 毛の房を植える密度と、部位ごとの毛の流れ（REPORT.md の Q51。試作なので、ピョコだけ）
-const FUZZ = { pyoko: { density: 0.13, ears: [0, 0.6, 0], tail: [0, 0, -0.6] } };
+// 毛の房を植える密度と、部位ごとの毛の流れ（REPORT.md の Q51・Q53。試作なので、ピョコだけ）。口元と足先には植えない
+const FUZZ = { pyoko: { density: 0.22, ears: [0, 0.6, 0], tail: [0, 0, -0.6] } };
 
 // 球の正面に沿う、表情の画像を貼る面
 function patch([rx, ry, rz], phi, top, bottom) {
@@ -180,7 +180,7 @@ function build(id, s, extra, furry) {
   const shine = gloss();
   const hairs = furry && fuzz({ base: s.base, mark: s.mark });
   const fringe = []; // 毛の房。画質を下げたら隠す
-  const joint = (parent, at, coated, shiny, comb) => {
+  const joint = (parent, at, coated, shiny, hair = {}) => {
     const g = new THREE.Group();
     g.position.set(...at);
     for (const [parts, material] of [[coated, skin], [shiny, shine]]) {
@@ -189,8 +189,8 @@ function build(id, s, extra, furry) {
       m.castShadow = m.receiveShadow = true;
       g.add(m);
     }
-    if (furry && coated?.length) {
-      const m = new THREE.Mesh(tufts(coated, furry.density, comb), hairs);
+    if (furry && hair && coated?.length) {
+      const m = new THREE.Mesh(tufts(coated, furry.density, hair.comb, hair.keep), hairs);
       m.receiveShadow = true; // 影は落とさない（体の影と見分けがつかない）
       g.add(m);
       fringe.push(m);
@@ -203,12 +203,14 @@ function build(id, s, extra, furry) {
   const neck = (list) => list?.map((g) => shade(g, (x, y) => 1 - 0.34 * Math.min(1, Math.max(0, (y - 2) / 9))));
   const chin = (list) => list.map((g) => shade(g, (x, y) => 1 - 0.24 * Math.min(1, Math.max(0, (-7 - y) / 9))));
   const torso = joint(body, [0, 13, 0], neck([ball(s.body, [13.5, 14, 12.5], [0, 0, 0], undefined, 30), ball(s.belly, [9.6, 11, 9], [0, -1, 4.6]), ...(s.torso?.coat?.() ?? [])]), s.torso?.gloss?.());
-  const head = joint(body, [0, HEAD_Y, 0], chin([ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])]), s.head?.gloss?.());
+  // 口のまわり（鼻先の玉と、そのすぐ外側）には毛を植えない
+  const clear = (...p) => !s.muzzle || Math.hypot(...p.map((v, i) => (v - s.muzzle[1][i]) / (s.muzzle[0][i] * 1.3))) > 1;
+  const head = joint(body, [0, HEAD_Y, 0], chin([ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])]), s.head?.gloss?.(), { keep: clear });
   torso.scale.set(...SQUASH.torso);
   head.scale.set(...SQUASH.head);
   const worn = extra.length ? joint(head, [0, 0, 0], null, extra) : null; // アクセサリー。落としている間は隠す
   const foot = () => [ball(s.foot, [6, 4.8, 8.4], [0, -3.4, 2.4])];
-  const legs = [1, -1].map((k) => joint(body, [k * 6.6, 5.4, 0], foot()));
+  const legs = [1, -1].map((k) => joint(body, [k * 6.6, 5.4, 0], foot(), null, null));
   const arm = () => [pill(s.body, 4.6, 8, [0, -5.5, 0]), ball(s.paw, [5, 4.8, 5], [0, -11.5, 0.6])];
   const arms = [1, -1].map((k) => (s.wing
     ? joint(body, [k * 14.5, 21, 0], s.wing.coat())
@@ -216,8 +218,8 @@ function build(id, s, extra, furry) {
   for (const g of [...legs, ...arms]) g.scale.setScalar(SQUASH.limb);
   const urchin = s.urchin && joint(pose, [0, 27, 0], null, spines([0, 0, 0], 23, 19, 46, () => true));
   if (urchin) urchin.visible = false;
-  const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k), furry?.ears)) : [];
-  const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.(), furry?.tail);
+  const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k), { comb: furry?.ears })) : [];
+  const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.(), { comb: furry?.tail });
   const cape = s.cape && joint(body, [s.cape.at[0], 20, s.cape.at[2]], null, s.cape.gloss());
 
   // 表情：目と口の画像を差し替える

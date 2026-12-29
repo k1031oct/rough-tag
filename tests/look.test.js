@@ -74,4 +74,6 @@ test('毛の房（試作）：?fur=1 のときのピョコだけに植え、最�
   assert.match(chars, /fur \? FUZZ\[id\] : null/);
   assert.match(renderer, /m\.visible = quality\.level === 0/);
   assert.match(main, /fur: params\.get\('fur'\) === '1'/);
+  assert.match(chars, /foot\(\), null, null\)/, '足先には植えない');
+  assert.match(chars, /\{ keep: clear \}/, '口元には植えない');
 });
