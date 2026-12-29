@@ -2,7 +2,7 @@
 // 新しい画面は最初から本物なので、動きの途中でも押せる（操作は待たされない）
 import { copyOf } from './paper.js';
 
-const { min, max, sin, PI, hypot, atan2 } = Math;
+const { abs, min, max, sin, PI, hypot, atan2 } = Math;
 const clamp = (v) => min(1, max(0, v));
 const smooth = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
 
@@ -69,13 +69,13 @@ export function rip(w, h, rim = 0) {
 export function torn(k, side) {
   const open = smooth(k * 1.5);
   const off = clamp(k) ** 2;
-  return `translate(${(side * (open * 5 + off * 62)).toFixed(2)}%, ${(off * 26).toFixed(2)}%) rotate(${(side * (open * 5 + off * 13)).toFixed(2)}deg)`;
+  return `translate(${(side * (open * 5 + off * 62)).toFixed(2)}%, ${(off * 26).toFixed(2)}%) rotate(${(side * (open * 5 + off * 13)).toFixed(2)}deg) rotateY(${(side * sin(PI * clamp(k * 0.8)) * 34).toFixed(2)}deg)`; // 裂けた縁が手前へ反る
 }
 // 写真：引いて1枚の写真になり、ひらりと揺れてから落ちる
 export function dropped(k) {
   const back = 1 - (1 - clamp(k / 0.45)) ** 3;
   const fall = clamp((k - 0.3) / 0.7) ** 2;
-  return `translate(${(sin(fall * PI) * 5 - fall * 9).toFixed(2)}%, ${(back * -2 + fall * 118).toFixed(2)}%) rotate(${(back * -4 - fall * 17).toFixed(2)}deg) scale(${(1 - back * 0.4).toFixed(3)})`;
+  return `translate(${(sin(fall * PI) * 5 - fall * 9).toFixed(2)}%, ${(back * -2 + fall * 118).toFixed(2)}%) rotate(${(back * -4 - fall * 17).toFixed(2)}deg) rotateX(${(sin(fall * PI * 1.5) * -34).toFixed(2)}deg) rotateY(${(sin(clamp(k * 1.15) * PI * 2) * 20).toFixed(2)}deg) scale(${(1 - back * 0.4).toFixed(3)})`;
 }
 
 const poly = (points) => (points.length < 3 ? 'polygon(0 0)' : `polygon(${points.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`);
@@ -116,12 +116,12 @@ const BUILD = {
       box.append(half);
       return [half, side];
     });
-    return (k) => { for (const [half, side] of halves) half.style.transform = torn(k, side); };
+    return (k) => { for (const [half, side] of halves) { half.style.transform = torn(k, side); half.style.setProperty('--bend', sin(PI * clamp(k * 0.8)).toFixed(3)); } };
   },
   photo(box, print) {
     const photo = part('photo', ...print());
     box.append(photo);
-    return (k) => { photo.style.transform = dropped(k); };
+    return (k) => { photo.style.transform = dropped(k); photo.style.setProperty('--bend', abs(sin(clamp(k * 1.15) * PI * 2)).toFixed(3)); };
   },
   raise(box, print) {
     const board = part('raised', print().at(-1));

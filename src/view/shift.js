@@ -44,7 +44,7 @@ export function createShift({ section, room, calm }) {
     return { name, items, side, box, size, floor, wide: Math.min(box.right, w) - Math.max(box.left, 0), mid: (Math.min(box.right, w) + Math.max(box.left, 0)) / 2, far: (side < 0 ? box.right : w - box.left) + size * 0.8, t: 0, rest: { x: 0, y: 0, tilt: 0 }, at: { x: 0, y: 0, tilt: 0 } };
   }
   function release(set, hidden = false) {
-    for (const { el } of set?.items ?? []) Object.assign(el.style, { transform: '', transition: '', willChange: '', visibility: hidden ? 'hidden' : '' });
+    for (const { el } of set?.items ?? []) Object.assign(el.style, { transform: '', transformOrigin: '', transition: '', willChange: '', visibility: hidden ? 'hidden' : '' });
   }
   const stow = (set) => release(set, true); // 袖にしまう。画面ごと片付ける（retire）まで、定位置には見せない
   const unpack = (name) => { for (const s of Object.values(PIECES[name]).flat()) { const e = section(name).querySelector(s); if (e) e.style.visibility = ''; } };
@@ -138,7 +138,7 @@ export function createShift({ section, room, calm }) {
         for (const k of ['x', 'y', 'tilt']) { set.rest[k] *= fade; to[k] += set.rest[k]; }
         set.at = to;
         for (const o of set.items) {
-          Object.assign(o.el.style, { transition: 'none', willChange: 'transform' });
+          Object.assign(o.el.style, { transition: 'none', willChange: 'transform', transformOrigin: '50% 50%' });
           move(o, to.x, to.y, to.tilt);
         }
         if (out ? !old : old || set.t <= 0) continue; // 運び込む組が出てくるのは、前の物を片付けてから

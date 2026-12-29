@@ -110,7 +110,7 @@ test('めくれる紙：始めは全面が残り、折り目は綴じた側へ�
 
 test('破れ目と写真：始まりは元の位置で、破れ目は画面の中ほどを上から下まで通る', () => {
   assert.doesNotMatch(torn(0, 1) + torn(0, -1), /[1-9]/);
-  assert.equal(dropped(0).replace(/-0\.00/g, '0.00'), 'translate(0.00%, 0.00%) rotate(0.00deg) scale(1.000)');
+  assert.equal(dropped(0).replace(/-0\.00/g, '0.00'), 'translate(0.00%, 0.00%) rotate(0.00deg) rotateX(0.00deg) rotateY(0.00deg) scale(1.000)');
   const line = rip(1000, 500);
   assert.deepEqual([line[0][1], line.at(-1)[1]], [0, 500]);
   for (const [x] of line) assert.ok(x > 450 && x < 550);

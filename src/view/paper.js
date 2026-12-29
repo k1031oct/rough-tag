@@ -1,18 +1,10 @@
-// 紙の差し替え。書き直す直前の紙の写しを上に重ね、それだけをめくって捨てる。
-// 下の新しい紙は最初から本物なので、動きの途中でも読めて、押せる（操作は待たされない）
-export const MOTIONS = ['turn', 'lift', 'slip'];
+// 紙の動きを画面に出す。動かすのは紙の写しだけ（形と陰影は view/sheet.js）。
+// 写しは細い帯に分けて重ね、帯ごとに傾ける。本物はいつもその場にあり、動きの途中でも押せる（操作は待たされない）
+import { css, flight } from './sheet.js';
 
-// turn: 冊子のページをめくる / lift: 画鋲で留めた紙を上へめくる / slip: 札を抜き取る
-// way: 1なら次へ、-1なら前へ
-export function motion(kind, way) {
-  if (kind === 'turn') {
-    return { origin: way > 0 ? '0 50%' : '100% 50%', time: 380, frames: [{ transform: 'perspective(1400px) rotateY(0deg)' }, { transform: `perspective(1400px) rotateY(${way * -91}deg)` }] };
-  }
-  if (kind === 'lift') {
-    return { origin: '50% 0', time: 340, frames: [{ transform: 'perspective(1200px) rotateX(0deg)' }, { transform: `perspective(1200px) rotate(${way * -4}deg) rotateX(91deg)` }] };
-  }
-  return { origin: '50% 100%', time: 280, frames: [{ transform: 'translate(0, 0) rotate(0deg)', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: `translate(${way * 36}px, 62%) rotate(${way * 9}deg)`, opacity: 0 }] };
-}
+const REACH = 1500; // 目から紙の面までの距離
+const make = (className, style = {}) => { const e = Object.assign(document.createElement('div'), { className }); Object.assign(e.style, style); return e; };
+const polygon = (shape) => `polygon(${shape.map(([x, y]) => `${x.toFixed(1)}px ${y.toFixed(1)}px`).join(',')})`;
 
 // 紙の写し。絵（canvas）は複製に引き継がれないので、描き直す
 export function copyOf(e) {
@@ -23,30 +15,104 @@ export function copyOf(e) {
   return copy;
 }
 
-export function createPapers(calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  const written = new Map(); // 紙ごとに、いま書いてある物と並び順
-  const clear = () => { for (const e of document.querySelectorAll('.flying')) e.remove(); };
+// 紙 e の、いまの姿を覚える。大きさと位置も、いま測る
+export function snapshot(e) {
+  const r = e.getBoundingClientRect();
+  const [w, h] = [e.offsetWidth, e.offsetHeight];
+  const look = getComputedStyle(e);
+  const scroll = e.scrollTop;
+  const gutter = e.offsetWidth - e.clientWidth; // 送りの棒の幅。写しには棒が出ないので、その分を空けて折り返しをそろえる
+  const master = copyOf(e);
+  Object.assign(master.style, { left: 0, top: 0, width: `${w}px`, height: `${h}px`, paddingRight: `${parseFloat(look.paddingRight) + gutter}px` });
+  master.classList.add('copy');
+  // 見た目の指定が親の名前で決まるので、親は枠だけを写して中に入れる
+  const homes = [];
+  for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) homes.push(p.cloneNode(false));
   return {
-    clear,
-    // 紙 e を書き直す前に呼ぶ。key: これから書く物（同じ物なら動かさない） / order: 並び順（進む向きを決める）
-    // way: 向きの指定（端から反対の端へ回るとき） / host: 写しを入れる親
-    swap(e, kind, key, order, { way = 0, host = e.parentElement } = {}) {
+    w, h, scroll, x: r.left + r.width / 2 - w / 2, y: r.top + r.height / 2 - h / 2, tilt: look.rotate, color: look.getPropertyValue('--paper'), zone: r.left + r.width / 2 < innerWidth / 2 ? -1 : 1,
+    // 写しを1枚作って into に入れる。画面につないだ後に呼ぶ（送りの位置が効くように）
+    into(box) {
+      const copy = copyOf(master);
+      box.append(homes.reduce((inner, p) => { const shell = p.cloneNode(false); shell.removeAttribute('style'); shell.classList.add('shell'); shell.append(inner); return shell; }, copy));
+      copy.scrollTop = scroll;
+    },
+  };
+}
+
+export function createPapers({ calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, bits = () => 14 } = {}) {
+  const written = new Map(); // 紙ごとに、いま書いてある物と並び順
+  const moving = new Map(); // 動いている紙 → 片付け方
+  let air = null; // 写しだけを入れる層。どの画面よりも手前
+  const drop = (key) => { moving.get(key)?.(); moving.delete(key); };
+
+  // 写しを置く。kind がなければ、動かない1枚
+  function put(shot, kind = null, { delay = 0, onend } = {}) {
+    if (!air) { air = make('flying'); air.ariaHidden = 'true'; document.body.append(air); }
+    const { w, h, x, y } = shot;
+    const box = make(kind ? 'paper' : 'paper still', { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, rotate: shot.tilt, perspective: `${REACH}px`, perspectiveOrigin: `${innerWidth / 2 - x}px ${innerHeight / 2 - y}px` });
+    if (shot.color) box.style.setProperty('--paper', shot.color);
+    box.inert = true;
+    air.append(box);
+    if (!kind) { const bit = make('bit'); box.append(bit); shot.into(bit); return () => box.remove(); }
+
+    const out = shot.zone > 0 ? innerWidth - x + w * 0.25 : x + w * 1.25;
+    const { time, strips, cast } = flight(kind, { w, h, side: shot.zone, out, bits: bits(), view: { x: innerWidth / 2 - x, y: innerHeight / 2 - y, z: REACH } });
+    const timing = { duration: time, delay, fill: 'both' };
+    const at = (list) => list.map(css);
+    let last;
+    for (const layer of ['near', 'far']) {
+      const e = make(`cast ${layer}`);
+      box.append(e);
+      e.animate({ transform: at(cast.at), opacity: cast[layer] }, timing);
+    }
+    for (const s of strips) {
+      const transform = at(s.at);
+      const front = make('bit', { clipPath: polygon(s.wide) });
+      const back = make('bit back', { clipPath: polygon(s.shape) });
+      const dim = make('bit dim', { clipPath: polygon(s.shape) });
+      box.append(front, back, dim);
+      shot.into(front);
+      front.animate({ transform }, timing);
+      if (s.back.some(Boolean)) back.animate({ transform, opacity: s.back }, timing); else back.remove();
+      last = dim.animate({ transform, opacity: s.dark }, timing);
+    }
+    last.finished.then(() => onend?.(), () => {});
+    return () => box.remove();
+  }
+  // 古い紙がどいて、下の新しい紙が出る
+  function off(key, shot, kind, how) {
+    drop(key);
+    const mine = put(shot, kind, { ...how, onend: () => { if (moving.get(key) === mine) drop(key); } }); // もう次の動きに替わっていたら、手を出さない
+    moving.set(key, mine);
+  }
+  // 新しい紙が来て、上に乗る。乗るまで本物は隠し、下には古い紙（under）を見せておく
+  function on(e, kind, under, how) {
+    drop(e);
+    const below = put(under);
+    const undo = [below];
+    const mine = () => { for (const f of undo.splice(0)) f(); };
+    moving.set(e, mine);
+    queueMicrotask(() => { // 新しい中身が書き終わってから写す
+      if (!undo.length || !e.offsetParent) return;
+      const cover = put(snapshot(e), kind, { ...how, onend: () => { if (moving.get(e) === mine) drop(e); } });
+      const veil = e.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 5000 });
+      undo.push(cover, () => veil.cancel());
+    });
+  }
+  const GO = { turn: 'turn', lift: 'peel', slip: 'pull' };
+  const COME = { turn: 'unturn', lift: 'stick', slip: 'push' };
+
+  return {
+    clear() { for (const key of [...moving.keys()]) drop(key); },
+    // 紙 e を書き直す前に呼ぶ。kind: turn 冊子のページ / lift 付箋 / slip 札
+    // key: これから書く物（同じ物なら動かさない） / order: 並び順。次へ進むと古い紙が取れ、前へ戻ると前の紙が戻ってくる
+    // way: 向きの指定（端から反対の端へ回るとき） / delay: 何枚かを続けて動かすときの、ずらし（ミリ秒）
+    swap(e, kind, key, order, { way = 0, delay = 0 } = {}) {
       const was = written.get(e);
       written.set(e, { key, order });
       if (!was || was.key === key || !e.offsetParent || calm()) return;
-      for (const old of host.querySelectorAll(':scope > .flying')) if (old.from === e) old.remove(); // 続けて押したら、前の写しは捨てる
-      const copy = copyOf(e);
-      copy.from = e;
-      copy.classList.add('flying');
-      copy.inert = true;
-      copy.ariaHidden = 'true';
-      const { origin, time, frames } = motion(kind, way || Math.sign(order - was.order) || 1);
-      let [x, y] = [e.offsetLeft, e.offsetTop];
-      for (let p = e.offsetParent; p && p !== host && host.contains(p); p = p.offsetParent) [x, y] = [x + p.offsetLeft - p.scrollLeft, y + p.offsetTop - p.scrollTop];
-      Object.assign(copy.style, { left: `${x}px`, top: `${y}px`, width: `${e.offsetWidth}px`, height: `${e.offsetHeight}px`, transformOrigin: origin });
-      host.append(copy); // 本物より後ろに置く（同じ名前で探したとき、本物が先に見つかる）
-      copy.scrollTop = e.scrollTop;
-      copy.animate(frames, { duration: time, easing: 'cubic-bezier(.45, .05, .75, .6)', fill: 'forwards' }).finished.then(() => copy.remove(), () => copy.remove());
+      if ((way || Math.sign(order - was.order) || 1) > 0) off(e, snapshot(e), GO[kind], { delay });
+      else on(e, COME[kind], snapshot(e), { delay });
     },
   };
 }

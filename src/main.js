@@ -26,7 +26,7 @@ import { MAP, drawStageMap, drawStagePhoto } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('.flying, .away')); // めくれていく紙の写し（view/paper.js、view/scenes.js）は数えない
+const $$ = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('.flying, .away')); // 動いている紙の写し（view/paper.js、view/scenes.js）は数えない
 const el = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...kids);
@@ -40,10 +40,16 @@ for (const e of $$('[data-t]')) e.textContent = T[e.dataset.t];
 $('#logo').innerHTML = logoSvg(T.title.split(' '));
 $('#logo').setAttribute('aria-label', T.title);
 
+// 紙のボタンの反り（style.css の --up と --hov）。数として動かせる端末でだけ、そよぎを付ける
+try {
+  for (const name of ['--up', '--hov']) CSS.registerProperty({ name, syntax: '<number>', inherits: false, initialValue: '0' });
+  document.body.classList.add('bendy');
+} catch { /* 古いブラウザでは、反りの途中が出ないだけ */ }
+
 const params = new URLSearchParams(location.search);
 const input = createInput($('#touch'), $('main'), () => { if (state === 'play') show('pause'); });
 const pad = createPad();
-const papers = createPapers();
+const papers = createPapers({ calm: () => calm.matches || shift.busy, bits: () => (renderer.info().level > 1 ? 9 : 14) }); // 重い端末では、紙を分ける帯を減らす。札を運んでいる最中は、写しの位置がずれるので動かさない
 let way = 0; // L2／R2 で移るときの、紙をめくる向き（端から反対の端へ回っても、押した向きにめくれる）
 let world = createWorld({ seed: 5 }); // 最初のラウンドが始まるまでの仮の場
 let renderer;
@@ -407,7 +413,7 @@ function showSettings() {
   });
   const guides = ['guideKeys', 'guidePad', 'guideRules'];
   const guide = (id) => {
-    papers.swap($('#guide'), 'turn', id, guides.indexOf(id), { way, host: $('#settings') });
+    papers.swap($('#guide'), 'turn', id, guides.indexOf(id), { way });
     for (const e of guides) $(`#${e}`).hidden = e !== id;
     showHints();
   };
@@ -471,7 +477,7 @@ function showStages() {
 // キャラ選び：更衣室で、選んだキャラが右に立つ。もう一度押すか、下のボタンで始める
 function showChars(focus = null) {
   const id = lastChar();
-  papers.swap($('#char .hail'), 'slip', id, CHARACTER_IDS.indexOf(id));
+  $$('#char .hail > *').forEach((e, i) => papers.swap(e, 'slip', id, CHARACTER_IDS.indexOf(id), { delay: i * 35 })); // 3枚の札を、上から順に
   $('#chars').replaceChildren(...CHARACTER_IDS.map((c) => {
     const b = choice('pick who', c === id, [face(c), T.names[c]], () => {
       if (c === id) { newMatch(id); return; }
