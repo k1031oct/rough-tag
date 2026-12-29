@@ -48,6 +48,16 @@ export function buy(state, shelf, id) {
   return { points: state.points - item.price, owned: { ...state.owned, [keyOf(shelf, id)]: true } };
 }
 
+// 品物1つの、いまの扱い。status: on 装備中 / have 入手済み / season シーズン報酬 / buy 買える / short 足りない
+// left: 買ったあとの残高（足りないときは負） / swap: 装備すると外れるスキル
+export function offer(state, shelf, id) {
+  const { price, season } = itemOf(shelf, id);
+  const left = state.points - (price ?? 0);
+  const status = equipped(state, shelf, id) ? 'on' : owns(state, shelf, id) ? 'have' : season ? 'season' : left < 0 ? 'short' : 'buy';
+  const full = !isEmote(shelf) && status !== 'on' && state.equip.skills.length >= SKILL_SLOTS;
+  return { status, left, swap: full ? state.equip.skills[0] : null };
+}
+
 // スキルは付け外し。枠がいっぱいなら、先に付けた方と入れ替える。エモートは種類ごとに必ず1つ
 export function equip(state, shelf, id) {
   if (!owns(state, shelf, id)) return null;

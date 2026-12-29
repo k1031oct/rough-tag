@@ -329,6 +329,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   let onTitle = false; // タイトル（と設定）では全員集合の場面、ほかのメニューでは手前に1体
   let quiet = false; // 設定を読んでいる間は、悪だくみの場面を飛ばす
   let demo = null; // ショップで試しに見せているエモート
+  let box = null; // ショップ・シーズン・カスタマイズでは、画面の中の窓に1体だけを映す
   let dressing = false; // カスタマイズ画面では、ゆっくり回して全身を見せる
   let clock = 0;
   let cheer = 0;
@@ -385,7 +386,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       eye.home(x, y);
       return;
     }
-    for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
+    for (const [id, ch] of cast) ch.root.visible = box ? id === hero : !id.startsWith('decoy');
     const was = clock % SCENE;
     clock += dt;
     cheer = Math.max(0, cheer - dt);
@@ -400,6 +401,11 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       mood: demo && cheer <= 0 ? EMOTE_POSES[demo].mood : cheer > 0 || (!dressing && clock > JAB && t < 1.4) ? 'happy' : jab ? 'foul' : 'normal',
     }, dt);
 
+    ground.front.visible = false;
+    scene.fog.far = 9000;
+    eye.home(SPOT.x, SPOT.z, dressing ? 124 : 142, box); // 名札に頭がかからないよう、ホームでは少し引く
+    if (box) return;
+
     const now = clock % SCENE;
     const hit = now > 0.12 && now < 2;
     const swing = Math.max(0, 1 - now / 0.4);
@@ -411,9 +417,6 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     });
     if (hit && was <= 0.12) effects.burst(...AROUND[1]);
     animate(actor('hoo'), { x: 420, y: 215, face: { x: Math.cos(clock * 0.4) * 0.8, y: 1 }, moving: false, dashing: false, act: null }, dt);
-    ground.front.visible = false;
-    scene.fog.far = 9000;
-    eye.home(SPOT.x, SPOT.z, dressing ? 124 : 142); // 名札に頭がかからないよう、ホームでは少し引く
   }
 
   const v = new THREE.Vector3();
@@ -452,7 +455,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     useStage(overlay ? world.stage : sceneStage);
     const titled = onTitle && !overlay;
     for (const { o, group: g } of ground.obstacles) if (CLEARED.has(o.kind)) g.visible = !titled;
-    if (ground.rail) ground.rail.visible = !titled;
+    if (ground.rail) ground.rail.visible = !titled && !box; // 窓に映すときも、足元を隠さない
     if (!titled) {
       setGloom(0);
       scene.fog.near = 900;
@@ -512,10 +515,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     useEmotes(next) { mine = next; },
     // ホーム画面で手前に映すキャラ
     // emote: そのエモートを続ける / title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
-    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null } = {}) {
+    // window: 画面の中の窓（camera.js の home の box）に、その1体だけを映す
+    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null, window = null } = {}) {
       if (title !== onTitle || (!title && (hero !== id || dressing !== turning))) clock = title ? START : 0;
-      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo] = [id, turning, act, at, title, calm, emote];
+      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box] = [id, turning, act, at, title, calm, emote, window];
     },
+    // 画面の大きさが変わったとき、窓の位置だけを直す
+    reframe(next) { if (box) box = next; },
     // 悪だくみの最中か（ロゴの顔を合わせるため）
     get sly() { return onTitle && beat(clock).bad > 0.5; },
     cheer() { cheer = 1.2; },

@@ -9,10 +9,10 @@ import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
 import { SFX, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { requestAdBreak } from './view/platform.js';
-import { ACCESSORIES, SKINS, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
+import { ACCESSORIES, SKINS, accessoryOf, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
 import { REWARD, payout } from './meta/economy.js';
-import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, owns, perksOf } from './meta/shop.js';
-import { FULL, SEASON, TRACK, advance, current, daysLeft, levelOf, rewardKey } from './meta/season.js';
+import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, offer, perksOf } from './meta/shop.js';
+import { FULL, SEASON, TRACK, advance, ahead, current, daysLeft, endOf, levelOf, rewardKey } from './meta/season.js';
 import { record, remember, save } from './view/save.js';
 import { logoSvg } from './view/logo.js';
 import { drawStageMap } from './view/stageMap.js';
@@ -47,7 +47,7 @@ try {
   throw e;
 }
 
-// 画面の流れ：title（⇄ shop / season / custom / settings）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ shop / season / custom（互いにも行き来できる）/ settings）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -61,7 +61,7 @@ function show(next, focus) {
   input.enable(next === 'play');
   const screen = $(`#${next}`);
   if (!screen) return;
-  screen.scrollTop = 0;
+  for (const box of [screen, ...screen.querySelectorAll('.list')]) box.scrollTop = 0;
   (focus ?? screen.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
 }
 
@@ -89,38 +89,98 @@ const menuLooks = () => Object.fromEntries(CHARACTER_IDS.map((id) => [id, ownLoo
 // AIのキャラは、プレイのたびにスキンとアクセサリーを抽選する
 const matchLooks = (playerId) => Object.fromEntries(CHARACTER_IDS.map((id) => [id, id === playerId ? ownLook(id) : randomLook(id)]));
 
-// 対象は選択中のキャラ。右下の顔で切り替えられ、キャラ選択画面の初期位置にもなる
-function showCustom(focusTab = false) {
-  const id = lastChar();
-  $('#who').replaceChildren(...CHARACTER_IDS.map((c) => {
-    const b = el('button', { className: 'who', ariaLabel: T.names[c] }, face(c));
-    b.dataset.who = c;
-    b.setAttribute('aria-pressed', c === id);
-    b.onclick = () => { remember({ lastChar: c }); showCustom(true); };
-    return b;
-  }));
-  $('#dressWho').textContent = T.dressWho(T.names[id]);
-  const fill = (box, list, slot, mark) => $(box).replaceChildren(...list.map((o) => {
-    const b = el('button', { className: 'pick' }, mark(o), o.name[LANG]);
-    b.dataset[slot] = o.id;
-    if (slot === 'skin' && !unlocked(id, o, save.owned)) { // シーズン報酬。届く段階を書いておく
-      b.disabled = true;
-      b.append(el('em', { textContent: T.locked(TRACK.findIndex((r) => r.skin === `${id}/${o.id}`) + 1) }));
-    }
-    b.setAttribute('aria-pressed', ownLook(id)[slot] === o.id);
-    b.onclick = () => {
-      remember({ looks: { ...save.looks, [id]: { ...ownLook(id), [slot]: o.id } } });
-      for (const c of $(box).children) c.setAttribute('aria-pressed', c === b);
-      dress(menuLooks());
-      renderer.cheer();
-    };
-    return b;
-  }));
-  fill('#skins', SKINS[id], 'skin', (o) => { const i = el('i'); i.style.background = o.swatch; return i; });
-  fill('#accessories', ACCESSORIES, 'accessory', (o) => el('span', { textContent: o.icon, ariaHidden: 'true' }));
-  renderer.showHero(id, { turning: true });
-  show('custom', $(`${focusTab ? '#who' : '#skins'} [aria-pressed=true]`));
+// ---- 独立した3ページ（ショップ・シーズン・カスタマイズ）。どれも同じ骨組み：
+// 上にホームとほかのページへの導線と残高、左に一覧、右上の窓に選んだ物を映し、右下に説明とボタンを1つ出す
+const PAGES = {
+  shop: () => { goodId = null; showShop(); },
+  season: () => showSeason(),
+  custom: () => { trial = null; showCustom(); },
+};
+const windowOf = (page) => {
+  const r = $(`#${page} .look`).getBoundingClientRect();
+  return { x: r.left / innerWidth, y: r.top / innerHeight, w: r.width / innerWidth, h: r.height / innerHeight };
+};
+addEventListener('resize', () => { if (PAGES[state]) renderer.reframe(windowOf(state)); });
+
+// 一覧の中のボタン。黄色（aria-pressed）は選んでいる物
+function choice(className, on, kids, choose) {
+  const b = el('button', { className }, ...kids);
+  b.setAttribute('aria-pressed', on);
+  b.onclick = choose;
+  return b;
 }
+const sign = (textContent) => el('span', { textContent, ariaHidden: 'true' });
+
+// 右下の欄。good: 状態を緑で出す / deal: ボタンの文字と働き（働きがなければ押せない）
+function fillDetail(page, { what, state: now = '', good: fine = false, note = '', news = '', deal: [label, act] }) {
+  const at = (s) => $(`#${page} .detail ${s}`);
+  at('.what').textContent = what;
+  at('.state').textContent = now;
+  at('.state').classList.toggle('got', fine);
+  at('.note').textContent = note;
+  at('.news').textContent = news;
+  at('.deal').textContent = label;
+  at('.deal').disabled = !act;
+  at('.deal').onclick = act;
+}
+// 開いているページを描き直したときは、一覧の位置を保ったまま、選んだ物に戻る。hero: showHero に渡す内容
+function openPage(page, focus, id, hero) {
+  const purse = el('b', { className: 'purse', textContent: T.balance(save.points) });
+  $(`#${page} header`).replaceChildren(
+    el('button', { className: 'go', textContent: T.home, onclick: () => back[page]() }),
+    ...[['shop', T.shop], ['season', T.season], ['custom', T.dress]].map(([name, textContent]) => {
+      const b = el('button', { className: 'go', textContent, onclick: PAGES[name] });
+      if (name === page) b.setAttribute('aria-current', 'page');
+      return b;
+    }), purse);
+  if (state !== page) show(page, focus());
+  else focus()?.focus();
+  renderer.showHero(id, { ...hero, window: windowOf(page) });
+}
+
+// カスタマイズ：対象は選択中のキャラ。キャラ選択画面の初期位置にもなる。選んだ見た目はその場で保存する。
+// まだ手に入れていないシーズン報酬は、保存せずに試着だけできる（trial）
+let trial = null;
+function showCustom(focus = 'skins') {
+  const id = lastChar();
+  const look = { ...ownLook(id), ...(trial && { skin: trial }) };
+  dress({ ...menuLooks(), [id]: look });
+  $('#who').replaceChildren(...CHARACTER_IDS.map((c) => {
+    const b = choice('pick who', c === id, [face(c, null, ownLook(c)), T.names[c]], () => { trial = null; remember({ lastChar: c }); showCustom('who'); });
+    b.dataset.who = c;
+    return b;
+  }));
+  const wear = (change) => {
+    remember({ looks: { ...save.looks, [id]: { ...ownLook(id), ...change } } });
+    renderer.cheer();
+  };
+  $('#skins').replaceChildren(...SKINS[id].map((o) => {
+    const open = unlocked(id, o, save.owned);
+    const swatch = el('i');
+    swatch.style.background = o.swatch;
+    const b = choice('pick', o.id === look.skin, [swatch, o.name[LANG], ...(open ? [] : [el('em', { textContent: T.locked(levelFor(`${id}/${o.id}`)) })])], () => {
+      trial = open ? null : o.id;
+      if (open) wear({ skin: o.id });
+      showCustom('skins');
+    });
+    b.dataset.skin = o.id;
+    return b;
+  }));
+  $('#accessories').replaceChildren(...ACCESSORIES.map((o) => {
+    const b = choice('pick', o.id === look.accessory, [sign(o.icon), o.name[LANG]], () => { wear({ accessory: o.id }); showCustom('accessories'); });
+    b.dataset.accessory = o.id;
+    return b;
+  }));
+  const extra = look.accessory === 'none' ? '' : ` ＋ ${accessoryOf(look).name[LANG]}`;
+  const level = trial && levelFor(`${id}/${trial}`);
+  fillDetail('custom', {
+    what: T.names[id], state: trial ? T.trying : '', note: `${skinOf(id, look).name[LANG]}${extra}\n${trial ? '' : T.dressNote}`, news: trial ? T.locked(level) : '',
+    deal: trial ? [T.seeSeason, () => showSeason(level - 1)] : [T.done, () => back.custom()],
+  });
+  openPage('custom', () => $(`#${focus} [aria-pressed=true]`), id, { turning: true });
+}
+const levelFor = (skin) => TRACK.findIndex((r) => r.skin === skin) + 1;
+
 // ホームの名札。押すと次のキャラが手前に来て、キャラ選択の初期位置にもなる
 function fillPlate() {
   const id = lastChar();
@@ -139,61 +199,68 @@ $('#plate').onclick = () => {
   renderer.cheer();
 };
 function showTitle(from = '#start') {
+  dress(menuLooks());
   renderer.showHero(lastChar(), { title: true });
   fillPlate();
   show('title', $(from));
 }
 
-// ショップ：棚（スキル・あおり・エモート）→ 品物を選ぶ → 下のボタンで買う・装備する
+// ショップ：棚（スキル・あおり・エモート）→ 品物を選ぶ → 右下のボタンで買う・装備する
 let shelf = 'skill';
 let goodId = null;
-function showShop(focus = 'goods') {
+function showShop(focus = 'goods', news = null) {
   const list = SHELVES[shelf];
   const item = itemOf(shelf, goodId) ?? list.find((o) => equipped(save, shelf, o.id)) ?? list[0];
   goodId = item.id;
-  const pick = (id, now, kids, choose) => {
-    const b = el('button', { className: 'pick' }, ...kids);
-    b.dataset.pick = id;
-    b.setAttribute('aria-pressed', now);
-    b.onclick = choose;
-    return b;
-  };
-  $('#purse').textContent = T.balance(save.points);
-  $('#shelves').replaceChildren(...Object.keys(SHELVES).map((s) => pick(s, s === shelf, [T.shelves[s]], () => { shelf = s; goodId = null; showShop('shelves'); })));
-  $('#shelfNote').textContent = T.shelfNote[shelf](SKILL_SLOTS);
-  $('#goods').replaceChildren(...list.map((o) => {
-    const got = owns(save, shelf, o.id);
-    const state = equipped(save, shelf, o.id) ? T.inUse : got ? T.have : o.season ? T.fromSeason : T.balance(o.price);
-    const b = pick(o.id, o === item, [el('span', { textContent: o.icon, ariaHidden: 'true' }), o.name[LANG], el('em', { textContent: state })], () => { goodId = o.id; showShop(); });
-    b.classList.add('good');
-    b.classList.toggle('got', got);
+  dress(menuLooks());
+  // 棚のボタンに、いま装備している物も書いておく
+  const worn = (s) => (s === 'skill'
+    ? Array.from({ length: SKILL_SLOTS }, (_, i) => itemOf(s, save.equip.skills[i])?.name[LANG] ?? T.free).join('・')
+    : itemOf(s, save.equip[s]).name[LANG]);
+  $('#shelves').replaceChildren(...Object.keys(SHELVES).map((s) => {
+    const b = choice('pick shelf', s === shelf, [el('b', { textContent: T.shelves[s] }), el('em', { textContent: worn(s) })], () => { shelf = s; goodId = null; showShop('shelves'); $('#shop .list').scrollTop = 0; });
+    b.dataset.pick = s;
     return b;
   }));
-  const got = owns(save, shelf, item.id);
-  const on = equipped(save, shelf, item.id);
-  const lack = item.season ? 0 : item.price - save.points;
-  $('#goodNote').textContent = item.note?.[LANG] ?? `「${item.line[LANG]}」`;
-  $('#deal').textContent = got ? (on ? (shelf === 'skill' ? T.unequip : T.inUse) : T.equip) : item.season ? T.fromSeason : lack > 0 ? T.short(lack) : T.buy(item.price);
-  $('#deal').disabled = got ? on && shelf !== 'skill' : item.season || lack > 0;
-  $('#deal').onclick = () => {
-    const bought = got ? null : buy(save, shelf, item.id);
-    if (!got && !bought) return;
-    if (bought) {
+  $('#shelfNote').textContent = T.shelfNote[shelf](SKILL_SLOTS);
+  const words = { on: T.inUse, have: T.have, season: T.fromSeason };
+  const noteOf = (o) => o.note?.[LANG] ?? (LANG === 'ja' ? `「${o.line.ja}」` : `“${o.line.en}”`);
+  const card = (o) => {
+    const { status } = offer(save, shelf, o.id);
+    const b = choice('pick good', o === item, [sign(o.icon), el('b', { textContent: o.name[LANG] }), el('small', { textContent: noteOf(o) }), el('em', { textContent: words[status] ?? T.balance(o.price) })], () => { goodId = o.id; showShop(); });
+    b.dataset.pick = o.id;
+    b.dataset.status = status;
+    return b;
+  };
+  const groups = shelf === 'skill' ? Object.entries(T.skillKinds).map(([k, name]) => [name, list.filter((o) => o[k])]) : [[null, list]];
+  $('#goods').replaceChildren(...groups.flatMap(([name, items]) => [...(name ? [el('h3', { textContent: name })] : []), el('div', { className: 'shelfful' }, ...items.map(card))]));
+
+  const { status, left, swap } = offer(save, shelf, item.id);
+  const put = () => remember(equip(save, shelf, item.id));
+  const after = (text) => { renderer.cheer(); showShop('deal', text); };
+  const deals = {
+    buy: [T.buy(item.price), () => {
+      const bought = buy(save, shelf, item.id);
+      if (!bought) return;
       remember(bought);
       SFX.coin();
-    }
-    // 買った物はそのまま使えるようにする。スキルは、枠が空いているときだけ
-    if (got || shelf !== 'skill' || save.equip.skills.length < SKILL_SLOTS) remember(equip(save, shelf, item.id));
-    renderer.cheer();
-    showShop('deal');
+      if (!swap) put(); // 買った物はそのまま使えるようにする。スキルは、枠が空いているときだけ
+      after(swap ? T.gotIt : T.gotOn);
+    }],
+    short: [T.short(-left), null],
+    season: [T.seeSeason, () => showSeason(TRACK.findIndex((r) => r.emote === item.id))],
+    have: [T.equip, () => { put(); after(''); }],
+    on: shelf === 'skill' ? [T.unequip, () => { put(); after(''); }] : [T.inUse, null],
   };
-  renderer.showHero(lastChar(), { emote: shelf === 'skill' ? null : item.id });
-  const to = focus === 'deal' && !$('#deal').disabled ? $('#deal') : $(`#${focus === 'shelves' ? focus : 'goods'} [aria-pressed=true]`);
-  if (state === 'shop') to.focus({ preventScroll: true });
-  else show('shop', to);
+  fillDetail('shop', {
+    what: item.name[LANG], state: words[status] ?? T.balance(item.price), good: status === 'on' || status === 'have', note: `${noteOf(item)}${status === 'have' && swap ? `\n${T.swaps(itemOf('skill', swap).name[LANG])}` : ''}`,
+    news: news ?? (status === 'buy' ? T.after(save.points, left) : ''),
+    deal: deals[status],
+  });
+  openPage('shop', () => (focus === 'deal' && !$('#shop .deal').disabled ? $('#shop .deal') : $(`#${focus === 'shelves' ? focus : 'goods'} [aria-pressed=true]`)), lastChar(), { emote: shelf === 'skill' ? null : item.id });
 }
 
-// シーズン：届いた報酬は自動で受け取り済み。押すと、右のキャラで見られる
+// シーズン：届いた報酬は自動で受け取り済み。押すと、右の窓で見られる
 const rewardName = (r) => {
   if (r.points) return T.balance(r.points);
   if (r.emote) return emoteOf(r.emote).name[LANG];
@@ -204,33 +271,44 @@ function showSeason(at = null) {
   const now = Date.now();
   const { no, xp } = current(save, now);
   const level = levelOf(xp);
+  const next = ahead(xp);
   const seen = at ?? Math.min(level, TRACK.length - 1);
+  dress(menuLooks());
   $('#seasonNo').textContent = T.seasonNo(no);
-  $('#seasonLeft').textContent = T.seasonLeft(daysLeft(now));
-  $('#seasonBar').style.width = `${(xp / FULL) * 100}%`;
-  $('#seasonXp').textContent = `${T.level(level)}  ${xp >= FULL ? T.seasonDone : T.stamps(xp % SEASON.step, SEASON.step)}`;
+  const end = new Date(endOf(now) - 1).toLocaleDateString(LANG, { month: 'short', day: 'numeric' });
+  $('#facts').replaceChildren(...[
+    [T.now, T.levelOf(level, TRACK.length), T.stamps(xp, FULL)],
+    [T.nextReward, next ? T.stampsLeft(next.left) : T.seasonDone, next ? T.plays(...next.plays) : ''],
+    [T.timeLeft, T.days(daysLeft(now)), T.until(end)],
+  ].map(([k, v, more]) => el('div', {}, el('dt', { textContent: k }), el('dd', {}, v, el('small', { textContent: more })))));
   $('#track').replaceChildren(...TRACK.map((r, i) => {
-    let icon;
-    if (r.skin) {
-      const [id, skin] = r.skin.split('/');
-      icon = el('i');
-      icon.style.background = skinOf(id, { skin }).swatch;
-    } else icon = el('span', { textContent: r.emote ? emoteOf(r.emote).icon : '🪙', ariaHidden: 'true' });
     const got = i < level;
-    const b = el('button', { className: `pick good${got ? ' got' : ''}`, ariaLabel: `${T.level(i + 1)} ${rewardName(r)}${got ? ` ${T.have}` : ''}` }, icon, el('em', { textContent: got ? `✓ ${T.level(i + 1)}` : T.level(i + 1) }));
-    b.setAttribute('aria-pressed', i === seen);
-    b.onclick = () => showSeason(i);
+    const [id, skin] = r.skin?.split('/') ?? [];
+    const words = got ? `✓ ${T.received}` : i === level ? T.nextUp(next.left) : T.notYet;
+    const bar = el('i', { className: 'bar' }, el('i'));
+    bar.firstChild.style.width = `${Math.max(0, Math.min(1, xp / SEASON.step - i)) * 100}%`; // 段階ごとの棒が、つながって1本の道になる
+    const b = choice('pick step', i === seen, [
+      el('b', { textContent: T.level(i + 1) }), skin ? face(id, null, { skin, accessory: 'none' }) : sign(r.emote ? emoteOf(r.emote).icon : '🪙'),
+      el('small', { textContent: skin ? T.matsuri(T.names[id]) : rewardName(r) }), el('em', { textContent: words }), bar], () => showSeason(i));
+    b.dataset.status = got ? 'have' : i === level ? 'next' : 'later';
     return b;
   }));
+
   const r = TRACK[seen];
-  const again = seen >= level && save.owned[rewardKey(r)];
-  $('#rewardNote').textContent = `${T.level(seen + 1)}  ${rewardName(r)}${again ? ` → ${T.balance(SEASON.again)}` : ''}`;
+  const got = seen < level;
   const [id, skin] = r.skin?.split('/') ?? [lastChar()];
-  dress({ ...menuLooks(), ...(skin && { [id]: { ...ownLook(id), skin } }) });
-  renderer.showHero(id, { turning: Boolean(skin), emote: r.emote ?? null });
-  const to = $('#track [aria-pressed=true]');
-  if (state === 'season') to.focus({ preventScroll: true });
-  else show('season', to);
+  const again = !got && save.owned[rewardKey(r)]; // 前のシーズンで手に入れた物は、届くとポイントに替わる
+  const need = (seen + 1) * SEASON.step - xp;
+  fillDetail('season', {
+    what: rewardName(r), state: got ? T.received : T.notYet, good: got,
+    note: r.emote ? T.shelves[emoteOf(r.emote).kind] : T.level(seen + 1), news: again ? `${T.have} → ${T.balance(SEASON.again)}` : '',
+    deal: !got ? [T.stampsMore(need), null]
+      : skin ? [T.wear, () => { trial = null; remember({ lastChar: id, looks: { ...save.looks, [id]: { ...ownLook(id), skin } } }); showCustom(); renderer.cheer(); }]
+        : r.emote ? [T.seeShop, () => { shelf = emoteOf(r.emote).kind; goodId = r.emote; showShop(); }]
+          : [T.received, null],
+  });
+  if (skin) dress({ ...menuLooks(), [id]: { skin, accessory: 'none' } });
+  openPage('season', () => $('#track [aria-pressed=true]'), id, { turning: Boolean(skin), emote: r.emote ?? null });
 }
 
 function showSettings() {
@@ -258,9 +336,14 @@ function showSettings() {
 
 const faces = {};
 // act: 'win' / 'lose' を渡すと、そのキャラらしいリアクションの姿になる
-const face = (id, act = null) => {
-  const key = `${id}/${looks[id]?.skin}/${looks[id]?.accessory}/${act}`;
-  faces[key] ??= renderer.portrait(id, { act });
+const face = (id, act = null, look = looks[id]) => {
+  const key = `${id}/${look?.skin}/${look?.accessory}/${act}`;
+  if (!faces[key]) {
+    const was = looks;
+    dress({ ...looks, [id]: look });
+    faces[key] = renderer.portrait(id, { act });
+    dress(was);
+  }
   const c = el('canvas', { width: faces[key].width, height: faces[key].height, className: 'face' });
   c.getContext('2d').drawImage(faces[key], 0, 0);
   return c;
@@ -410,12 +493,12 @@ function showFinal() {
 }
 
 const back = {
-  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => { dress(menuLooks()); showTitle('#toSeason'); }, custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
+  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => showTitle('#toSeason'), custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
-$('#toShop').onclick = () => { unlockAudio(); goodId = null; showShop(); };
-$('#toSeason').onclick = () => { unlockAudio(); showSeason(); };
-$('#dress').onclick = () => { unlockAudio(); showCustom(); };
+$('#toShop').onclick = () => { unlockAudio(); PAGES.shop(); };
+$('#toSeason').onclick = () => { unlockAudio(); PAGES.season(); };
+$('#dress').onclick = () => { unlockAudio(); PAGES.custom(); };
 $('#config').onclick = () => { unlockAudio(); showSettings(); };
 for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showStages(); };
 for (const b of $$('.back')) b.onclick = () => back[state]();
@@ -438,13 +521,16 @@ function moveFocus([dx, dy]) {
   if (!from) return list[0]?.focus();
   const mid = (e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
   const [x, y] = mid(from);
+  const area = (b) => b.closest('.sheet > *'); // 3ページの中の区画（導線・一覧・説明）
   let best = null;
   let cost = Infinity;
   for (const b of list) {
     const [bx, by] = mid(b);
     const along = (bx - x) * dx + (by - y) * dy;
     const side = Math.abs((bx - x) * dy) + Math.abs((by - y) * dx);
-    if (b === from || along < 4) continue;
+    if (b === from || along < 4 ) continue;
+    // 3ページの左右キーは、同じ段の隣か、一覧と説明の間だけを動く。導線へは上キーで移る
+    if (dx && area(from) && (area(b) === area(from) ? side > 30 : area(b).matches('header') || area(from).matches('header'))) continue;
     const far = along + side * 0.6 + (dx && side > 30 ? 5000 : 0); // 左右は同じ段を優先し、なければ別の段へ
     if (far < cost) {
       cost = far;
