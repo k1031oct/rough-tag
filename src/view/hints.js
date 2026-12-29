@@ -33,6 +33,7 @@ export function menuHints(how, can) {
     [can.page && at({ pad: flipFor('page') }), 'page'],
     [can.part && at({ pad: flipFor('part') }), can.part],
     [can.scroll && at({ mouse: ['wheel'], touch: ['swipe'], pad: ['rstick'] }), 'scroll'],
+    [can.full && at({ keys: ['F11'], mouse: ['F11'] }), 'full'],
   ];
   return rows.filter(([keys]) => keys && keys.length);
 }

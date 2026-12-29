@@ -32,10 +32,11 @@ test('案内：場外では、使えないダッシュ・ジャンプ・エモ�
 });
 
 test('案内：メニューでは、その画面でできることだけを出す。画面と分類の切り替えはコントローラーだけ', () => {
-  const all = { move: true, back: 'back', page: true, part: 'shelf', scroll: true };
+  const all = { move: true, back: 'back', page: true, part: 'shelf', scroll: true, full: true };
   assert.deepEqual(menuHints('pad', all), [[['lstick'], 'pick'], [['A'], 'ok'], [['B'], 'back'], [['LB', 'RB'], 'page'], [['LT', 'RT'], 'shelf'], [['rstick'], 'scroll']]);
   assert.deepEqual(names(menuHints('pad', all), 'page').map((k) => FLIP[PAD[k]]), [['page', -1], ['page', 1]]);
   for (const how of ['keys', 'mouse', 'touch']) for (const what of ['page', 'shelf']) assert.ok(!names(menuHints(how, all), what), `${how}: ${what}`);
+  assert.deepEqual(HOWS.map((how) => names(menuHints(how, all), 'full')?.[0]), ['F11', 'F11', undefined, undefined]);
   for (const how of HOWS) assert.deepEqual(menuHints(how, {}).map(([, w]) => w), ['ok']);
 });
 
@@ -61,7 +62,7 @@ test('案内：文言が日英ともそろっている', async () => {
     for (const lang of ['ja', 'en']) {
       globalThis.location = { search: `?lang=${lang}` };
       const { T } = await import(`../src/view/strings.js?hints-${lang}`);
-      const menus = ['back', 'quit', 'resume'].flatMap((back) => ['shelf', 'level', 'group', 'guide'].flatMap((part) => HOWS.flatMap((how) => menuHints(how, { move: true, back, page: true, part, scroll: true }))));
+      const menus = ['back', 'quit', 'resume'].flatMap((back) => ['shelf', 'level', 'group', 'guide'].flatMap((part) => HOWS.flatMap((how) => menuHints(how, { move: true, back, page: true, part, scroll: true, full: true }))));
       for (const [keys, what] of [...menus, ...HOWS.flatMap((how) => [...playHints(how), ...playHints(how, true)])]) {
         assert.ok(T.hints[what], `${lang}: ${what}`);
         for (const k of keys) assert.ok(T.hintKeys[k] || !caps.test(k) && /^[A-Z←]/.test(k), `${lang}: ${k}`);

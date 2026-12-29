@@ -77,6 +77,7 @@ h3 { font-size: 14px; opacity: .75; }
 @media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg, #title :is(nav .go, #config, #leave, #plate) { animation: none !important; } }
 
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 4px; width: 100%; }
+.pair { display: grid; grid-template-columns: 2fr 1fr; gap: inherit; } /* 言語と全画面を1段に並べる */
 .pick { background: #54456a; padding: 4px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .pick:hover { background: #67567f; }
 .pick[aria-pressed=true] { background: #ffe14d; color: #2b2233; }

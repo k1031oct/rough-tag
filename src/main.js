@@ -11,14 +11,14 @@ import { device, foulState, keysOf, slotsOf } from './view/hud.js';
 import { SFX, sceneSong, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { createSlow } from './view/jelly.js';
-import { quitApp, requestAdBreak } from './view/platform.js';
+import { canFullscreen, isFullscreen, isFullscreenKey, quitApp, requestAdBreak, toggleFullscreen } from './view/platform.js';
 import { ACCESSORIES, SKINS, accessoryOf, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
 import { REWARD, payout } from './meta/economy.js';
 import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, offer, perksOf } from './meta/shop.js';
 import { FULL, SEASON, TRACK, advance, ahead, current, daysLeft, endOf, levelOf, rewardKey } from './meta/season.js';
 import { record, remember, save } from './view/save.js';
 import { logoSvg } from './view/logo.js';
-import { drawStageMap } from './view/stageMap.js';
+import { MAP, drawStageMap, drawStagePhoto } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
@@ -386,10 +386,26 @@ const face = (id, look = looks[id]) => {
 };
 
 const lastStage = () => (Object.hasOwn(STAGES, save.lastStage) ? save.lastStage : 'schoolyard');
+// 見取り図の写真。最初に開いたときに、画面を止めないよう1こまに1枚ずつ撮り、あとは使い回す
+const photos = {};
+function paintMap(id) {
+  const c = $(`[data-stage=${id}] canvas`).getContext('2d');
+  if (photos[id]) drawStagePhoto(c, STAGES[id], photos[id], MAP.w, MAP.h);
+  else drawStageMap(c, STAGES[id], MAP.w, MAP.h);
+}
+let developing = false;
+function developMaps() {
+  const id = state === 'stage' && [lastStage(), ...STAGE_IDS].find((s) => !photos[s]);
+  developing = Boolean(id);
+  if (!id) return;
+  photos[id] = renderer.stageShot(STAGES[id], MAP.w, MAP.h);
+  paintMap(id);
+  setTimeout(developMaps, 30);
+}
+
 function showStages() {
   $('#stages').replaceChildren(...STAGE_IDS.map((id) => {
-    const map = el('canvas', { width: 608, height: 296 });
-    drawStageMap(map.getContext('2d'), STAGES[id], 608, 296);
+    const map = el('canvas', { width: MAP.w, height: MAP.h });
     const card = el('button', { className: 'card stage' }, map, el('b', { textContent: T.stages[id][0] }), el('span', { textContent: T.stages[id][1] }));
     card.dataset.stage = id;
     card.onfocus = card.onpointerenter = () => stand(lastChar(), { stage: STAGES[id] }); // 右側が、その場所に変わる
@@ -402,6 +418,8 @@ function showStages() {
   show('stage', $(`[data-stage=${lastStage()}]`));
   $(`[data-stage=${lastStage()}]`).scrollIntoView({ block: 'nearest' }); // 低い画面では一覧がスクロールする
   stand(lastChar(), { stage: STAGES[lastStage()] });
+  STAGE_IDS.forEach(paintMap);
+  if (!developing) { developing = true; setTimeout(developMaps, 30); }
 }
 
 // キャラ選び：更衣室で、選んだキャラが右に立つ。もう一度押すか、下のボタンで始める
@@ -639,6 +657,7 @@ function showHints() {
     page: state in PAGES,
     part: state in PARTS && { shop: 'shelf', season: 'level', custom: 'group', settings: 'guide' }[state],
     scroll: $$(`#${state} :is(.side, .list)`).some((box) => box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible'),
+    full: state === 'settings' && canFullscreen(),
   })).map(([keys, what]) => el('span', {}, ...keys.map((k) => el('kbd', { textContent: T.hintKeys[k] ?? k })), T.hints[what])));
 }
 addEventListener('keydown', (e) => { setPad(false); using('keys', e.code); }, true);
@@ -691,6 +710,17 @@ function readPad(dt) {
 }
 // 曲は、どこを押しても（キーでも）最初の操作から始める
 for (const type of ['pointerup', 'keydown']) addEventListener(type, unlockAudio, true);
+// 全画面の切り替え：せっていのボタンと、F11・Alt+Enter（どの画面でも、遊んでいる最中でも）
+$('#full').onclick = toggleFullscreen;
+addEventListener('keydown', (e) => {
+  if (!isFullscreenKey(e) || !canFullscreen()) return; // 使えないときの F11 は、ブラウザに任せる
+  e.preventDefault();
+  e.stopPropagation(); // Enter を「決定」や「次へ」として扱わせない
+  if (!e.repeat) toggleFullscreen();
+}, true);
+const syncFull = () => $('#full').setAttribute('aria-pressed', isFullscreen());
+document.addEventListener('fullscreenchange', syncFull);
+syncFull();
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
 
