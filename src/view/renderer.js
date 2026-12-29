@@ -15,6 +15,8 @@ import { EMOTE_POSES } from './emotes.js';
 import { createHud } from './hud.js';
 import { FLAIR, PERSONA } from './persona.js';
 import { PLACES, createPlaces } from './places.js';
+import { createLighting } from './lighting.js';
+import { setFine } from './materials.js';
 import { createProps } from './props.js';
 import { createStage } from './stageMesh.js';
 import { AWAY, CLEARED, HERO, LOOP, START, TITLE_STALL, beat, impact, titleCast } from './titleScene.js';
@@ -36,28 +38,17 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
 
   // 画質：重い端末では実測のコマ時間を見て段階的に下げる
   const quality = { level: 0 };
+  // 0: すべて / 1: 解像度と影の細かさを下げる / 2: 影・映り込み・細かい凹凸・草をやめる（足元の丸い影は残る）
   function setQuality(level) {
     quality.level = level;
-    if (sun.castShadow !== level < 2) sun.castShadow = level < 2;
+    light.setLevel(level);
+    setFine(level < 2);
+    for (const g of Object.values(grounds)) g.setLevel(level);
     resize();
   }
 
-  // 主光（影あり）を強く、空からの光を弱くして明暗差を付け、反対側から寒色の光で輪郭を起こす
-  const ambient = new THREE.HemisphereLight('#dcecff', '#d0a070', 1.7);
-  scene.add(ambient);
-  const sun = new THREE.DirectionalLight('#fff0d2', 3.1);
-  const back = new THREE.DirectionalLight('#a9c8ff', 1.1);
-  back.position.set(500, 300, -600);
-  scene.add(back);
   const b = stage.bounds;
-  sun.target.position.set(b.x + b.w / 2, 0, b.y + b.h / 2);
-  sun.position.set(sun.target.position.x - 330, 760, sun.target.position.z + 210);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 4;
-  sun.shadow.normalBias = 1.2;
-  Object.assign(sun.shadow.camera, { left: -560, right: 560, top: 420, bottom: -420, near: 200, far: 1500 });
-  scene.add(sun, sun.target);
+  const light = createLighting(gl, scene, b);
 
   const eye = createCamera(b);
   const { camera } = eye;
@@ -69,6 +60,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (ground) ground.group.visible = false;
     if (!grounds[next.id]) {
       grounds[next.id] = createStage(next);
+      grounds[next.id].setLevel(quality.level);
       scene.add(grounds[next.id].group);
     }
     ground = grounds[next.id];
@@ -131,7 +123,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const w = Math.max(1, innerWidth);
     const h = Math.max(1, innerHeight);
     const dpr = devicePixelRatio || 1;
-    gl.setPixelRatio(Math.min(dpr, [2, 1.25, 1][quality.level]));
+    gl.setPixelRatio(Math.min(dpr, [2, 1.5, 1][quality.level]));
     gl.setSize(w, h, false);
     hud.resize(w, h, Math.min(dpr, 2));
     eye.resize(w / h);
@@ -281,6 +273,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       const end = verdict(world, a);
       const emote = end || out || lock ? null : a.motion?.kind === 'taunt' ? mine.taunt : a.emote > 0 ? mine.express : null;
       const flair = actor(a.id).flairLeft > 0 && !a.air ? actor(a.id).flair : null;
+      actor(a.id).floor = out ? 0 : floorOf(world, a);
       const at = out ? { x: b.x + b.w / 2 + (seat++ - 2) * BENCH, y: b.y - 14 } : a;
       animate(actor(a.id), {
         x: at.x, y: at.y, z: out ? 0 : end ? floorOf(world, a) : a.z,
@@ -345,11 +338,9 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (k === gloom) return;
     gloom = k;
     scene.fog.color.lerpColors(DAY.fog, DUSK.fog, k);
-    back.color.lerpColors(DAY.back, DUSK.back, k);
-    back.intensity = 1.1 + k * 2.4;
-    sun.intensity = 3.1 - k * 0.7;
-    ambient.intensity = 1.7 - k * 0.7;
-    ground.sky?.color.lerpColors(DAY.sky, DUSK.sky, k);
+    light.back.color.lerpColors(DAY.back, DUSK.back, k);
+    light.setGloom(k);
+    for (const m of ground.sky ?? []) m.color.lerpColors(DAY.sky, DUSK.sky, k);
   }
   function poseTitle(dt) {
     for (const [id, ch] of cast) ch.root.visible = !id.startsWith('decoy');
@@ -362,6 +353,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const drift = still ? 0 : Math.sin(clock * 0.35);
     const all = titleCast(clock, { camera: HERO.x - 40 });
     [hero, ...CHARACTER_IDS.filter((id) => id !== hero), 'hoo'].forEach((id, i) => {
+      actor(id).floor = all[i].z;
       animate(actor(id), i === 0 && cheer > 0 ? { ...all[0], act: 'win', punch: 0, mood: 'happy' } : all[i], dt);
       if (dt > 0 && all[i].dashing && Math.random() < 0.3) effects.dust(all[i].x, all[i].y, 1, 0.4);
     });
@@ -387,9 +379,12 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     const [x, y] = sceneStage.show;
     ground.front.visible = false;
     scene.fog.far = 9000;
-    eye.home(x, y, box);
+    const z = PLACES[place]?.lift ?? 0;
+    eye.home(x, y, box, z);
+    actor(hero).floor = z;
     if (scenePose) {
-      animate(actor(hero), { x, y, face: { x: 0.12, y: 1 }, moving: false, dashing: false, act: scenePose, mood: scenePose === 'win' ? 'happy' : PERSONA[hero].loseMood }, dt);
+      if (dt > 0 && z && scenePose === 'win' && Math.random() < 0.35) effects.chips(x + (Math.random() - 0.5) * 190, y - 10 + Math.random() * 40, 'confetti', 1); // 紙ふぶき
+      animate(actor(hero), { x, y, z, face: { x: 0.12, y: 1 }, moving: false, dashing: false, act: scenePose, mood: scenePose === 'win' ? 'happy' : PERSONA[hero].loseMood }, dt);
       return;
     }
     const t = clock % JAB;
@@ -439,9 +434,9 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     useStage(overlay ? world.stage : sceneStage);
     const titled = onTitle && !overlay;
     const at = overlay || titled ? null : place;
-    places.show(titled ? 'stall' : at, titled ? TITLE_STALL : { x: SCHOOLYARD.show[0], z: SCHOOLYARD.show[1] });
+    places.show(titled ? 'stall' : at, titled ? TITLE_STALL : { x: sceneStage.show[0], z: sceneStage.show[1] });
     ground.group.visible = !at || !PLACES[at].inside;
-    for (const { o, group: g } of ground.obstacles) if (CLEARED.has(o.kind)) g.visible = !titled && !at;
+    for (const { o, group: g } of ground.obstacles) if (CLEARED.has(o.kind)) g.visible = !titled && (!at || at === 'podium');
     if (ground.rail) ground.rail.visible = overlay; // メニューでは、手前の柵で足元を隠さない
     if (!titled) {
       setGloom(0);
@@ -460,6 +455,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       ground.update([], camera, dt);
     }
     effects.update(dt);
+    if (overlay) light.field();
+    else if (titled) light.focus(HERO.x, HERO.y - 90, 330);
+    else light.focus(sceneStage.show[0], sceneStage.show[1] - 60, 230);
+    light.ground([...cast].filter(([, ch]) => ch.root.visible).map(([, { root: { position: p }, floor = 0 }]) => [p.x, floor, p.z, p.y - floor]));
     gl.render(scene, camera);
 
     hud.clear();
@@ -496,7 +495,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   }
 
   addEventListener('resize', resize);
-  setQuality(forced ?? 0);
+  setQuality(forced ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)); // スマホとタブレットは1段下げて始める
   return {
     render, react, portrait, dress,
     useEmotes(next) { mine = next; },
@@ -505,7 +504,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     // window: キャラを収める画面の中の窓（camera.js の home の box） / place: いる場所（places.js）
     showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null, window = null, place: where = null } = {}) {
       if (title !== onTitle || (!title && (hero !== id || dressing !== turning))) clock = title ? START : 0;
-      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box, place] = [id, turning, act, where ? SCHOOLYARD : at, title, calm, emote, window, where];
+      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box, place] = [id, turning, act, where && where !== 'podium' ? SCHOOLYARD : at, title, calm, emote, window, where];
     },
     // 画面の大きさが変わったとき、窓の位置だけを直す
     reframe(next) { if (box) box = next; },

@@ -118,8 +118,9 @@ function choice(className, on, kids, choose) {
 const sign = (textContent) => el('span', { textContent, ariaHidden: 'true' });
 
 // 一覧の下の欄。good: 状態を緑で出す / deal: ボタンの文字と働き（働きがなければ押せない）
-function fillDetail(page, { what, state: now = '', good: fine = false, note = '', news = '', deal: [label, act] }) {
+function fillDetail(page, { art = [], what, state: now = '', good: fine = false, note = '', news = '', deal: [label, act] }) {
   const at = (s) => $(`#${page} .detail ${s}`);
+  at('.art')?.replaceChildren(...art); // 選んだ物を大きく見せる
   at('.what').textContent = what;
   at('.state').textContent = now;
   at('.state').classList.toggle('got', fine);
@@ -259,6 +260,7 @@ function showShop(focus = 'goods', news = null) {
     on: shelf === 'skill' ? [T.unequip, () => { put(); after(''); }] : [T.inUse, null],
   };
   fillDetail('shop', {
+    art: [item.icon],
     what: item.name[LANG], state: words[status] ?? T.balance(item.price), good: status === 'on' || status === 'have', note: `${noteOf(item)}${status === 'have' && swap ? `\n${T.swaps(itemOf('skill', swap).name[LANG])}` : ''}`,
     news: news ?? (status === 'buy' ? T.after(save.points, left) : ''),
     deal: deals[status],
@@ -306,6 +308,7 @@ function showSeason(at = null) {
   const again = !got && save.owned[rewardKey(r)]; // 前のシーズンで手に入れた物は、届くとポイントに替わる
   const need = (seen + 1) * SEASON.step - xp;
   fillDetail('season', {
+    art: [skin ? face(id, { skin, accessory: 'none' }) : r.emote ? emoteOf(r.emote).icon : '🪙'],
     what: rewardName(r), state: got ? T.received : T.notYet, good: got,
     note: r.emote ? T.shelves[emoteOf(r.emote).kind] : T.level(seen + 1), news: again ? `${T.have} → ${T.balance(SEASON.again)}` : '',
     deal: !got ? [T.stampsMore(need), null]
@@ -390,8 +393,12 @@ function showChars(focus = null) {
   }));
   const sig = CHARACTERS[id].signature;
   const best = save.best[`${mode}/${id}`];
+  $('#char').style.setProperty('--own', PERSONA[id].color);
+  $('#charRole').textContent = T.roles[id];
+  $('#charName').textContent = T.names[id];
+  $('#charTrait').textContent = T.traits[id];
   fillDetail('char', {
-    what: T.names[id], state: T.roles[id], note: `${foulName(sig)}：${foulNote(sig)}`,
+    what: foulName(sig), note: foulNote(sig),
     news: best ? `${'★'.repeat(best.stars)} ${T.best(best.points)}` : '', deal: [T.goWith(T.names[id]), () => newMatch(id)],
   });
   const target = $(focus ? '#chars [aria-pressed=true]' : '#char .deal');
@@ -504,7 +511,7 @@ function showFinal() {
     ...pass.gained.map((g) => T.reward(rewardKey(g.reward) && g.points ? T.balance(g.points) : rewardName(g.reward)))].join('　');
   $('#nextOni').textContent = mode === 'run' ? T.nextOni(T.names[match.nextOniId]) : '';
   show('final', $('#again'));
-  stand(match.playerId, { act, stage: STAGES[match.stageId] });
+  stand(match.playerId, { act, stage: STAGES[match.stageId], place: 'podium' }); // 表彰台の上
 }
 
 const back = {

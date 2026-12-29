@@ -30,9 +30,9 @@
     <p class="catch" data-t="catch"></p>
     <nav>
       <button id="start" class="go main" data-t="start"></button>
-      <button id="toShop" class="go" data-t="shop"></button>
-      <button id="toSeason" class="go" data-t="season"></button>
-      <button id="dress" class="go" data-t="dress"></button>
+      <button id="toShop" class="go"><i aria-hidden="true">🍞</i><b data-t="shop"></b></button>
+      <button id="toSeason" class="go"><i aria-hidden="true">📌</i><b data-t="season"></b></button>
+      <button id="dress" class="go"><i aria-hidden="true">🧢</i><b data-t="dress"></b></button>
     </nav>
   </div>
   <button id="config" class="go" data-t="settings"></button>
@@ -44,7 +44,7 @@
   </button>
 </section>
 
-<section id="shop" class="screen page">
+<section id="shop" class="screen page center">
   <div class="sheet">
     <header></header>
     <div class="list">
@@ -53,6 +53,7 @@
       <div id="goods"></div>
     </div>
     <div class="detail">
+      <div class="art" aria-hidden="true"></div>
       <div class="top"><b class="what"></b><em class="state"></em></div>
       <p class="note"></p>
       <p class="news"></p>
@@ -62,30 +63,30 @@
   </div>
 </section>
 
-<section id="season" class="screen page">
+<section id="season" class="screen page center">
   <div class="sheet">
     <header></header>
     <div class="list">
       <h2 id="seasonNo"></h2>
       <dl id="facts"></dl>
-      <div id="track"></div>
       <p data-t="seasonNote"></p>
     </div>
     <div class="detail">
+      <div class="art" aria-hidden="true"></div>
       <div class="top"><b class="what"></b><em class="state"></em></div>
       <p class="note"></p>
       <p class="news"></p>
       <button class="go main deal"></button>
     </div>
+    <div id="track" class="strip"></div>
     <div class="look"></div>
   </div>
 </section>
 
-<section id="custom" class="screen page">
+<section id="custom" class="screen page center">
   <div class="sheet">
     <header></header>
     <div class="list">
-      <div id="who"></div>
       <h3 data-t="skin"></h3>
       <div id="skins" class="looks"></div>
       <h3 data-t="accessory"></h3>
@@ -97,6 +98,7 @@
       <p class="news"></p>
       <button class="go main deal"></button>
     </div>
+    <div id="who" class="strip"></div>
     <div class="look"></div>
   </div>
 </section>
@@ -130,7 +132,7 @@
   </div>
 </section>
 
-<section id="mode" class="screen page">
+<section id="mode" class="screen page center">
   <div class="sheet">
     <header><button class="go back" data-t="back"></button><h2 data-t="chooseMode"></h2><b id="points" class="purse"></b></header>
     <div class="list modes">
@@ -150,21 +152,23 @@
   </div>
 </section>
 
-<section id="char" class="screen page">
+<section id="char" class="screen page center">
   <div class="sheet">
     <header><button class="go back" data-t="back"></button><h2 data-t="chooseChar"></h2></header>
-    <div class="list"><div id="chars"></div></div>
+    <div class="list hail"><i id="charRole"></i><h2 id="charName"></h2><p id="charTrait"></p></div>
     <div class="detail">
+      <h3 data-t="goodAt"></h3>
       <div class="top"><b class="what"></b><em class="state"></em></div>
       <p class="note"></p>
       <p class="news"></p>
       <button class="go main deal"></button>
     </div>
+    <div id="chars" class="strip"></div>
     <div class="look"></div>
   </div>
 </section>
 
-<section id="ready" class="screen page">
+<section id="ready" class="screen page center">
   <div class="sheet">
     <header><button class="go back" data-t="quit"></button><h2 id="roundNo"></h2><span id="marks"></span></header>
     <div class="list">
@@ -190,16 +194,16 @@
   <button id="quit" class="go" data-t="quit"></button>
 </section>
 
-<section id="final" class="screen page">
+<section id="final" class="screen page center">
   <div class="sheet">
     <div class="list">
       <h2 id="finalOutcome"></h2>
       <p id="stars" role="img"></p>
       <dl id="stats"></dl>
-      <p id="earned"></p>
-      <p id="seasonUp"></p>
     </div>
     <div class="detail">
+      <p id="earned"></p>
+      <p id="seasonUp"></p>
       <p id="nextOni"></p>
       <div class="row"><button id="again" class="go main" data-t="again"></button><button id="home" class="go" data-t="toModes"></button></div>
     </div>

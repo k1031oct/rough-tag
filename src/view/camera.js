@@ -63,14 +63,14 @@ export function createCamera(bounds) {
   }
 
   // メニュー：低い位置から、(x, z) のキャラの全身を窓いっぱいに収める
-  // box: 画面の中の窓 { x, y, w, h }（0〜1）
-  function home(x, z, box = RIGHT) {
+  // box: 画面の中の窓 { x, y, w, h }（0〜1） / lift: 台の高さ
+  function home(x, z, box = RIGHT, lift = 0) {
     const fov = 27;
     lens(fov);
     const tall = Math.max(BODY.h / box.h, BODY.w / (box.w * camera.aspect));
     const distance = tall / (2 * Math.tan((fov * Math.PI) / 360));
     const cx = x - tall * camera.aspect * (box.x + box.w / 2 - 0.5);
-    const cy = BODY.mid + tall * (box.y + box.h / 2 - 0.5);
+    const cy = lift + BODY.mid + tall * (box.y + box.h / 2 - 0.5);
     camera.position.set(cx, cy + distance * 0.13, z + distance);
     camera.lookAt(cx, cy, z);
     camera.updateMatrixWorld();

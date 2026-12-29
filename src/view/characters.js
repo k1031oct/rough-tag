@@ -2,7 +2,7 @@
 // coat は模様の付いた体表、gloss はつやのある部品（鼻・小物）。目と口は表情の画像を貼る。
 import * as THREE from 'three';
 import { coat, gloss } from './materials.js';
-import { ball, box, cone, dome, merge, pill, ring, starGeometry, tinted, tube } from './shapes.js';
+import { ball, box, cone, dome, merge, pill, ring, shade, starGeometry, tinted, tube } from './shapes.js';
 import { accessoryParts, skinOf } from './cosmetics.js';
 import { FACE, MOODS, faceTexture, mouthTexture } from './textures.js';
 
@@ -143,7 +143,7 @@ function spines(c, r, length, count, keep) {
     e.setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir));
     const deg = [e.x, e.y, e.z].map((v) => (v * 180) / Math.PI);
     const at = [c[0] + n.x * r, c[1] + n.y * r, c[2] + n.z * r].map((v, k) => v + dir.getComponent(k) * length * 0.32);
-    out.push(pill(i % 3 ? '#6b452c' : '#8c6040', 3.7, length, at, deg)); // 先の丸い、痛くなさそうな針
+    out.push(pill(i % 3 ? '#6b452c' : '#8c6040', 3.7, length, at, deg, undefined, [4, 9])); // 先の丸い、痛くなさそうな針
     if (length > 9) out.push(ball(TIP, [3, 3, 3], at.map((v, k) => v + dir.getComponent(k) * (length * 0.5 + 1.8)), undefined, 8));
   }
   return out;
@@ -188,8 +188,11 @@ function build(id, s, extra) {
     return g;
   };
 
-  const torso = joint(body, [0, 13, 0], [ball(s.body, [13.5, 14, 12.5], [0, 0, 0], undefined, 30), ball(s.belly, [9.6, 11, 9], [0, -1, 4.6]), ...(s.torso?.coat?.() ?? [])], s.torso?.gloss?.());
-  const head = joint(body, [0, HEAD_Y, 0], [ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])], s.head?.gloss?.());
+  // 頭の下になる首まわりと、あごの下は、あらかじめ暗く塗っておく
+  const neck = (list) => list?.map((g) => shade(g, (x, y) => 1 - 0.34 * Math.min(1, Math.max(0, (y - 2) / 9))));
+  const chin = (list) => list.map((g) => shade(g, (x, y) => 1 - 0.24 * Math.min(1, Math.max(0, (-7 - y) / 9))));
+  const torso = joint(body, [0, 13, 0], neck([ball(s.body, [13.5, 14, 12.5], [0, 0, 0], undefined, 30), ball(s.belly, [9.6, 11, 9], [0, -1, 4.6]), ...(s.torso?.coat?.() ?? [])]), s.torso?.gloss?.());
+  const head = joint(body, [0, HEAD_Y, 0], chin([ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])]), s.head?.gloss?.());
   torso.scale.set(...SQUASH.torso);
   head.scale.set(...SQUASH.head);
   if (extra.length) joint(head, [0, 0, 0], null, extra);
@@ -208,7 +211,7 @@ function build(id, s, extra) {
 
   // 表情：目と口の画像を差し替える
   const sticker = (geometry, at) => {
-    const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.4 }));
+    const m = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 0.3 }));
     m.position.set(...at);
     head.add(m);
     return m;

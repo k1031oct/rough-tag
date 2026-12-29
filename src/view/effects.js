@@ -10,6 +10,7 @@ const CHIPS = {
   feather: { colors: ['#223c78', '#4d5c8e', '#101a38'], flat: [0.5, 0.16, 1.7], y: 40, up: 55, out: 75, g: 55, size: 5.4, life: 1 },
   spark: { colors: ['#ff8a3c', '#ffd23f', '#ff5a2b'], flat: [0.55, 0.55, 1.5], y: 24, up: 70, out: 130, g: 200, size: 3.6 },
   streak: { colors: ['#ff3d4f', '#ff8d97', '#ffffff'], flat: [0.4, 0.4, 4.6], y: 14, up: 4, out: 6, g: 0, size: 3.8, life: 0.4 },
+  confetti: { colors: ['#ff5a6b', '#ffd23f', '#5fd18a', '#6fb4f0', '#ffffff'], flat: [0.9, 0.12, 0.55], y: 150, up: -14, out: 14, g: 26, size: 4.2, life: 2.6 },
   stink: { colors: ['#9a5fd0', '#c79af0', '#7a45b0'], flat: [1, 1, 1], y: 26, up: 60, out: 80, g: 10, size: 7, life: 0.7 },
 };
 

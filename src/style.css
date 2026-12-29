@@ -2,6 +2,9 @@
 html, body { height: 100%; overflow: hidden; background: #2b2233; color: #fff; overscroll-behavior: none; }
 body { font-family: 'Trebuchet MS', 'Hiragino Maru Gothic ProN', 'BIZ UDPGothic', 'Yu Gothic UI', Meiryo, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 main { touch-action: none; }
+/* 画面の四隅を少しだけ沈めて、真ん中のキャラに目を集める */
+main::after { content: ''; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 46%, transparent 58%, rgba(43, 20, 50, .34)); }
+[data-state=play] main::after { opacity: .45; }
 main canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 button { border-radius: 0; font: inherit; color: inherit; border: 0; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 3px; }
@@ -17,6 +20,8 @@ h3 { font-size: 14px; opacity: .75; }
 .go.main { background: #d8343f; }
 .go.main:hover { background: #ec4a55; }
 .go:active { filter: brightness(.85); }
+.go { transition: transform .12s cubic-bezier(.3, 1.8, .5, 1); }
+.go:hover:enabled, .go:focus-visible { transform: scale(1.04) rotate(-1deg); }
 .row { display: flex; flex-direction: row-reverse; gap: 12px; justify-content: center; width: 100%; }
 
 /* 全画面共通：左に面を1枚置き、右の「場所」にキャラを大きく立たせる */
@@ -30,19 +35,26 @@ h3 { font-size: 14px; opacity: .75; }
 /* タイトル：3Dの校庭を画面いっぱいに見せ、ロゴと導線だけを重ねる */
 .front { position: absolute; left: max(3.4vw, 18px); top: 0; height: 100%; width: min(47vw, 92vh); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
 #logo { width: 100%; rotate: -4deg; margin-left: -1vw; }
-#logo svg { display: block; width: 100%; height: auto; max-height: 47vh; overflow: visible; }
+#logo svg { display: block; width: 100%; height: auto; max-height: 43vh; overflow: visible; }
 #logo .sly, .sly #logo .calm { visibility: hidden; }
 .sly #logo .sly { visibility: visible; }
 .ch { transform-box: fill-box; transform-origin: center; animation: slam .34s cubic-bezier(.2, 1.5, .5, 1) calc(var(--i) * .06s + .1s) backwards; }
 @keyframes slam { from { transform: scale(2.6) rotate(14deg); opacity: 0; } }
 .sly #logo svg { animation: rattle .16s linear 3; }
 @keyframes rattle { 25% { transform: translate(-5px, 3px) rotate(-1deg); } 75% { transform: translate(5px, -3px) rotate(1deg); } }
-#title .catch { position: relative; font-size: clamp(14px, min(1.9vw, 4.2vh), 26px); font-weight: 800; background: #2b2233; padding: .3em .8em .35em; margin: 1.6vh 0 3vh; }
+#title .catch { position: relative; font-size: clamp(14px, min(1.9vw, 4.2vh), 26px); font-weight: 800; background: #2b2233; padding: .3em .8em .35em; margin: 1.2vh 0 2.4vh; }
 /* 導線：「あそぶ」を大きく1段、その下に3つの場所。設定は隅に小さく */
 #title nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: min(100%, max(48vh, 264px), 350px); }
 #start { grid-column: 1 / -1; }
 #title .go { width: 100%; padding: 0 4px; height: clamp(44px, 9.6vh, 72px); font-size: clamp(12px, 2.2vh, 16px); white-space: nowrap; }
-#title #start { height: clamp(56px, 14.5vh, 108px); font-size: clamp(26px, 7vh, 52px); font-weight: 900; }
+#title .go { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+#title nav .go:not(.main) { height: clamp(54px, 13vh, 96px); }
+#title .go i { font-style: normal; font-size: clamp(18px, 5vh, 36px); line-height: 1; }
+#start { transform: rotate(-2.5deg); }
+#toShop { background: #a83644; transform: rotate(-2deg); }
+#toSeason { background: #2f7a4c; transform: rotate(1.5deg); }
+#dress { background: #2b7690; transform: rotate(-1deg); }
+#title #start { height: clamp(56px, 16vh, 120px); font-size: clamp(28px, 8.4vh, 62px); font-weight: 900; }
 #title #config { position: absolute; right: max(3vw, 14px); bottom: max(3vh, 10px); width: auto; padding: 0 20px; height: 44px; font-size: 15px; }
 @media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg { animation: none; } }
 
@@ -138,7 +150,7 @@ h3 { font-size: 14px; opacity: .75; }
 kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding: 1px 7px; }
 
 /* ホームの名札：手前のキャラの名前・性格・得意な反則。押すと次のキャラに替わる。--own はキャラの色 */
-#plate { position: absolute; right: max(3vw, 14px); top: max(4vh, 12px); width: min(35vw, 420px); padding: 10px 40px 11px 22px; text-align: left; background: #2b2233; border-left: 10px solid var(--own); display: flex; flex-direction: column; gap: 1px; }
+#plate { position: absolute; right: max(3vw, 14px); top: max(4vh, 12px); width: min(35vw, 420px); padding: 10px 40px 11px 22px; text-align: left; background: #2b2233; border-left: 10px solid var(--own); rotate: 1.2deg; display: flex; flex-direction: column; gap: 1px; }
 #plate:hover { background: #3a2f45; }
 #plate .name { display: flex; align-items: baseline; gap: 10px; }
 #plateRole { font-size: 12px; font-style: normal; font-weight: 700; color: var(--own); }
@@ -149,17 +161,76 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 #plate strong { background: var(--own); color: #2b2233; padding: 1px 8px; }
 #plate em { position: absolute; right: 12px; top: 50%; translate: 0 -50%; font-style: normal; color: var(--own); }
 
+/* キャラが主役の画面：3Dの場所を画面いっぱいに見せ、真ん中にキャラ。左に一覧、右に決めるための札、下に帯 */
+.center .sheet { grid-template: auto minmax(0, 1fr) auto / minmax(0, 31fr) minmax(0, 38fr) minmax(0, 31fr); }
+.center .sheet header { grid-row: 1; background: none; padding: 14px 20px 8px; }
+.center header h2, .center header .purse, .center #marks, .center #roundNo { background: var(--deep); padding: 4px 16px 6px; rotate: -1.5deg; }
+.center header .purse { rotate: 1.5deg; font-size: 24px; font-weight: 900; }
+.center header .go { rotate: -1deg; }
+.center header .go:nth-child(even) { rotate: 1deg; }
+.center .list, .center .list:nth-last-child(2) { grid-area: 2 / 1; align-self: start; max-height: calc(100% - 14px); margin: 6px 0 8px 20px; padding: 14px 24px 16px 16px; clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+.center .detail { grid-area: 2 / 3; align-self: end; margin: 6px 20px 14px 0; padding: 16px 18px 18px 28px; clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%); background: var(--base); gap: 8px; }
+.center .look { grid-area: 1 / 2 / 4 / 3; margin: 58px -4.5vw 6px; }
+.center:has(.strip) .look { margin-bottom: 74px; }
+.strip { grid-area: 3 / 1 / 4 / 4; background: var(--deep); padding: 8px 20px 10px; }
+.center .what { font-size: clamp(20px, 2.3vw, 32px); font-weight: 900; }
+.center .top { flex-wrap: wrap; gap: 0 10px; }
+.center .detail .note { min-height: 0; }
+.center .detail .go { height: 76px; font-size: clamp(18px, 2.2vw, 30px); padding: 0 8px; }
+.art { font-size: clamp(56px, 15vh, 118px); line-height: 1.05; text-align: center; rotate: -5deg; }
+.art .face { width: clamp(80px, 24vh, 190px); height: auto; display: block; margin: -2vh auto -1vh; }
+/* キャラ選び：名前を一番大きく */
+.hail { background: none !important; clip-path: none !important; overflow: visible !important; gap: 8px !important; align-items: flex-start; }
+.hail > * { background: var(--deep); padding: 4px 16px 6px; rotate: -2deg; }
+.hail i { font-style: normal; font-weight: 800; background: var(--own); color: #2b2233; }
+.hail h2 { font-size: clamp(34px, 6.4vw, 92px) !important; white-space: nowrap; }
+.hail p { font-size: 17px !important; opacity: 1 !important; font-weight: 700; }
+/* モード：キャラをはさんで、左右に1枚ずつ */
+#mode .list { grid-area: 2 / 1 / 4 / 4; margin: 0; padding: 0 24px 22px; max-height: none; align-self: stretch; background: none; clip-path: none; overflow: visible; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, .92fr) minmax(0, 1fr); gap: 16px 0; }
+#mode .card:enabled { align-self: center; height: min(100%, 48vh); transition: transform .14s cubic-bezier(.3, 1.8, .5, 1); }
+#mode [data-mode=run] { grid-area: 1 / 1; background: #ffe14d; rotate: -3deg; }
+#mode [data-mode=oni] { grid-area: 1 / 3; background: #d8343f; color: #fff; rotate: 3deg; }
+#mode [data-mode=oni] em { color: #ffe14d; }
+#mode .card:enabled:is(:hover, :focus-visible) { transform: scale(1.05); }
+#mode .card:disabled { grid-area: 2 / 1 / 3 / 4; justify-self: center; opacity: .82; background: #2b2233; color: #fff; flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 2px 12px; padding: 6px 18px 8px; }
+#mode .look { margin-bottom: 56px; }
+/* 下の帯に並ぶシーズンの10段階 */
+.strip#track { grid-template-columns: repeat(10, 1fr); --pic: min(8.6vh, 5.4vw); }
+#season .look { margin-bottom: 118px !important; }
+#season #facts { grid-template-columns: 1fr; }
+#season .art .face { width: clamp(70px, 20vh, 160px); }
+#custom #who, #char #chars { grid-template-columns: repeat(6, 1fr); display: grid; gap: 8px; }
+.strip .who { flex-direction: row; justify-content: center; gap: 6px; font-size: 17px; padding: 0 6px; min-height: 66px; overflow: hidden; }
+.strip .who .face, #chars .who .face { width: 74px; height: 74px; margin: -4px 0; }
+.strip .who[aria-pressed=true] { rotate: -2deg; scale: 1.06; }
+#custom .looks { grid-template-columns: repeat(3, 1fr); }
+#shop .good { grid-template-columns: 40px 1fr; padding: 4px 6px; gap: 0 6px; }
+#shop .good span { font-size: 28px; }
+#shop .good b { font-size: clamp(12px, 1.2vw, 17px); }
+#shop .shelf { padding: 4px 2px; min-width: 0; }
+#shop .shelf em { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) { .go, .card { transition: none !important; } }
+
 /* 結果：左に成績、右に3Dのキャラのリアクションとひとこと */
-#final .list { gap: 6px; grid-row: 1 / 3; }
-#final .look { grid-row: 1 / 4; }
-#final #stars { font-size: clamp(38px, 13vmin, 96px); opacity: 1; }
+#final .list { gap: 6px; }
+#final .look { grid-area: 1 / 2 / 4 / 3; margin: 7vh -4.5vw 11vh; }
+#final .list { grid-area: 1 / 1 / 4 / 2; align-self: center; }
+#final .detail { grid-area: 1 / 3 / 4 / 4; align-self: center; }
+.center .say { top: 2%; left: 68%; right: auto; max-width: none; white-space: nowrap; rotate: 2deg; }
+#final #earned b { font-size: clamp(26px, 3.4vw, 46px); font-weight: 900; display: block; }
+#stars .on { animation: stamp .42s cubic-bezier(.2, 1.7, .5, 1) backwards; }
+#stars :nth-child(2) { animation-delay: .22s; }
+#stars :nth-child(3) { animation-delay: .44s; }
+#stars span { display: inline-block; }
+@keyframes stamp { from { transform: scale(3) rotate(40deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #stars .on { animation: none; } }
+#final #stars { font-size: clamp(38px, 7.6vw, 108px); opacity: 1; letter-spacing: 0; white-space: nowrap; }
 #final dl { width: 100%; margin: 2px 0 6px; }
-#final .row { gap: 8px; }
-#final .go { flex: 1; width: auto; min-width: 0; padding: 0 8px; }
-#final .go.main { flex: 1.7; }
-#final #home { font-size: 17px; }
+#final .row { flex-direction: column; gap: 8px; }
+#final #home { font-size: 17px; height: 48px; }
 #final #earned { font-size: 14px; opacity: 1; }
 /* ステージ：左に見取り図を3枚重ね、右はその場所そのもの */
+#stages .card:is(:hover, :focus-visible) { rotate: -1deg; }
 #stages .card { flex: 1 1 0; min-height: 0; padding: 0 16px 0 0; display: grid; grid-template-columns: 42% 1fr; grid-template-rows: 2fr 3fr; gap: 4px 16px; overflow: hidden; }
 .stage canvas { grid-row: 1 / 3; width: 100%; height: 100%; min-height: 84px; object-fit: cover; display: block; }
 .card.stage b { font-size: 26px; align-self: end; }
@@ -175,7 +246,7 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 .modes .card:enabled span { font-size: 17px; }
 #lookHint { font-size: 14px; opacity: .85; }
 #lookHint:empty { display: none; }
-#fouls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+#fouls { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 4px; }
 .foul { padding: 8px 12px; }
 .foul kbd { background: #2b2233; color: #fff; margin-right: 6px; font-size: 13px; }
 div.foul:hover { background: #fff6e4; }
@@ -205,6 +276,10 @@ dl div { display: flex; justify-content: space-between; padding: 5px 10px; }
 dl div:nth-child(odd) { background: rgba(255, 255, 255, .08); }
 dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 
+#pause { background: rgba(43, 34, 51, .45); }
+#pause > * { rotate: -2deg; }
+#pause h2 { background: #2b2233; padding: 8px 40px 12px; font-size: clamp(34px, 11vmin, 84px); }
+#pause .go { width: 340px; height: 72px; font-size: 26px; font-weight: 900; }
 #pauseBtn { position: fixed; right: max(8px, env(safe-area-inset-right)); top: 56px; width: 44px; height: 44px; background: rgba(43, 34, 51, .7); font-weight: 800; display: none; }
 #touch { display: none; }
 .touch[data-state=play] #touch, .touch[data-state=play] #pauseBtn { display: block; }
@@ -224,6 +299,18 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .act.emote { right: 18px; bottom: 178px; width: 52px; height: 52px; font-size: 22px; background-color: rgba(43, 34, 51, .7); }
 .act.wait { opacity: .4; background-image: linear-gradient(rgba(20, 14, 26, .75) var(--wait, 0%), transparent 0); }
 @media (max-height: 620px) {
+  .center .sheet header { padding: 8px 14px 4px; }
+  .center .list, .center .list:nth-last-child(2) { margin: 4px 0 6px 12px; padding: 8px 18px 10px 10px; }
+  .center .detail { margin: 4px 12px 8px 0; padding: 10px 12px 12px 22px; gap: 4px; }
+  .center .detail .go { height: 54px; }
+  .strip { padding: 6px 12px 7px; }
+  .strip .who { min-height: 48px; font-size: 14px; }
+  .strip .who .face, #chars .who .face { width: 52px; height: 52px; }
+  .center:has(.strip) .look { margin-bottom: 52px; }
+  .strip#track { --pic: min(8vh, 5vw); }
+  #season .look { margin-bottom: 92px !important; }
+  .hail p { font-size: 14px !important; }
+
   .sheet header { padding: 6px 16px; }
   .sheet header .go { height: 42px; }
   .list { padding: 8px 14px; gap: 5px; }
@@ -290,10 +377,22 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .good { grid-template-columns: 26px 1fr; min-height: 44px; padding: 3px 8px; gap: 0 6px; }
   .good span { font-size: 20px; }
   .good b { font-size: 12px; }
-  .detail:has(.deal) { display: grid; grid-template-columns: minmax(0, 1fr) 42%; column-gap: 8px; }
-  .detail:has(.deal) :is(.top, p) { grid-column: 1; }
-  .detail .deal { grid-area: 1 / 2 / 4 / 3; align-self: stretch; height: auto; font-size: 15px; padding: 0 6px; }
-  .detail .go { font-size: 16px; }
+  .center .detail .go { height: 46px; font-size: 16px; }
+  .center .detail { padding: 6px 8px 8px 18px; margin: 2px 8px 6px 0; }
+  .center .list, .center .list:nth-last-child(2) { margin: 2px 0 4px 8px; padding: 6px 14px 8px 8px; }
+  .center .look { margin-top: 40px; }
+  .center header .purse { font-size: 16px; }
+  .art { font-size: 44px; }
+  .center .shelfful { grid-template-columns: 1fr; }
+  .center #oniNews { font-size: 18px; }
+  .center .shelf em { display: none; }
+  #season .art .face { width: 58px; margin: -4px auto; }
+  .strip .who { min-height: 44px; font-size: 12px; gap: 2px; }
+  .strip .who .face, #chars .who .face { width: 40px; height: 40px; }
+  #season .look { margin-bottom: 70px !important; }
+  #custom .looks { grid-template-columns: repeat(2, 1fr); }
+  #custom .looks .pick { min-height: 44px; }
+  #pause .go { height: 56px; }
   .page { padding: 0; }
   .sheet header { padding: 4px 10px; gap: 5px; }
   .sheet header .go { width: 104px; height: 40px; font-size: 13px; padding: 0 4px; }

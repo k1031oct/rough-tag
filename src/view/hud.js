@@ -4,7 +4,7 @@ import { canSee } from '../logic/referee.js';
 import { concealed, covered } from '../logic/terrain.js';
 import { slotKind, canFoul, seizeTarget, tauntTarget } from '../logic/fouls.js';
 import { holderOf } from '../logic/seize.js';
-import { LANG, T, foulName } from './strings.js';
+import { T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
 const INK = '#2b2233';
@@ -52,14 +52,24 @@ export function createHud(canvas) {
   };
   const block = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
 
+  // 斜めに切った板。画面の道具はすべてこの形にそろえる
+  const slab = (x, y, w, h, color, slant = 7) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x + slant, y);
+    c.lineTo(x + w + slant, y);
+    c.lineTo(x + w - slant, y + h);
+    c.lineTo(x - slant, y + h);
+    c.fill();
+  };
+
   function gauge(x, label, value, color, tick) {
-    text(label, x, 22, 13, '#fff', 'left');
-    const gx = x + (LANG === 'ja' ? 66 : 78);
-    const w = 150;
-    block(gx - 2, 13, w + 4, 18, INK);
-    block(gx, 15, w, 14, '#554a61');
-    block(gx, 15, w * value, 14, color);
-    if (tick) block(gx + w * tick - 1, 15, 2, 14, '#fff');
+    const w = 206;
+    slab(x - 4, 26, w + 8, 24, INK, 6);
+    slab(x, 30, w, 16, '#554a61', 4);
+    if (value > 0.01) slab(x, 30, w * value, 16, color, 4);
+    if (tick) slab(x + w * tick - 1, 30, 3, 16, '#fff', 4);
+    text(label, x + 2, 18, 16, '#fff', 'left');
   }
 
   function bubble(x, y, str) {
@@ -89,7 +99,6 @@ export function createHud(canvas) {
     text(str, x, y + 1, 13, '#fff', 'center', null);
   }
 
-  // 画面下の札：キー、犯則名、クールダウン
   // マウスの絵。押す側のボタンを塗る
   function mouse(x, y, side) {
     c.fillStyle = '#fff';
@@ -127,23 +136,29 @@ export function createHud(canvas) {
     text(T.mashHow[touch ? 'touch' : 'keys'], W / 2, y + 42, 16, '#fff');
   }
 
-  function chip(x, keys, world, me, slot, w = 172, hot = false) {
+  // 画面下の技：大きなキーの札と、その下の名前だけ。待ち時間は、札が下から色づいて分かる
+  const KEYCAP = 42;
+  function chip(x, keys, world, me, slot, hot = false) {
     const f = foulState(world, me, slot);
-    const y = H - 40;
-    c.globalAlpha = f.ready ? 1 : 0.62;
-    block(x, y, w, 30, INK);
-    if (f.wait > 0) block(x, y + 26, w * (1 - f.wait), 4, '#ffe14d');
-    block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : slot === 'taunt' ? '#7a45b0' : slot === 'seize' ? '#c26a1c' : '#d8343f');
-    if (keys.length > 1) mouse(x + 13, y + 13, keys[0]);
-    else text(keys[0], x + 13, y + 14, 13, '#fff', 'center', null);
-    text(foulName(f.kind), x + 33, y + 14, 13, f.tired ? '#ff9c8f' : hot && f.ready ? '#ffe14d' : '#fff', 'left', null);
+    const y = H - 70;
+    const color = slot === 'special' ? '#2f6fb0' : slot === 'taunt' ? '#7a45b0' : slot === 'seize' ? '#c26a1c' : '#d8343f';
+    const lit = hot && f.ready;
+    const k = lit ? 1.1 + Math.sin(performance.now() / 90) * 0.04 : 1; // 今が使いどき
+    const size = KEYCAP * k;
+    const top = y + KEYCAP - size;
+    slab(x - size / 2 - 3, top - 3, size + 6, size + 6, lit ? '#ffe14d' : INK, 4);
+    slab(x - size / 2, top, size, size, f.wait > 0 ? '#554a61' : color, 3);
+    if (f.wait > 0) { const h = size * (1 - f.wait); slab(x - size / 2, top + size - h, size, h, color, (3 * h) / size); }
+    c.globalAlpha = f.ready ? 1 : 0.7;
+    if (keys.length > 1) { c.save(); c.translate(x, top + size / 2); c.scale(1.35, 1.35); mouse(0, 0, keys[0]); c.restore(); } else text(keys[0], x, top + size / 2 + 1, 23, '#fff', 'center', null);
+    text(foulName(f.kind), x, H - 13, 13, f.tired ? '#ff9c8f' : lit ? '#ffe14d' : '#fff');
     c.globalAlpha = 1;
   }
 
   let arrows = [];
   // 画面外の相手の方向：画面の縁に矢印を出す。hot なら大きく点滅させる
   function pointer(p, b, label, color, hot = false) {
-    const [l, r, t, bt] = [30, W - 30, 92, H - 66];
+    const [l, r, t, bt] = [30, W - 30, 92, H - 92];
     if (p.front && p.x > 0 && p.x < W && p.y > 44 && p.y < H) return;
     const d = Math.hypot(b.x, b.y) || 1;
     const [dx, dy] = [b.x / d, -b.y / d];
@@ -251,27 +266,33 @@ export function createHud(canvas) {
         pointer(at(oni.id, 40), bearing(oni.id), T.it, '#e02f3c', bearing(oni.id).far < 170);
       }
 
-      block(0, 0, W, 44, 'rgba(43,34,51,0.82)');
-      gauge(14, T.stamina, me.stamina / SPEC.staminaMax, me.exhausted ? '#9a93a5' : '#5fd18a');
-      gauge(W - 164 - (LANG === 'ja' ? 66 : 78), T.infamy, me.infamy / SPEC.infamyMax, me.infamy >= SPEC.markAt ? '#ff5a45' : '#ffc93d', SPEC.markAt / SPEC.infamyMax);
+      gauge(20, T.stamina, me.stamina / SPEC.staminaMax, me.exhausted ? '#9a93a5' : '#5fd18a');
+      gauge(W - 226, T.infamy, me.infamy / SPEC.infamyMax, me.infamy >= SPEC.markAt ? '#ff5a45' : '#ffc93d', SPEC.markAt / SPEC.infamyMax);
       const sec = Math.ceil(world.timeLeft);
-      text(String(sec), W / 2, 23, 30, sec <= 10 && world.phase === 'play' ? '#ff7b6b' : '#fff');
+      const hurry = sec <= 10 && world.phase === 'play';
+      c.save();
+      c.translate(W / 2, 30);
+      c.rotate(-0.035);
+      if (hurry) c.scale(1.08 + Math.sin(performance.now() / 80) * 0.05, 1.08 + Math.sin(performance.now() / 80) * 0.05);
+      slab(-46, -25, 92, 50, hurry ? '#d8343f' : INK, 6);
+      text(String(sec), 0, 2, 42, '#fff', 'center', null);
+      c.restore();
       const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
-      text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 58, 15, '#fff');
+      text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 70, 15, '#fff');
       if (!touch) {
         const slots = slotsOf(me);
-        const left = W / 2 - (slots.length * 178 + 212) / 2 + 3;
-        slots.forEach((slot, i) => chip(left + i * 178, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
-        chip(left + slots.length * 178, TAUNT_KEY, world, me, 'taunt', 100, tauntTarget(world, me) !== null); // 相手に届く距離なら黄色
-        chip(left + slots.length * 178 + 106, SEIZE_KEY, world, me, 'seize', 100, me.seizing !== null || seizeTarget(world, me) !== null);
+        const gap = Math.min(126, (W - 40) / (slots.length + 2));
+        const left = W / 2 - ((slots.length + 1) * gap) / 2;
+        slots.forEach((slot, i) => chip(left + i * gap, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
+        chip(left + slots.length * gap, TAUNT_KEY, world, me, 'taunt', tauntTarget(world, me) !== null); // 相手に届く距離なら光る
+        chip(left + (slots.length + 1) * gap, SEIZE_KEY, world, me, 'seize', me.seizing !== null || seizeTarget(world, me) !== null);
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {
-        const wide = W > 860;
-        text(marked ? `⚠ ${T.marked}` : T.watched, wide ? W - 262 : W - 14, wide ? 23 : 62, 15, marked ? '#ff8b78' : '#ffe14d', 'right');
+        text(marked ? `⚠ ${T.marked}` : T.watched, W - 14, 66, 18, marked ? '#ff8b78' : '#ffe14d', 'right');
       }
-      if (me.zone === 'sandbox' && me.role !== 'oni') text(T.sandPower, W / 2, H - 62, 16, '#ffe9a8');
-      if (covered(me)) text(concealed(me) ? T.hidden : T.rustling, W / 2, H - 62, 16, concealed(me) ? '#b8f5c0' : '#ffc93d');
+      if (me.zone === 'sandbox' && me.role !== 'oni') text(T.sandPower, W / 2, H - 92, 18, '#ffe9a8');
+      if (covered(me)) text(concealed(me) ? T.hidden : T.rustling, W / 2, H - 92, 18, concealed(me) ? '#b8f5c0' : '#ffc93d');
       if (world.grab?.preyId === me.id && world.phase === 'play') struggle(world.grab);
       const holder = me.lock?.kind === 'seized' && holderOf(world, me);
       if (holder && world.phase === 'play') mash(holder.seizing.left);
@@ -279,7 +300,7 @@ export function createHud(canvas) {
         const oni = world.actors.find((a) => a.role === 'oni');
         text(oni.isPlayer ? T.oni : T.itIs(T.names[oni.id]), W / 2, H * 0.27, 30, '#fff');
         text(String(Math.ceil(world.countdown)), W / 2, H * 0.27 + 54, 66, '#ffe14d');
-      } else if (banner?.left > 0 && world.grab?.preyId !== me.id) text(banner.str, W / 2, 92, 34, '#ffe14d');
+      } else if (banner?.left > 0 && world.grab?.preyId !== me.id) text(banner.str, W / 2, 106, 40, '#ffe14d');
     },
   };
 }

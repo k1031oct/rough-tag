@@ -6,9 +6,9 @@ import { createRng } from '../logic/rng.js';
 import { topAt } from '../logic/geometry.js';
 import { TERRAIN } from '../logic/config.js';
 import { concealed } from '../logic/terrain.js';
-import { foliage, gloss, matte } from './materials.js';
+import { foliage, gloss, matte, soil } from './materials.js';
 import { groundTexture, solid, surroundings } from './scenery.js';
-import { ball, box, cone, dome, merge, ring, tube } from './shapes.js';
+import { ball, box, cone, dome, leafy, merge, ring, tube } from './shapes.js';
 
 // 坂の上面に張る板と、左右のふち
 function plank(o, w, d, color, thick, inset = 0) {
@@ -48,7 +48,12 @@ const BUILD = {
     return { matte: wall };
   },
   hedge(o, w, d) {
-    const leaf = [box('#4f9d48', [w, 50, d], [0, 25, 0], undefined, 8)];
+    // 刈り込んだ形はそのまま、表面にだけ葉を植える
+    const leaf = [box('#3f8a3d', [w - 2, 49, d - 2], [0, 24.5, 0], undefined, 8)];
+    for (let x = -w / 2 + 9; x < w / 2 - 4; x += 13) for (let z = -d / 2 + 9; z < d / 2 - 4; z += 13) for (const y of [8, 21, 34, 43]) {
+      if (y < 40 && Math.abs(x) < w / 2 - 16 && Math.abs(z) < d / 2 - 16) continue;
+      leaf.push(leafy('#57a84e', [9.5, 8, 9.5], [x, y, z], 26, 6.5)[1]);
+    }
     const flowers = [];
     const rng = createRng(o.x);
     for (let i = 0; i < 14; i++) {
@@ -64,8 +69,8 @@ const BUILD = {
         tube('#8a5c3b', 9, 12, 36, [0, 32, 0]), tube('#8a5c3b', 4, 5, 20, [9, 44, 2], [0, 0, -40]),
       ],
       leaf: [
-        ball('#58a94c', [30, 25, 27], [0, 66, 0]), ball('#6cbb58', [19, 16, 18], [-9, 84, -2]),
-        ball('#63b152', [18, 15, 17], [16, 76, 4]), ball('#4d9b46', [17, 14, 16], [-18, 60, 8]),
+        ...leafy('#58a94c', [30, 25, 27], [0, 66, 0], 260, 9), ...leafy('#74c25c', [19, 16, 18], [-9, 84, -2], 130, 8),
+        ...leafy('#68b855', [18, 15, 17], [16, 76, 4], 120, 8), ...leafy('#4d9b46', [17, 14, 16], [-18, 60, 8], 110, 8),
       ],
     };
   },
@@ -181,8 +186,8 @@ const BUILD = {
         ...[-1, 1].map((k) => ball('#ff6b57', [4.4, 4.4, 4.4], [k * 27, o.top + 26, 13], undefined, 10)),
       ],
       leaf: [
-        ball('#5db052', [33, 13, 30], [0, o.top + 52, 0]), ball('#73c264', [22, 15, 21], [-12, o.top + 62, -4]), ball('#68b95a', [19, 13, 18], [15, o.top + 60, 6]),
-        ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ball(i % 2 ? '#7cc764' : '#55a84c', [13, 15, 13], [Math.cos(i * 0.785) * 27, o.top + 30 + (i % 3) * 7, Math.sin(i * 0.785) * 26], undefined, 12)),
+        ...leafy('#5db052', [33, 13, 30], [0, o.top + 52, 0], 230, 9), ...leafy('#78c868', [22, 15, 21], [-12, o.top + 62, -4], 130, 8), ...leafy('#68b95a', [19, 13, 18], [15, o.top + 60, 6], 110, 8),
+        ...[0, 1, 2, 3, 4, 5, 6, 7].flatMap((i) => leafy(i % 2 ? '#7cc764' : '#55a84c', [13, 15, 13], [Math.cos(i * 0.785) * 27, o.top + 30 + (i % 3) * 7, Math.sin(i * 0.785) * 26], 64, 8, 10)),
       ],
     };
   },
@@ -350,7 +355,7 @@ function buildZone(z) {
     for (let j = 0; j < rows; j++) {
       const s = 13 + rng() * 4;
       const [x, y] = [-z.w / 2 + 11 + (i * (z.w - 22)) / (cols - 1), -z.h / 2 + 11 + (j * (z.h - 22)) / (rows - 1)];
-      leaf.push(ball(rng() < 0.5 ? '#7cc764' : '#92d676', [s, 22 + rng() * 9, s], [x + rng() * 3, 18, y + rng() * 3], undefined, 14));
+      leaf.push(...leafy(rng() < 0.5 ? '#74c05e' : '#8ed172', [s, 22 + rng() * 9, s], [x + rng() * 3, 18, y + rng() * 3], 76, 8, 10));
     }
   }
   const mesh = solid(merge(leaf), foliage());
@@ -391,10 +396,13 @@ function createJet(o) {
   };
 }
 
+// 地面の細かい模様と、つや
+const FLOOR = { schoolyard: ['sand', 0.95], park: ['turf', 0.95], gym: ['wood', 0.34] };
+
 export function createStage(stage) {
   const b = stage.bounds;
   const group = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: stage.id === 'gym' ? 0.42 : 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), soil(FLOOR[stage.id][0], { map: groundTexture(stage), roughness: FLOOR[stage.id][1] }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(b.x + b.w / 2, 0, b.y + b.h / 2);
   floor.receiveShadow = true;
@@ -413,6 +421,8 @@ export function createStage(stage) {
     group,
     front: around.front,
     sky: around.sky,
+    // 低い画質では、草むらなどの細かい飾りを出さない
+    setLevel(level) { for (const g of around.trim ?? []) g.visible = level < 2; },
     rail: around.rail,
     obstacles,
     // カメラとプレイヤーの間に入った障害物を透かす。ほかのキャラが隠れている分は透かさない
