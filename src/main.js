@@ -18,12 +18,13 @@ import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, o
 import { FULL, SEASON, TRACK, advance, ahead, current, daysLeft, endOf, levelOf, rewardKey } from './meta/season.js';
 import { record, remember, save } from './view/save.js';
 import { createPapers } from './view/paper.js';
+import { createScenes } from './view/scenes.js';
 import { logoSvg } from './view/logo.js';
 import { MAP, drawStageMap, drawStagePhoto } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
-const $$ = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('.flying')); // 動いている紙の写し（view/paper.js）は数えない
+const $$ = (s) => [...document.querySelectorAll(s)].filter((e) => !e.closest('.flying, .away')); // 動いている紙の写し（view/paper.js、view/scenes.js）は数えない
 const el = (tag, props = {}, ...kids) => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...kids);
@@ -60,6 +61,8 @@ try {
   throw e;
 }
 
+const scenes = createScenes(renderer.shoot);
+
 // 画面の流れ：title（⇄ shop / season / custom（互いにも行き来できる）/ settings / bye）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
@@ -68,11 +71,9 @@ let common = null;
 let last = 0;
 let owed = 0;
 
-// 画面の切り替えで動く紙。遊びの場面との行き来では、すぐに切り替える
-const sheetsOf = (name) => (name === 'play' ? [] : $$(`#${name} :is(.list:not(.hail, .modes), .hail > *, .modes .card:enabled, .detail, .side)`));
 function show(next, focus) {
   papers.clear();
-  const old = next === 'play' || next === state ? [] : papers.leave(sheetsOf(state));
+  scenes.change(state, next, $(`#${state}`), way);
   state = next;
   document.body.dataset.state = next;
   input.enable(next === 'play');
@@ -80,7 +81,6 @@ function show(next, focus) {
   sceneSong(next);
   const screen = $(`#${next}`);
   if (!screen) { showHints(); return; }
-  papers.enter(old, sheetsOf(next));
   for (const box of [screen, ...screen.querySelectorAll('.leaf')]) box.scrollTop = 0;
   (focus ?? screen.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
   showHints();
@@ -328,6 +328,7 @@ const rewardName = (r) => {
   const [id, skin] = r.skin.split('/');
   return T.skinOf(T.names[id], skinOf(id, { skin }).name[LANG]);
 };
+let seenStep = 0; // 前に見ていた段階。キャラが入れ替わる向きに使う
 function showSeason(at = null) {
   const now = Date.now();
   const { no, xp } = current(save, now);
@@ -372,7 +373,8 @@ function showSeason(at = null) {
           : [T.received, null],
   });
   if (skin) dress({ ...menuLooks(), [id]: { skin, accessory: 'none' } });
-  openPage('season', () => $('#track [aria-pressed=true]'), id, { turning: Boolean(skin), emote: r.emote ?? null });
+  openPage('season', () => $('#track [aria-pressed=true]'), id, { turning: Boolean(skin), emote: r.emote ?? null, way: way || Math.sign(seen - seenStep) });
+  seenStep = seen;
 }
 
 function showSettings() {
@@ -842,6 +844,7 @@ function frame(now) {
   const inField = state === 'play' || state === 'pause';
   if (inField) syncControls();
   else $('#game').classList.remove('blind');
+  scenes.update(real);
   renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);
   document.body.classList.toggle('sly', state === 'title' && renderer.sly);
   requestAnimationFrame(frame);

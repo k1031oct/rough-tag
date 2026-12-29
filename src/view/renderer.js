@@ -19,6 +19,7 @@ import { PLACES, createPlaces } from './places.js';
 import { createLighting } from './lighting.js';
 import { setFine } from './materials.js';
 import { createProps } from './props.js';
+import { createRelay } from './relay.js';
 import { mapFrame } from './stageMap.js';
 import { createStage } from './stageMesh.js';
 import { AWAY, CLEARED, HERO, LOOP, START, TITLE_STALL, beat, impact, titleCast } from './titleScene.js';
@@ -90,11 +91,12 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     return cast.get(id);
   };
 
-  // 着せ替えを反映する。見た目が変わるキャラだけ作り直す
-  function dress(next) {
-    looks = next;
-    for (const [id, ch] of [...cast]) {
-      if (ch.key === lookKey(ch.model)) continue;
+  // 着せ替えを反映する。見た目が変わるキャラだけ、次に描くときに作り直す。
+  // 走り去る途中のキャラは、画面の外へ出るまで着替えない（試着したまま入れ替わったとき、走りながら色が変わらないように）
+  function refit(ids = [...cast.keys()].filter((id) => !relay.leaving(id))) {
+    for (const id of ids) {
+      const ch = cast.get(id);
+      if (!ch || ch.key === lookKey(ch.model)) continue;
       cast.delete(id);
       actor(id, ch.model); // 先に作り、描画の準備を使い回してから古い方を片付ける
       scene.remove(ch.root);
@@ -330,6 +332,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   }
 
   // メニュー：選んでいるキャラ1体を、その画面の「場所」に大きく立たせる
+  const relay = createRelay(); // キャラの入れ替わり（走り去りと走り込み）
   let scenePose = null; // 決着の後：'win' か 'lose' の仕草を見せ続ける
   let sceneStage = SCHOOLYARD;
   const JAB = 7; // 手前のキャラがパンチを見せる周期（秒）
@@ -387,15 +390,23 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       poseTitle(dt);
       return;
     }
-    for (const [id, ch] of cast) ch.root.visible = id === hero;
-    clock += dt;
-    cheer = Math.max(0, cheer - dt);
-    const [x, y] = sceneStage.show;
+    const [x0, y0] = sceneStage.show;
     ground.front.visible = false;
     scene.fog.far = 9000;
     const z = PLACES[place]?.lift ?? 0;
-    eye.home(x, y, box, z);
-    actor(hero).floor = z;
+    const runners = relay.step(dt, eye.home(x0, y0, box, z));
+    for (const ch of cast.values()) ch.root.visible = false;
+    const own = runners.find((r) => r.id === hero);
+    for (const r of runners) {
+      actor(r.id).floor = z;
+      if (r.home) continue;
+      animate(actor(r.id), { x: x0 + r.x, y: y0 + r.y, z, face: r.face, moving: r.run > 0.12, dashing: r.run > 0.5, act: null, pace: 1 + r.run * 0.5, mood: r.leaving ? 'normal' : 'happy' }, dt);
+      if (dt > 0 && r.run > 0.5 && Math.random() < 0.3) effects.dust(x0 + r.x, y0 + r.y, 1, 0.4);
+    }
+    if (!own.home) { clock = 0; return; } // 仕草と喜ぶ動きは、着いてから始める
+    const [x, y] = [x0, y0 + own.y];
+    clock += dt;
+    cheer = Math.max(0, cheer - dt);
     if (scenePose) {
       if (dt > 0 && z && scenePose === 'win' && Math.random() < 0.35) effects.chips(x + (Math.random() - 0.5) * 190, y - 10 + Math.random() * 40, 'confetti', 1); // 紙ふぶき
       animate(actor(hero), { x, y, z, face: { x: 0.12, y: 1 }, moving: false, dashing: false, act: scenePose, mood: scenePose === 'win' ? 'happy' : PERSONA[hero].loseMood }, dt);
@@ -442,7 +453,12 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     }
   }
 
+  let shown = null; // 最後に描いた内容
+  let stained = false; // 顔写真や見取り図の撮影で、場面が動かされたままか
   function render(world, dt, overlay = true, raw = dt) {
+    refit();
+    shown = [world, overlay];
+    stained = false;
     if (overlay) watchSpeed(raw);
     cone.group.visible = meRing.visible = oniRing.visible = overlay;
     useStage(overlay ? world.stage : sceneStage);
@@ -485,8 +501,22 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (overlay) hud.draw(world, project, bearing, { floats, bubbles, banner });
   }
 
+  // いま映っている画面を1枚の canvas に写す（画面の切り替え用。scenes.js）
+  function shoot() {
+    if (stained) render(shown[0], 0, shown[1], 1);
+    else gl.render(scene, camera);
+    const out = document.createElement('canvas');
+    out.width = Math.min(view.width, quality.level ? 1120 : 1600);
+    out.height = Math.round((out.width * view.height) / view.width);
+    const c = out.getContext('2d');
+    for (const from of [view, hudCanvas]) c.drawImage(from, 0, 0, out.width, out.height);
+    return out;
+  }
+
   // キャラの顔写真を1枚の canvas に描く（選択画面用）。more と time は、動きを確かめるときに使う
   function portrait(id, { size = 220, act = null, mood = act === 'win' ? 'happy' : act ? PERSONA[id].loseMood : 'normal', more = {}, time = 1 } = {}) {
+    refit([id]);
+    stained = true;
     const others = scene.children.filter((o) => o.visible && !o.isLight && o !== actor(id).root);
     for (const o of others) o.visible = false;
     const lying = act === 'lose' && (id === 'dogu' || id === 'hariki');
@@ -514,6 +544,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   // ステージ選択の見取り図：遊ぶときと同じ景色を、上から撮る。
   // 少しだけ南へ傾けて壁や幹を見せ、傾きで縮む分は縦に伸ばすので、地面の上の配置は真上から見た図と同じになる
   function stageShot(next, w, h) {
+    stained = true;
     useStage(next);
     const others = scene.children.filter((o) => o.visible && !o.isLight && o !== ground.group);
     for (const o of others) o.visible = false;
@@ -552,14 +583,21 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   addEventListener('resize', resize);
   setQuality(forced ?? (matchMedia('(pointer: coarse)').matches ? 1 : 0)); // スマホとタブレットは1段下げて始める
   return {
-    render, react, portrait, stageShot, dress,
+    render, react, portrait, stageShot, shoot,
+    dress(next) { looks = next; },
     useEmotes(next) { mine = next; },
     // ホーム画面で手前に映すキャラ
     // emote: そのエモートを続ける / title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
+    // way: 別のキャラに替わるときの向き（1なら次へ、-1なら前へ。0なら並び順で決める）
     // window: キャラを収める画面の中の窓（camera.js の home の box） / place: いる場所（places.js）
-    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null, window = null, place: where = null } = {}) {
+    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null, window = null, place: where = null, way = 0 } = {}) {
+      const next = where && where !== 'podium' ? SCHOOLYARD : at;
+      // 同じ場所で別のキャラに替わるときだけ、走って入れ替わる。場所ごと変わるときは、画面の切り替えに任せる
+      const moved = title || onTitle || act || scenePose || where !== place || next !== sceneStage;
+      if (moved || calmMedia.matches) relay.stand(id);
+      else if (id !== hero) relay.call(id, way || CHARACTER_IDS.indexOf(id) - CHARACTER_IDS.indexOf(hero));
       if (title !== onTitle || (!title && (hero !== id || dressing !== turning))) clock = title ? START : 0;
-      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box, place] = [id, turning, act, where && where !== 'podium' ? SCHOOLYARD : at, title, calm, emote, window, where];
+      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo, box, place] = [id, turning, act, next, title, calm, emote, window, where];
     },
     // 画面の大きさが変わったとき、窓の位置だけを直す
     reframe(next) { if (box) box = next; },

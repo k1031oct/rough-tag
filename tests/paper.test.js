@@ -86,11 +86,9 @@ test('紙の差し替え：「視差効果を減らす」設定では、写し�
   const papers = createPapers({ calm: () => true });
   papers.swap(e, 'slip', 'a', 0);
   papers.swap(e, 'slip', 'b', 1);
-  assert.deepEqual(papers.leave([e]), []);
-  papers.enter([], [e]);
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
   const quiet = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{(.*)\}/g)].map((m) => m[1]).join('');
-  for (const part of ['nav .go', '.strip', '.say', '#pause > *', '#stars .on']) assert.ok(quiet.includes(part), part);
+  for (const part of ['nav .go', '.say', '#pause > *', '#stars .on']) assert.ok(quiet.includes(part), part);
 });
 
 test('紙の差し替え：同じ物・閉じている画面・初めて書くときは動かさない', () => {
