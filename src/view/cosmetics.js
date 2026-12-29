@@ -8,11 +8,11 @@ import { ball, box, cone, dome, pill, ring, starGeometry, part, tube } from './s
 const skin = (id, ja, en, swatch, colors = {}, extra = {}) => ({ id, name: { ja, en }, swatch, colors, ...extra });
 
 const pyoko = (body, muzzle, paw, inner) => ({ '#fbf6f0': body, '#f8ecea': muzzle, '#f6e9e6': paw, '#f3e3e1': paw, '#f5a3b4': inner });
-const dogu = (body, muzzle, belly) => ({ '#94603d': body, '#a9744d': muzzle, '#c89a6c': belly });
-const tanukeru = (body, dark) => ({ '#d29a3e': body, '#6f4a26': dark });
+const dogu = (body, muzzle, belly) => ({ '#8f5533': body, '#a9744d': muzzle, '#c89a6c': belly });
+const tanukeru = (body, dark) => ({ '#e0a233': body, '#6f4a26': dark });
 const hariki = (spine, light, body, muzzle, paw) => ({ '#6b452c': spine, '#8c6040': light, '#f3dfb6': body, '#f8e8c6': muzzle, '#e2b885': paw, '#cf9d68': paw });
-const puko = (body, belly, paw) => ({ '#443a5c': body, '#6d6285': belly, '#352c49': paw });
-const kuroe = (body, belly, tuft, wing) => ({ '#2c3558': body, '#4a5887': belly, '#3d4973': tuft, '#4d5c8e': wing });
+const puko = (body, belly, paw) => ({ '#4b3673': body, '#6d6285': belly, '#352c49': paw });
+const kuroe = (body, belly, tuft, wing) => ({ '#223c78': body, '#4a5887': belly, '#3d4973': tuft, '#4d5c8e': wing });
 
 export const SKINS = {
   pyoko: [
@@ -23,13 +23,13 @@ export const SKINS = {
     skin('sky', 'そらしま', 'Sky Stripe', '#9ccdf4', pyoko('#9ccdf4', '#e2f2fd', '#7db9ea', '#f5a3b4'), { mark: 'stripes' }),
   ],
   dogu: [
-    skin('normal', 'いつもの', 'Classic', '#94603d'),
+    skin('normal', 'いつもの', 'Classic', '#8f5533'),
     skin('stone', '石ころ', 'Stone', '#8b909c', dogu('#8b909c', '#a4a9b4', '#d5d8de'), { mark: 'spots' }),
     skin('sand', '砂山', 'Sandhill', '#d9b071', dogu('#d9b071', '#e8c892', '#f7e6c4')),
     skin('clay', '赤土', 'Clay', '#b4553c', dogu('#b4553c', '#c76e52', '#e9b08f'), { mark: 'stripes' }),
   ],
   tanukeru: [
-    skin('normal', 'いつもの', 'Classic', '#d29a3e'),
+    skin('normal', 'いつもの', 'Classic', '#e0a233'),
     skin('silver', 'いぶし銀', 'Silver', '#b9bfcc', tanukeru('#b9bfcc', '#4a4f5e')),
     skin('maple', 'もみじ', 'Maple', '#dc6d3a', tanukeru('#dc6d3a', '#6b2a20'), { mark: 'stripes' }),
     skin('matcha', '抹茶', 'Matcha', '#a5b85a', tanukeru('#a5b85a', '#4d5a2a'), { mark: 'speckle' }),
@@ -41,13 +41,13 @@ export const SKINS = {
     skin('cactus', 'サボテン', 'Cactus', '#3f9a56', hariki('#2a7440', '#56b06c', '#eaf4cc', '#f6fbe2', '#b9d38c'), { face: { brow: '#2a7440' } }),
   ],
   puko: [
-    skin('normal', 'いつもの', 'Classic', '#443a5c'),
+    skin('normal', 'いつもの', 'Classic', '#4b3673'),
     skin('grape', 'ぶどう', 'Grape', '#6b3f93', puko('#6b3f93', '#9a72bf', '#4d2c6d'), { mark: 'speckle' }),
     skin('azuki', 'あずき', 'Azuki', '#7b3140', puko('#7b3140', '#a65b68', '#5a212e')),
     skin('teal', 'ふかうみ', 'Deep Sea', '#1f5f6e', puko('#1f5f6e', '#4b8f9c', '#15454f'), { mark: 'stripes' }),
   ],
   kuroe: [
-    skin('normal', 'いつもの', 'Classic', '#2c3558'),
+    skin('normal', 'いつもの', 'Classic', '#223c78'),
     skin('wine', 'ワイン', 'Wine', '#6d2440', kuroe('#6d2440', '#94435f', '#82324e', '#a85472')),
     skin('forest', '森', 'Forest', '#1f5a41', kuroe('#1f5a41', '#3f8263', '#2d6d51', '#4d9572')),
     skin('violet', 'すみれ', 'Violet', '#4b3a94', kuroe('#4b3a94', '#7462bd', '#5c4aa8', '#8573cc')),
@@ -57,9 +57,9 @@ export const SKINS = {
 // 頭のどこに付けるか（頭の中心が原点、+Z が正面）。top: 頭のてっぺん, clip: こめかみの上, eyes: 目の前 [間隔, 高さ, 奥行き]
 const MOUNT = {
   pyoko: { top: [0, 14.6, 4], clip: [12.6, 10.6, 8.4], eyes: [8.8, -0.4, 17] },
-  dogu: { top: [0, 20.4, 0], clip: [13.4, 9.6, 9.6], eyes: [8.8, -0.4, 17] },
+  dogu: { top: [0, 20.8, 0], clip: [13.4, 9.6, 9.6], eyes: [8.8, -0.4, 17] },
   tanukeru: { top: [0, 16.8, 3], clip: [12, 13.4, 7.6], eyes: [8.8, -0.4, 19] },
-  hariki: { top: [0, 18, 4], clip: [11.6, 14, 9], eyes: [8.8, -0.4, 17] },
+  hariki: { top: [0, 19, 5], clip: [11.6, 14, 9], eyes: [8.8, -0.4, 17] },
   puko: { top: [0, 16, 3], clip: [12, 13.2, 7.6], eyes: [8.8, -0.4, 17] },
   kuroe: { top: [0, 15.4, 4], clip: [11, 11, 9], eyes: [8.8, -0.4, 17] },
 };
@@ -124,4 +124,5 @@ export const accessoryParts = (id, look) => (MOUNT[id] ? accessoryOf(look).parts
 export const cleanLook = (id, look) => ({ skin: skinOf(id, look).id, accessory: accessoryOf(look).id });
 
 const pick = (list, rng) => list[Math.floor(rng() * list.length)];
-export const randomLook = (id, rng = Math.random) => ({ skin: pick(SKINS[id], rng).id, accessory: pick(ACCESSORIES, rng).id });
+// 半分は「いつもの」色にする。シリーズの顔を覚えてもらい、遠目でも見分けられるように
+export const randomLook = (id, rng = Math.random) => ({ skin: rng() < 0.5 ? 'normal' : pick(SKINS[id], rng).id, accessory: pick(ACCESSORIES, rng).id });

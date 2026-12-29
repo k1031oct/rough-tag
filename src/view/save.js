@@ -1,6 +1,6 @@
 // 端末内への保存。使えない環境（プライベート閲覧や埋め込み枠）では、その場限りの記録になる。
 const KEY = 'rough-tag/v1';
-const EMPTY = { points: 0, best: {}, cleared: {}, lastChar: 'pyoko', lastCommon: {}, looks: {}, volume: 3, lang: null };
+const EMPTY = { points: 0, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, lang: null };
 
 function load() {
   try {

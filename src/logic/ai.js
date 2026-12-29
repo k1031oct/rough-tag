@@ -89,7 +89,7 @@ function chase(world, a, b) {
     const t = Math.atan2(to.y, to.x) + (world.rng() - 0.5) * 3.4;
     return { x: Math.cos(t) * 0.7, y: Math.sin(t) * 0.7, dash: false };
   }
-  const land = walkable(world.stage, a, target.z > a.z + TERRAIN.reach);
+  const land = walkable(world.stage, a, target.z > a.z + TERRAIN.reach, target);
   const p = steerPoint(land, a, target, TUNE.radius);
   const input = { ...norm(p.x - a.x, p.y - a.y), dash: d < 160 && (a.stamina > 60 || (a.dashing && a.stamina > 5)) };
   if (!decoy && !target.lock && level(a, target)) decideFoul(world, a, b, input, ONI_RULES, { d, to, clear: pathClear(world.stage, a, target, TUNE.radius - 1) });
@@ -172,6 +172,7 @@ function run(world, a, b) {
       };
       const edge = Math.min(p.x - area.x, area.x + area.w - p.x, p.y - area.y, area.y + area.h - p.y);
       s -= clamp((80 - edge) / 80, 0, 1) * 0.35;
+      if (dist(a, p) < 12) s -= 0.3; // 隅に向かって足踏みし続けない
       if (!pathClear(land, a, p, TUNE.radius - 1)) s -= reach < 100 ? 0.8 : 0.3;
       for (const t of world.traps) if (reach < 100 && dist(p, t) < 40) s -= 0.4;
       if (b.state === 'flee') {

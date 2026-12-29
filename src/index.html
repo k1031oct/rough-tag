@@ -31,6 +31,12 @@
       <button id="config" class="go" data-t="settings"></button>
     </nav>
   </div>
+  <button id="plate">
+    <span class="name"><b id="plateName"></b><i id="plateRole"></i></span>
+    <span id="plateTrait"></span>
+    <span class="best"><i data-t="goodAt"></i><strong id="plateFoul"></strong></span>
+    <em aria-hidden="true">▶</em>
+  </button>
 </section>
 
 <section id="custom" class="screen">
@@ -83,6 +89,12 @@
   <button class="go back" data-t="back"></button>
 </section>
 
+<section id="stage" class="screen menu">
+  <h2 data-t="chooseStage"></h2>
+  <div id="stages" class="cards modes"></div>
+  <button class="go back" data-t="back"></button>
+</section>
+
 <section id="char" class="screen menu">
   <h2 data-t="chooseChar"></h2>
   <div id="chars" class="cards"></div>
@@ -90,7 +102,7 @@
 </section>
 
 <section id="ready" class="screen menu">
-  <div id="last"><h2 id="outcome"></h2><p id="lastStats"></p></div>
+  <div id="last"><span id="lastFace"></span><div><h2 id="outcome"></h2><p id="lastLine"></p><p id="lastStats"></p></div></div>
   <p class="head"><b id="roundNo"></b><span id="marks"></span></p>
   <p id="oniNews"><span id="oniFace"></span><b id="oniName"></b></p>
   <p id="grudge"></p>
@@ -108,13 +120,16 @@
   <button id="quit" class="go" data-t="quit"></button>
 </section>
 
-<section id="final" class="screen menu">
+<section id="final" class="screen">
+  <p id="finalLine"></p>
+  <div class="side">
   <h2 id="finalOutcome"></h2>
   <p id="stars" role="img"></p>
   <dl id="stats"></dl>
   <p id="earned"></p>
   <p id="nextOni"></p>
   <div class="row"><button id="again" class="go main" data-t="again"></button><button id="home" class="go" data-t="toModes"></button></div>
+  </div>
 </section>
 <section id="rotate" role="alert">
   <div class="phone" aria-hidden="true"></div>

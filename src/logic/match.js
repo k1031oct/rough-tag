@@ -1,11 +1,13 @@
 // 1プレイ＝3ラウンドの進行、星評価、わるだくみポイント。
 import { SCORE, SPEC } from './config.js';
 import { CHARACTER_IDS } from './characters.js';
+import { STAGES } from './stages.js';
 import { createWorld } from './world.js';
 
 // firstOniId: 前のプレイの最後に予告した鬼（続けて遊ぶとき）
-export function createMatch({ mode, playerId, firstOniId = null, rng = Math.random }) {
-  const match = { mode, playerId, rng, results: [], grudges: {}, nextOniId: null };
+// stageId: 3ラウンドとも同じステージで遊ぶ
+export function createMatch({ mode, playerId, stageId = 'schoolyard', firstOniId = null, rng = Math.random }) {
+  const match = { mode, playerId, stageId, rng, results: [], grudges: {}, nextOniId: null };
   if (mode === 'run' && firstOniId && firstOniId !== playerId) match.nextOniId = firstOniId;
   else drawOni(match);
   return match;
@@ -26,7 +28,7 @@ export const isMatchOver = (match) => match.results.length >= SPEC.rounds;
 export function startRound(match, common) {
   const world = createWorld({
     seed: Math.floor(match.rng() * 2 ** 32), mode: match.mode, playerId: match.playerId,
-    oniId: match.nextOniId, common, grudges: match.grudges,
+    oniId: match.nextOniId, common, grudges: match.grudges, stage: STAGES[match.stageId],
   });
   world.round = match.results.length + 1;
   return world;

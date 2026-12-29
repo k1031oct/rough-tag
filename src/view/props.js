@@ -1,7 +1,7 @@
 // 犯則で地面に現れるもの：わな、雲、転がる玉、土の盛り上がり、声の波紋。
 import * as THREE from 'three';
 import { FOULS, TUNE } from '../logic/config.js';
-import { ball, box, merge, pill, ring, starGeometry, tube } from './shapes.js';
+import { ball, box, dome, merge, pill, ring, starGeometry, tube } from './shapes.js';
 import { gloss, matte } from './materials.js';
 
 // くさい雲の見た目。色や粒の形はここだけで差し替えられる（文化圏・レーティング対応）
@@ -43,9 +43,20 @@ export function createProps() {
       ball('#ff7a3d', [TUNE.propRadius, TUNE.propRadius, TUNE.propRadius]),
       ...[0, 60, 120].map((r) => ring('#ffffff', TUNE.propRadius, 1.2, [0, 0, 0], [0, r, 0])),
     ]), shine),
-    mound: () => mesh(merge([ball('#9a6a3c', [21, 11, 21]), ball('#b9834e', [8, 7, 8], [11, 5, 7], undefined, 10), ball('#7d5530', [7, 6, 7], [-12, 4, 5], undefined, 10), ball('#b9834e', [6, 6, 6], [-3, 8, -10], undefined, 10)]), dull),
+    // 地中のドグ：盛り土の先に、ヘルメットとランプだけがのぞく
+    mound: () => {
+      const g = new THREE.Group();
+      const beam = new THREE.Mesh(new THREE.CircleGeometry(74, 20, -0.42, 0.84), new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.4, depthWrite: false }));
+      beam.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+      beam.position.y = 1.4;
+      const hat = new THREE.Group();
+      hat.add(mesh(merge([dome('#ffc21f', 15, [0, 7, 0], [4, 0, 0], [1, 0.9, 1]), ring('#e09a10', 15.4, 2, [0, 7.4, 0], [94, 0, 0]), tube('#5b5568', 5, 6, 6, [0, 13, 13], [74, 0, 0]), ball('#fffbd6', [5, 5, 2.8], [0, 14, 16.4], [-16, 0, 0])]), shine), beam);
+      g.add(heap(), hat);
+      return g;
+    },
     leaf: () => mesh(merge([ball('#5fae3f', [8, 1.4, 12], [0, 0, 6], [-18, 0, 0]), box('#3f7f2a', [1.4, 1.8, 24], [0, 0.9, 6], [-18, 0, 0])]), shine),
   };
+  const heap = () => mesh(merge([ball('#9a6a3c', [21, 11, 21]), ball('#b9834e', [8, 7, 8], [11, 5, 7], undefined, 10), ball('#7d5530', [7, 6, 7], [-12, 4, 5], undefined, 10), ball('#b9834e', [6, 6, 6], [-3, 8, -10], undefined, 10)]), dull);
 
   // 種類ごとに使い回す。i 番目を取り出して表示する
   const use = (kind, i) => {
@@ -107,8 +118,10 @@ export function createProps() {
       world.actors.filter((a) => a.motion?.kind === 'burrow').forEach((a, i) => {
         const o = use('mound', i);
         o.position.set(a.x, 0, a.y);
-        o.rotation.y = t * 2;
-        o.scale.y = 1 + Math.sin(t * 24) * 0.12;
+        o.children[0].rotation.y = t * 6;
+        o.children[0].scale.y = 1 + Math.sin(t * 24) * 0.16;
+        o.children[1].rotation.set(0, Math.atan2(a.face.x, a.face.y), Math.sin(t * 20) * 0.12);
+        o.children[1].position.y = 2 + Math.sin(t * 15) * 2;
       });
       waves = waves.filter((w) => {
         w.age += dt;

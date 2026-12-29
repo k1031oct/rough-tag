@@ -1,81 +1,14 @@
-// 校庭の3D表示。ロジックの平面 (x, y) を、そのまま3Dの地面 (x, z) に置く。
+// ステージの3D表示（障害物と、通り抜けられる場所）。地面と場外の景色は scenery.js。
+// ロジックの平面 (x, y) を、そのまま3Dの地面 (x, z) に置く。
 // 障害物の足元は当たり判定の矩形と一致させ、tall のものはホー先生の目より高くする。
 import * as THREE from 'three';
 import { createRng } from '../logic/rng.js';
 import { topAt } from '../logic/geometry.js';
+import { TERRAIN } from '../logic/config.js';
 import { concealed } from '../logic/terrain.js';
-import { coat, gloss, matte } from './materials.js';
-import { ball, box, merge, ring, tube, cone } from './shapes.js';
-
-function solid(geometry, material) {
-  const m = new THREE.Mesh(geometry, material);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-}
-
-function groundTexture(stage) {
-  const b = stage.bounds;
-  const S = 2;
-  const cv = document.createElement('canvas');
-  cv.width = b.w * S;
-  cv.height = b.h * S;
-  const c = cv.getContext('2d');
-  c.scale(S, S);
-  const rng = createRng(7);
-  c.fillStyle = '#e2bd80';
-  c.fillRect(0, 0, b.w, b.h);
-  for (let i = 0; i < 90; i++) { // 大きな色むら
-    const [x, y, r] = [rng() * b.w, rng() * b.h, 40 + rng() * 90];
-    const g = c.createRadialGradient(x, y, 0, x, y, r);
-    const tone = rng() < 0.5 ? '255,226,170' : '190,140,80';
-    g.addColorStop(0, `rgba(${tone},0.16)`);
-    g.addColorStop(1, `rgba(${tone},0)`);
-    c.fillStyle = g;
-    c.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  for (let i = 0; i < 9000; i++) { // 砂粒
-    c.fillStyle = rng() < 0.5 ? 'rgba(255,238,200,0.5)' : 'rgba(150,105,60,0.28)';
-    const s = 0.5 + rng() * 1.1;
-    c.fillRect(rng() * b.w, rng() * b.h, s, s);
-  }
-  c.strokeStyle = 'rgba(255,255,255,0.75)';
-  c.lineWidth = 5;
-  c.beginPath();
-  c.roundRect(44, 40, b.w - 88, b.h - 80, 150);
-  c.stroke();
-  // 巡回路：踏みならされた土と、先生の足あと
-  const path = stage.patrol.map(([x, y]) => [x - b.x, y - b.y]);
-  c.lineJoin = 'round';
-  c.beginPath();
-  path.forEach(([x, y]) => c.lineTo(x, y));
-  c.closePath();
-  c.strokeStyle = 'rgba(150,100,50,0.17)';
-  c.lineWidth = 20;
-  c.stroke();
-  c.fillStyle = 'rgba(70,95,60,0.5)';
-  path.forEach(([x, y], i) => {
-    const [x2, y2] = path[(i + 1) % path.length];
-    const l = Math.hypot(x2 - x, y2 - y);
-    const a = Math.atan2(y2 - y, x2 - x);
-    for (let d = 10, k = 0; d < l - 4; d += 15, k++) {
-      c.save();
-      c.translate(x + Math.cos(a) * d, y + Math.sin(a) * d);
-      c.rotate(a);
-      for (const t of [-0.5, 0, 0.5]) { // 三本指
-        c.save();
-        c.translate(0, k % 2 ? 5 : -5);
-        c.rotate(t);
-        c.fillRect(0, -0.8, 6, 1.6);
-        c.restore();
-      }
-      c.restore();
-    }
-  });
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
+import { foliage, gloss, matte } from './materials.js';
+import { groundTexture, solid, surroundings } from './scenery.js';
+import { ball, box, cone, dome, merge, ring, tube } from './shapes.js';
 
 // 坂の上面に張る板と、左右のふち
 function plank(o, w, d, color, thick, inset = 0) {
@@ -213,9 +146,121 @@ const BUILD = {
     }
     return { matte: p };
   },
-};
 
-const foliage = () => coat({ base: 'leaf', rim: 0.25, bump: 3 });
+  /* ---- 公園 ---- */
+
+  // 噴水の受け皿。水は animated の側（createJet）で動かす
+  fountain(o, w) {
+    const r = w / 2;
+    const rim = [];
+    for (let i = 0; i < 14; i++) rim.push(ball(i % 2 ? '#e6ebf2' : '#cfd8e4', [r * 0.225, 6, 6], [Math.cos((i * Math.PI) / 7) * (r - 5), o.top - 4, Math.sin((i * Math.PI) / 7) * (r - 5)], [0, 90 - (i * 180) / 7, 0], 12));
+    return {
+      matte: [tube('#d8dfe9', r - 3, r - 1, o.top - 3, [0, (o.top - 3) / 2, 0], undefined, undefined, 36), ...rim],
+      gloss: [
+        tube('#63bdea', r - 9, r - 9, 2, [0, o.top - 2, 0], undefined, undefined, 36), tube('#eef2f7', 5, 9, 20, [0, o.top + 8, 0]),
+        dome('#cfd8e4', 19, [0, o.top + 26, 0], [180, 0, 0], [1, 0.42, 1]), tube('#7fd0f4', 17, 17, 1.4, [0, o.top + 25.6, 0]), ball('#ffd04a', [4.4, 5.4, 4.4], [0, o.top + 28, 0], undefined, 12),
+      ],
+    };
+  },
+  bridge(o, w, d) {
+    const p = [];
+    for (let z = -d / 2 + 5; z < d / 2; z += 10) p.push(box((z / 10) & 1 ? '#c5794a' : '#d38a58', [w, 3, 9], [0, o.top - 1.5, z], undefined, 1));
+    for (const x of [-w / 2 + 2, w / 2 - 2]) {
+      p.push(box('#8f4a33', [4, o.top - 2, d], [x, (o.top - 2) / 2, 0]), box('#e0503f', [2.6, 2.6, d], [x, o.top + 12, 0], undefined, 1));
+      for (let z = -d / 2 + 3; z <= d / 2; z += (d - 6) / 4) p.push(tube('#e0503f', 1.8, 1.8, 14, [x, o.top + 6, z]), ball('#ffd04a', [2.4, 2.4, 2.4], [x, o.top + 15, z], undefined, 8));
+    }
+    return { matte: p };
+  },
+  // 登れる木：幹の途中に見張り台があり、その上を葉が包む
+  climbtree(o, w, d) {
+    const rung = [10, 21, 32].flatMap((y) => [[0, d / 2 - 7, 0], [w / 2 - 7, 0, 90], [0, -d / 2 + 7, 0], [-w / 2 + 7, 0, 90]].map(([x, z, r]) => box('#ffd04a', [15, 3, 3.4], [x, y, z], [0, r, 0], 1)));
+    return {
+      matte: [
+        tube('#8a5c3b', w / 2 - 9, w / 2 - 5, o.top - 4, [0, (o.top - 4) / 2, 0]), ...rung,
+        box('#c98a5a', [w, 4, d], [0, o.top - 2, 0], undefined, 1.5), tube('#7a5034', 4, 6, 58, [0, o.top + 28, -d / 2 + 6]),
+        ...[-1, 1].map((k) => ball('#ff6b57', [4.4, 4.4, 4.4], [k * 27, o.top + 26, 13], undefined, 10)),
+      ],
+      leaf: [
+        ball('#5db052', [33, 13, 30], [0, o.top + 52, 0]), ball('#73c264', [22, 15, 21], [-12, o.top + 62, -4]), ball('#68b95a', [19, 13, 18], [15, o.top + 60, 6]),
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ball(i % 2 ? '#7cc764' : '#55a84c', [13, 15, 13], [Math.cos(i * 0.785) * 27, o.top + 30 + (i % 3) * 7, Math.sin(i * 0.785) * 26], undefined, 12)),
+      ],
+    };
+  },
+  kiosk(o, w, d) {
+    const p = [box('#fbe9c9', [w, 44, d], [0, 22, 0], undefined, 2), box('#5a4a66', [w - 22, 20, 2], [0, 27, d / 2 + 0.4], undefined, 1), box('#c98a5a', [w - 14, 4, 9], [0, 16, d / 2 + 4], undefined, 1)];
+    const n = 7;
+    for (let i = 0; i < n; i++) p.push(box(i % 2 ? '#ffffff' : '#ef5b50', [(w + 10) / n, 4, 24], [-(w + 10) / 2 + ((w + 10) / n) * (i + 0.5), 43, d / 2 + 8], [22, 0, 0], 1));
+    p.push(box('#e0503f', [w + 8, 8, d + 6], [0, 48, -2], undefined, 3));
+    // 屋根の上のソフトクリーム
+    p.push(cone('#e8ad5e', 9, 22, [0, 62, 0], [180, 0, 0]), ball('#fff7ea', [11, 7, 11], [0, 76, 0]), ball('#ffd9e2', [8.4, 6, 8.4], [0, 83, 0]), ball('#fff7ea', [5, 6, 5], [0, 90, 0]));
+    return { matte: p };
+  },
+  bench(o, w, d) {
+    const long = Math.max(w, d);
+    const wide = w > d;
+    const at = (a, y, b2) => (wide ? [a, y, b2] : [b2, y, a]);
+    const size = (a, y, b2) => (wide ? [a, y, b2] : [b2, y, a]);
+    const deep = Math.min(w, d);
+    const p = [-1, 0, 1].map((k) => box(k ? '#c5794a' : '#d38a58', size(long, 3.4, deep / 3 - 1), at(0, o.top - 1.7, (k * deep) / 3), undefined, 1.2));
+    for (const k of [-1, 1]) p.push(box('#4b5872', size(4, o.top - 3, deep - 4), at(k * (long / 2 - 9), (o.top - 3) / 2, 0), undefined, 1));
+    return { matte: p };
+  },
+
+  /* ---- 体育館 ---- */
+
+  stage(o, w, d) {
+    const p = [box('#8a5a38', [w, o.top - 4, d], [0, (o.top - 4) / 2, 0]), box('#e0ab6b', [w + 2, 4, d + 2], [0, o.top - 2, 0], undefined, 1)];
+    for (let x = -w / 2 + 25; x < w / 2; x += 50) p.push(box('#6f4527', [40, o.top - 13, 1.6], [x, o.top / 2 - 2, d / 2 + 0.4], undefined, 0.6));
+    p.push(box('#c4352f', [w + 2, 3, 1.6], [0, o.top - 6, d / 2 + 1.4]));
+    p.push(box('#7a4a2b', [26, 24, 16], [0, o.top + 12, -d / 2 + 26], undefined, 2), box('#e0ab6b', [31, 3, 20], [0, o.top + 25, -d / 2 + 26], [8, 0, 0], 1), ball('#ffd04a', [6, 6, 1], [0, o.top + 13, -d / 2 + 34.4], undefined, 14)); // 演台
+    return { matte: p };
+  },
+  seat(o, w, d) {
+    const p = [box('#6d7f9c', [w, o.top - 3, d], [0, (o.top - 3) / 2, 0]), box('#dfe6ef', [w, 3, d], [0, o.top - 1.5, 0], undefined, 0.8)];
+    for (let z = -d / 2 + 13; z < d / 2; z += 25) p.push(box(((o.x + z * 2) | 0) % 3 ? '#4f9be6' : '#f6bd41', [w - 14, 2.4, 18], [3, o.top + 0.4, z], undefined, 1));
+    return { matte: p };
+  },
+  panel: (o, w, d) => ({ matte: [box('#4b5872', [w, 62, d], [0, 31, 0], undefined, 2), box('#f6bd41', [w + 1, 5, d + 1], [0, 60, 0], undefined, 1.5)] }),
+  // 跳び箱：上の段ほど幅が狭い
+  vault(o, w, d) {
+    const p = [];
+    for (let i = 0; i < 3; i++) p.push(box(i % 2 ? '#f0c98c' : '#e2b26c', [w - i * 3, 6.6, d - i * 3], [0, 3.4 + i * 7, 0], undefined, 1), box('#6f4527', [Math.min(16, w / 3), 2.4, d - i * 3 + 0.8], [0, 4 + i * 7, 0], undefined, 0.8));
+    p.push(box('#f7f3ea', [w - 5, 7.4, d - 5], [0, o.top - 3.7, 0], undefined, 3));
+    return { matte: p };
+  },
+  lockers(o, w, d) {
+    const p = [box('#5f86b8', [w, 56, d], [0, 28, 0], undefined, 1.5)];
+    for (let i = 0; i < 5; i++) {
+      const x = -w / 2 + (w / 5) * (i + 0.5);
+      p.push(box(i % 2 ? '#7fa5d3' : '#8fb3de', [w / 5 - 3, 50, 1.6], [x, 28, d / 2 + 0.4], undefined, 0.6), box('#33465f', [8, 1.6, 1], [x, 46, d / 2 + 1.6]), box('#33465f', [8, 1.6, 1], [x, 42, d / 2 + 1.6]), ball('#ffd04a', [1.6, 1.6, 1.6], [x + 7, 28, d / 2 + 2], undefined, 8));
+    }
+    return { matte: p };
+  },
+  // ボールかご
+  cart(o, w, d) {
+    const frame = [];
+    for (const y of [9, 42]) for (const z of [-1, 1]) frame.push(tube('#4b5872', 1.7, 1.7, w, [0, y, z * (d / 2 - 2)], [0, 0, 90]));
+    for (const x of [-1, -0.33, 0.33, 1]) for (const z of [-1, 1]) frame.push(tube('#4b5872', 1.4, 1.4, 40, [x * (w / 2 - 2), 24, z * (d / 2 - 2)]));
+    const balls = [];
+    for (const [layer, y] of [[0, 17], [1, 33], [2, 48]]) {
+      for (let i = 0; i < 6 - layer; i++) balls.push(ball(['#ff8a3c', '#ffffff', '#4f9be6', '#f6bd41'][(i + layer) % 4], [9.6, 9.6, 9.6], [((i % 3) - 1) * (w / 3 - 1) + layer * 3, y, (i < 3 ? -1 : 1) * (d / 4)], undefined, 14));
+    }
+    return { gloss: [...frame, ...balls] };
+  },
+  // たたんだ卓球台のような、ついたて
+  divider(o, w, d) {
+    const wide = w > d;
+    const n = Math.round(Math.max(w, d) / 45);
+    const p = [];
+    for (let i = 0; i < n; i++) {
+      const a = -Math.max(w, d) / 2 + (Math.max(w, d) / n) * (i + 0.5);
+      const l = Math.max(w, d) / n - 3;
+      p.push(box(i % 2 ? '#3f9d78' : '#38b28a', wide ? [l, 44, 7] : [7, 44, l], wide ? [a, 27, 0] : [0, 27, a], undefined, 1.5), box('#ffffff', wide ? [l, 2, 7.6] : [7.6, 2, l], wide ? [a, 34, 0] : [0, 34, a]));
+      p.push(box('#4b5872', wide ? [6, 6, d] : [w, 6, 6], wide ? [a, 3, 0] : [0, 3, a], undefined, 1));
+    }
+    return { matte: p };
+  },
+};
 
 function buildObstacle(o) {
   const group = new THREE.Group();
@@ -228,11 +273,50 @@ function buildObstacle(o) {
   return { o, group, bounds, fade: 1 };
 }
 
-// 通り抜けられる場所。茂みは頭が隠れる高さで、水たまりは地面に平らに置く
+// 地面に敷くもの
+const FLAT = {
+  sandbox(z) {
+    const p = [box('#f3d894', [z.w - 6, 2, z.h - 6], [0, 0.2, 0], undefined, 0.8)];
+    for (const k of [-1, 1]) p.push(box(k > 0 ? '#ef5b50' : '#4f9be6', [z.w, 5, 5], [0, 2.4, k * (z.h / 2 - 2.5)], undefined, 1.6), box('#f6bd41', [5, 5, z.h], [k * (z.w / 2 - 2.5), 2.4, 0], undefined, 1.6));
+    // 砂山と、置き忘れのバケツ
+    p.push(ball('#ecca7c', [17, 9, 15], [-26, 0.5, -14]), ball('#f7dfa2', [11, 6, 10], [22, 0.5, 18]), tube('#4f9be6', 5, 3.8, 8, [34, 5, -20]), tube('#ef5b50', 1, 1, 15, [-26, 14, -14]), box('#ef5b50', [8, 5, 0.8], [-22, 19, -14]));
+    return { parts: p };
+  },
+  mat(z) {
+    const p = [box('#7fb2ea', [z.w, 5, z.h], [0, 0.4, 0], undefined, 2)];
+    const across = z.w > z.h;
+    for (const k of [-0.25, 0.25]) p.push(box('#5f95d2', across ? [2, 5.2, z.h - 2] : [z.w - 2, 5.2, 2], across ? [k * z.w, 0.5, 0] : [0, 0.5, k * z.h]));
+    for (const k of [-1, 1]) p.push(box('#ffffff', across ? [3, 4, 10] : [10, 4, 3], across ? [k * (z.w / 2 + 1), 0.6, 0] : [0, 0.6, k * (z.h / 2 + 1)], undefined, 1));
+    return { parts: p };
+  },
+  // ワックスのきいた床：鏡のように光る面と、注意の札
+  wax: (z) => ({ parts: [box('#cfeaf5', [z.w, 0.8, z.h], [0, 0.35, 0]), ...[-1, 1].map((k) => box('#f6bd41', [1.2, 15, 11], [z.w / 2 - 9 + k * 2.6, 7, -z.h / 2 + 9], [0, 0, k * 18], 0.5))], extra: { roughness: 0.06, metalness: 0.25, transparent: true, opacity: 0.72 } }),
+  spring(z) {
+    return { parts: [box('#e2b26c', [z.w, 4, z.h], [0, 2.4, 0], undefined, 1.4), box('#ef5b50', [z.w - 6, 1.2, z.h - 6], [0, 4.5, 0], undefined, 0.5), ball('#ffffff', [6, 0.8, 6], [0, 5.1, 0], undefined, 16), ...[-1, 1].map((k) => ring('#4b5872', 3, 1, [k * (z.w / 2 - 6), 1.6, 0], [90, 0, 0]))] };
+  },
+};
+
+// 通り抜けられる場所。茂みと幕は頭が隠れる高さで、水たまりは地面に平らに置く
+const WATER = {
+  puddle: [[1.08, 0.3, '#a97f4c', 0.8], [1, 0.45, '#6fc3ec', 0.92], [0.55, 0.6, '#d3f1ff', 0.5]],
+  pond: [[1.12, 0.3, '#d9cfae', 1], [1, 0.45, '#3f9fce', 0.95], [0.72, 0.6, '#57b6e0', 0.7], [0.3, 0.75, '#c9efff', 0.5]],
+};
 function buildZone(z) {
   const group = new THREE.Group();
-  if (z.kind === 'puddle') {
-    for (const [k, y, color, opacity] of [[1.08, 0.3, '#a97f4c', 0.8], [1, 0.45, '#6fc3ec', 0.92], [0.55, 0.6, '#d3f1ff', 0.5]]) {
+  if (z.kind === 'canopy') return { z, group }; // 葉は、登れる木（climbtree）の側で作る
+  if (z.kind === 'pond') { // 岸の石と、睡蓮の葉
+    const rng = createRng(Math.round(z.x));
+    const p = [];
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const at = [z.x + Math.cos(a) * z.rx * 1.06, 1, z.y + Math.sin(a) * z.ry * 1.06];
+      if (Math.abs(at[0] - 225) > 22) p.push(ball(i % 2 ? '#b9bdc6' : '#d2d6dd', [6 + rng() * 3, 4 + rng() * 2, 5 + rng() * 3], at, undefined, 10));
+    }
+    for (const [dx, dy, r] of [[-0.45, -0.3, 9], [0.3, -0.5, 7], [-0.1, 0.55, 8]]) p.push(ball('#5fae4c', [r, 0.8, r], [z.x + dx * z.rx, 1.4, z.y + dy * z.ry], undefined, 14), ball('#ffb7cc', [2.6, 2.6, 2.6], [z.x + dx * z.rx, 3, z.y + dy * z.ry], undefined, 8));
+    group.add(solid(merge(p), matte()));
+  }
+  if (WATER[z.kind]) {
+    for (const [k, y, color, opacity] of WATER[z.kind]) {
       const m = new THREE.Mesh(new THREE.CircleGeometry(1, 40), new THREE.MeshStandardMaterial({ color, roughness: 0.12, transparent: true, opacity, depthWrite: false }));
       m.rotation.x = -Math.PI / 2;
       m.scale.set(z.rx * k, z.ry * k, 1);
@@ -241,6 +325,22 @@ function buildZone(z) {
       group.add(m);
     }
     return { z, group };
+  }
+  group.position.set(z.x + z.w / 2, 0, z.y + z.h / 2);
+  if (FLAT[z.kind]) {
+    const { parts, extra } = FLAT[z.kind](z);
+    group.add(solid(merge(parts), matte(extra)));
+    return { z, group };
+  }
+  if (z.look === 'curtain') { // ステージの幕。ひだのある布で、中が隠れる
+    const p = [];
+    const n = Math.round(z.w / 9);
+    for (const side of [-1, 1]) for (let i = 0; i < n; i++) p.push(tube(i % 2 ? '#c4352f' : '#d94a40', 5.4, 6.2, 66, [-z.w / 2 + (z.w / n) * (i + 0.5), 63, side * (z.h / 2 - 5)], undefined, [1, 1, 0.7], 10));
+    p.push(box('#f6bd41', [z.w + 4, 6, z.h], [0, 97, 0], undefined, 2));
+    const mesh = solid(merge(p), matte());
+    mesh.material.transparent = true;
+    group.add(mesh);
+    return { z, group, mesh, shake: 0 };
   }
   const rng = createRng(Math.round(z.x));
   const leaf = [];
@@ -253,97 +353,59 @@ function buildZone(z) {
       leaf.push(ball(rng() < 0.5 ? '#7cc764' : '#92d676', [s, 22 + rng() * 9, s], [x + rng() * 3, 18, y + rng() * 3], undefined, 14));
     }
   }
-  group.position.set(z.x + z.w / 2, 0, z.y + z.h / 2);
   const mesh = solid(merge(leaf), foliage());
   mesh.material.transparent = true;
   group.add(mesh);
   return { z, group, mesh, shake: 0 };
 }
 
-function surroundings(b) {
+// 噴水の水。soon: もうすぐ上がる（ぽこぽこと小さく湧く）
+function createJet(o) {
   const group = new THREE.Group();
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200), new THREE.MeshStandardMaterial({ color: '#79b65c', roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2;
-  grass.position.set(b.x + b.w / 2, -1.5, b.y + b.h / 2);
-  grass.receiveShadow = true;
-  group.add(grass);
-
-  // 柵。手前側は低くして場内を隠さない
-  const p = [];
-  const post = (x, z, h) => p.push(box('#b98055', [6, h, 6], [x, h / 2, z], undefined, 1.5), ball('#d9a273', [3.4, 2.4, 3.4], [x, h, z], undefined, 8));
-  const [l, r, t, bt] = [b.x - 5, b.x + b.w + 5, b.y - 5, b.y + b.h + 5];
-  for (let i = 0; i <= 24; i++) { post(l + ((r - l) * i) / 24, t, 26); post(l + ((r - l) * i) / 24, bt, 13); }
-  for (let i = 1; i < 12; i++) { post(l, t + ((bt - t) * i) / 12, 22); post(r, t + ((bt - t) * i) / 12, 22); }
-  const cx = (l + r) / 2;
-  const cz = (t + bt) / 2;
-  for (const y of [9, 19]) {
-    p.push(box('#cf9767', [r - l, 4, 2.5], [cx, y, t], undefined, 1));
-    for (const x of [l, r]) p.push(box('#cf9767', [2.5, 4, bt - t], [x, y * 0.85, cz], undefined, 1));
-  }
-  p.push(box('#cf9767', [r - l, 4, 2.5], [cx, 8, bt], undefined, 1));
-
-  // 奥の校舎
-  p.push(box('#f3e3c6', [620, 150, 90], [cx, 75, t - 150], undefined, 4), box('#b9573f', [640, 12, 104], [cx, 154, t - 150], undefined, 4));
-  p.push(box('#f7ecd6', [110, 190, 100], [cx, 95, t - 146], undefined, 4), cone('#b9573f', 84, 46, [cx, 212, t - 146], [0, 45, 0], undefined, 4));
-  for (let i = -6; i <= 6; i++) if (i) for (const y of [38, 88]) p.push(box('#7fb4d8', [28, 30, 3], [cx + i * 44 + Math.sign(i) * 22, y, t - 104], undefined, 1));
-  group.add(solid(merge(p), matte()));
-
-  // まわりの木と茂み。どちらを向いているか分かるよう、奥は校舎、手前は並木、左右は茂みにする
-  const rng = createRng(11);
-  const bush = [];
-  const trunk = [];
-  const crown = [];
-  for (let i = 0; i < 46; i++) {
-    const side = i % 2;
-    const x = side ? l - 110 - rng() * 330 : r + 110 + rng() * 330;
-    const z = t - 160 + rng() * (bt - t + 380);
-    const s = 18 + rng() * 26;
-    bush.push(ball(rng() < 0.5 ? '#569c49' : '#66ad52', [s * 1.2, s, s], [x, s * 0.6, z], undefined, 14));
-  }
-  for (let i = 0; i < 15; i++) {
-    const [x, z] = [l - 60 + ((r - l + 120) * i) / 14, bt + 135 + rng() * 70];
-    const s = 34 + rng() * 14;
-    trunk.push(tube('#8a5c3b', 8, 11, 60, [x, 30, z]));
-    crown.push(ball('#5aa64c', [s, s * 1.1, s], [x, 78, z], undefined, 16), ball('#74bd5c', [s * 0.6, s * 0.6, s * 0.6], [x - 8, 108, z], undefined, 14));
-  }
-  const front = new THREE.Group(); // 手前の並木（タイトル画面では隠す）
-  front.add(solid(merge(crown), foliage()), solid(merge(trunk), matte()));
-  group.add(solid(merge(bush), foliage()), front);
-
-  // 遠くの丘と空
-  const hills = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    hills.push(ball(i % 2 ? '#8cc77a' : '#7dba74', [420, 120 + (i % 3) * 50, 260], [cx + Math.cos(a) * 1750, -20, cz + Math.sin(a) * 1500], [0, 90 - (a * 180) / Math.PI, 0], 20));
-  }
-  group.add(new THREE.Mesh(merge(hills), matte()));
-  const sky = new THREE.SphereGeometry(2600, 24, 16);
-  const [low, high] = [new THREE.Color('#d9f0f7'), new THREE.Color('#5fb4ea')];
-  const tint = [];
-  for (let i = 0; i < sky.attributes.position.count; i++) {
-    const c = low.clone().lerp(high, Math.min(1, Math.max(0, sky.attributes.position.getY(i) / 1500)));
-    tint.push(c.r, c.g, c.b);
-  }
-  sky.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
-  const dome = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false }));
-  dome.position.set(cx, 0, cz);
-  group.add(dome);
-  return { group, front };
+  group.position.set(o.x + o.w / 2, o.top, o.y + o.h / 2);
+  const water = new THREE.MeshStandardMaterial({ color: '#bfeaff', roughness: 0.15, transparent: true, opacity: 0.72, depthWrite: false });
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(7, 10, 1, 14).translate(0, 0.5, 0), water);
+  const drops = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), water, 64);
+  drops.frustumCulled = false;
+  group.add(column, drops);
+  const m = new THREE.Object3D();
+  const rng = createRng(3);
+  const seeds = Array.from({ length: 64 }, () => [rng(), rng() * Math.PI * 2, 0.8 + rng() * 0.4]);
+  let power = 0;
+  return {
+    group,
+    update(dt, t, on, soon) {
+      power += ((on ? 1 : soon ? 0.2 : 0.07) - power) * Math.min(1, dt * 6);
+      column.scale.set(0.5 + power * 0.7, 26 + power * 86, 0.5 + power * 0.7);
+      for (let i = 0; i < 64; i++) { // 上がって、傘のように落ちる
+        const [from, a, wide] = seeds[i];
+        const k = (t * 0.9 + from) % 1;
+        const r = k * (10 + power * (o.w / 2 + 2)) * wide;
+        m.position.set(Math.cos(a) * r, 26 + power * 86 + Math.sin(k * 2.4) * 26 * power - k * k * (26 + power * 86), Math.sin(a) * r);
+        m.scale.setScalar((1.6 + power * 4.6) * (1 - k * 0.4));
+        m.updateMatrix();
+        drops.setMatrixAt(i, m.matrix);
+      }
+      drops.instanceMatrix.needsUpdate = true;
+    },
+  };
 }
 
 export function createStage(stage) {
   const b = stage.bounds;
   const group = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: 1 }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), new THREE.MeshStandardMaterial({ map: groundTexture(stage), roughness: stage.id === 'gym' ? 0.42 : 1 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(b.x + b.w / 2, 0, b.y + b.h / 2);
   floor.receiveShadow = true;
-  const around = surroundings(b);
+  const around = surroundings(stage);
   group.add(floor, around.group);
   const obstacles = stage.obstacles.map((o) => buildObstacle(o));
   const zones = (stage.zones ?? []).map(buildZone);
   for (const o of [...obstacles, ...zones]) group.add(o.group);
   let time = 0;
+  const jets = stage.obstacles.filter((o) => o.jet).map(createJet);
+  for (const j of jets) group.add(j.group);
 
   const ray = new THREE.Ray();
   const hit = new THREE.Vector3();
@@ -352,8 +414,11 @@ export function createStage(stage) {
     front: around.front,
     obstacles,
     // カメラとプレイヤーの間に入った障害物を透かす。ほかのキャラが隠れている分は透かさない
-    update(points, camera, dt, actors = []) {
+    // world: 遊んでいる最中だけ渡す
+    update(points, camera, dt, world = null) {
       time += dt;
+      const actors = world?.actors ?? [];
+      for (const j of jets) j.update(dt, time, world?.stage.gushing ?? time % 6 > 3.6, world ? world.clock % TERRAIN.jetPeriod > TERRAIN.jetPeriod - TERRAIN.jetTime - 1.2 : false);
       for (const { o, group: g } of obstacles) if (o.spin) g.rotation.y = -time * 3.2;
       for (const q of zones) {
         if (!q.mesh) continue;

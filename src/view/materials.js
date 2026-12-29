@@ -20,6 +20,7 @@ export function coat({ base = 'fur', mark = 'plain', rim = 0.5, bump = 0.22 } = 
   return m;
 }
 
+export const foliage = () => coat({ base: 'leaf', rim: 0.25, bump: 3 });
 export const matte = (extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, ...extra });
 export const gloss = (extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, ...extra });
 export const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 });

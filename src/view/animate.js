@@ -1,5 +1,6 @@
 // ロジックの状態から毎フレームの姿勢を作る（骨格や収録済みの動きは使わない）。
 import { FOULS } from '../logic/config.js';
+import { PERSONA } from './persona.js';
 
 const { sin, cos, abs, min, max, PI, atan2, exp } = Math;
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - exp(-rate * dt));
@@ -20,7 +21,7 @@ function ghost(ch, on) {
   });
 }
 
-// face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out
+// face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out|win|lose|emerge
 // idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
 export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal' }, dt) {
@@ -33,12 +34,13 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
   ghost(ch, act === 'phase');
   const yaw = atan2(face.x, face.y);
   ch.yaw = QUICK.has(act) ? turn(ch.yaw, yaw, 40, dt) : turn(ch.yaw, yaw, 13, dt);
-  ch.root.rotation.y = ch.yaw;
   ch.speed = ease(ch.speed, moving ? (dashing ? 1.5 : 1) : 0, 12, dt);
-  ch.stride += dt * (9 + ch.speed * 5) * min(1, ch.speed + 0.001);
+  const own = PERSONA[ch.id]; // ホー先生にはない
+  ch.stride += dt * (9 + ch.speed * 5) * min(1, ch.speed + 0.001) * (own?.rate ?? 1);
   const s = ch.speed;
   const swing = sin(ch.stride);
-  const down = act === 'fall' || act === 'penalty' || act === 'stun' || act === 'out';
+  const beaten = act === 'out' || act === 'lose';
+  const down = act === 'fall' || act === 'penalty' || act === 'stun' || beaten;
   if (act !== ch.last) {
     ch.since = 0;
     ch.last = act;
@@ -56,6 +58,15 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     legX: [-swing * 0.95 * min(1, s), swing * 0.95 * min(1, s)],
   };
   if (idle && !act) Object.assign(p, { squash: 1 + sin(t * 1.7) * 0.04, roll: sin(t * 0.85) * 0.06, headX: max(0, sin(t * 0.85)) * 0.16, headZ: sin(t * 0.85 + 0.6) * 0.12, armX: [sin(t * 0.85) * 0.12, -sin(t * 0.85) * 0.12], armZ: 0.26 + sin(t * 1.7) * 0.06 });
+  if (own && !act) {
+    const c = { t, s: min(1, s), fast: dashing, swing, step: ch.stride };
+    if (s < 0.98 && mood !== 'scared' && !wobble) {
+      const base = { ...p };
+      own.idle(p, c);
+      if (s > 0.02) for (const k of ['lean', 'bob', 'squash', 'headX', 'headZ', 'roll']) p[k] = base[k] + (p[k] - base[k]) * (1 - min(1, s * 3));
+    }
+    if (s > 0.02) own.walk(p, c);
+  }
   if (act === 'slide') { // 足から低く滑る
     Object.assign(p, { tip: -1.02, lift: 3, shift: 22, lean: 0, roll: 0, bob: 0, headX: 0.62, headZ: 0, armX: [0.5, -2.2], armZ: 0.8, legX: [-0.55, -0.1], squash: 1 });
   } else if (act === 'punch' || act === 'reach' || act === 'stiff') {
@@ -66,12 +77,19 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
   } else if (act === 'fall') { // あおむけに転ぶ。着地で一度弾む
     const hop = max(0, sin(min(1, ch.since / 0.38) * PI)) * 15;
     Object.assign(p, { tip: -1.5, lift: 11 + hop, shift: 30, lean: 0, roll: sin(t * 7) * 0.05, headX: 0.12, armX: [-0.4, -0.4], armZ: 1.5, legX: [-0.5 + sin(t * 9) * 0.16, -0.5 - sin(t * 9) * 0.16] });
-  } else if (act === 'penalty' || act === 'out') { // しょんぼり座り込む
+  } else if (own && beaten) {
+    own.lose(p, { t });
+  } else if (own && act === 'win') {
+    own.win(p, { t });
+  } else if (act === 'emerge') { // 土の中から、両手を上げて飛び出す
+    const k = min(1, ch.since / 0.5);
+    Object.assign(p, { lift: sin(k * PI) * 34, bob: 0, roll: 0, lean: -0.1, headX: -0.3, spin: k * PI * 2, armX: [-0.3, -0.3], armZ: 2.2, legX: [0.4, -0.4], squash: 1.16 - k * 0.16 });
+  } else if (act === 'penalty') { // しょんぼり座り込む
     Object.assign(p, { lift: -6, lean: 0.12, headX: 0.38, headZ: sin(t * 2) * 0.08, armX: [-0.3, -0.3], armZ: 0.25, legX: [-1.35, -1.35], squash: 0.94 });
   } else if (act === 'count') { // 鬼になって気合いをためる
     Object.assign(p, { bob: abs(sin(t * 8)) * 6, armX: [-2.6, -2.6], armZ: 0.5, squash: 1 + sin(t * 16) * 0.05 });
   } else if (act === 'dive') { // 前のめりに滑空する
-    Object.assign(p, { tip: 1.05, lift: 14 + sin(min(1, ch.since / FOULS.dive.time) * PI) * 46, shift: -14, lean: 0, roll: 0, bob: 0, headX: -0.7, armX: [0, 0], armZ: 1.5 + sin(t * 30) * 0.12, legX: [0.7, 0.7] });
+    Object.assign(p, { tip: 1.05, lift: 16 + sin(min(1, ch.since / FOULS.dive.time) * PI) * 62, shift: -14, lean: 0, roll: 0, bob: 0, headX: -0.7, armX: [0, 0], armZ: 1.5 + sin(t * 30) * 0.12, legX: [0.7, 0.7] });
   } else if (act === 'rocket') { // 頭から突っ込む
     Object.assign(p, { lean: 0.75, headX: -0.55, armX: [1.5, 1.5], armZ: 0.35, legX: [sin(t * 45) * 1.1, -sin(t * 45) * 1.1], squash: 0.96 });
   } else if (act === 'phase') { // 両手を前に出して、すうっと抜ける
@@ -84,6 +102,11 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     Object.assign(p, { tip: -0.5, lift: 1, shift: 6, lean: 0, roll: sin(t * 9) * 0.06, bob: 0, headX: 0.3, armX: [-2.7, -2.7], armZ: 0.7, legX: [-1, -1] });
   } else if (act === 'skid') { // 足を取られて、のけぞる
     Object.assign(p, { tip: -0.45, lean: 0, roll: sin(t * 22) * 0.25, bob: 0, armX: [sin(t * 34) * 2, -sin(t * 34) * 2], armZ: 1.2, legX: [-0.9, -0.5] });
+  } else if (act === 'vaulted') { // 踏切板：体を丸めて高く跳ぶ
+    const k = min(1, ch.since / 0.5);
+    Object.assign(p, { bob: 0, roll: 0, lean: 0.5 * sin(k * PI), headX: 0.2, armX: [-2.6, -2.6], armZ: 0.5, legX: [-1.2 * sin(k * PI), -1.2 * sin(k * PI)], squash: 1.06 });
+  } else if (own && act === 'held') { // もがき方もキャラごと
+    own.held(p, { t });
   } else if (act === 'held') { // じたばたもがく
     Object.assign(p, { lift: 3, roll: sin(t * 26) * 0.2, lean: sin(t * 19) * 0.12, headZ: sin(t * 23) * 0.22, armX: [-1.6 + sin(t * 31) * 0.9, -1.6 - sin(t * 31) * 0.9], armZ: 0.9, legX: [sin(t * 34) * 0.8, -sin(t * 34) * 0.8], squash: 1 + sin(t * 28) * 0.06 });
   } else if (act === 'grab') { // 両手でがっちりつかむ
@@ -92,7 +115,11 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     Object.assign(p, { lean: -0.35, armX: [-2.2 + sin(t * 30) * 0.4, -2.2 - sin(t * 30) * 0.4], armZ: 0.9, legX: [sin(t * 40), -sin(t * 40)], headX: 0.3 });
   } else if (act === 'sand' || act === 'kick') { // 片足をけり上げる
     Object.assign(p, { lean: -0.3, armX: [0.7, -0.6], armZ: 0.9, legX: [-1.6, 0.25] });
-  } else if (act === 'trap' || act === 'decoy' || act === 'cloud') { // しゃがんで置く
+  } else if (act === 'decoy') { // 印を結んで、どろん
+    Object.assign(p, { lean: 0.04, bob: sin(min(1, ch.since / 0.5) * PI) * 16, headX: 0.1, armX: [-1.65, -1.4], armZ: -0.38, legX: [0.3, 0.3], squash: 1.08 });
+  } else if (act === 'cloud') { // くるりとしっぽを向けて、お尻をふる
+    Object.assign(p, { spin: PI, lean: 0.55, headX: -0.5, headY: 0.7, roll: sin(t * 26) * 0.16, armX: [-0.9, -0.9], armZ: 0.3, tailX: -0.35, tailZ: sin(t * 26) * 0.4, squash: 0.9 });
+  } else if (act === 'trap') { // しゃがんで置く
     Object.assign(p, { lift: -4, lean: 0.45, squash: 0.8, armX: [-0.9, -0.9], armZ: 0.3 });
   } else if (act === 'lure') { // 口に手を当てて呼ぶ
     Object.assign(p, { lean: -0.12, headX: -0.25, armX: [-2.3, -2.3], armZ: 0.05, squash: 1.06 });
@@ -118,13 +145,21 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
   ch.body.position.y = ease(ch.body.position.y, p.bob, 30, dt);
   ch.body.rotation.x = ease(ch.body.rotation.x, p.lean, r, dt);
   ch.body.rotation.z = ease(ch.body.rotation.z, p.roll, r, dt);
-  ch.body.scale.set(1 / Math.sqrt(p.squash), p.squash, 1 / Math.sqrt(p.squash));
+  const [bw, bh, bd] = ch.build;
+  ch.body.scale.set(bw / Math.sqrt(p.squash), bh * p.squash, bd / Math.sqrt(p.squash));
+  ch.spin = turn(ch.spin, p.spin ?? 0, 18, dt);
+  ch.root.rotation.y = ch.yaw + ch.spin;
   ch.head.rotation.x = ease(ch.head.rotation.x, p.headX - 0.1, 14, dt);
+  ch.head.rotation.y = ease(ch.head.rotation.y, p.headY ?? 0, 9, dt);
   ch.head.rotation.z = ease(ch.head.rotation.z, p.headZ, 14, dt);
   ch.arms.forEach((a, i) => {
     const side = i ? -1 : 1;
     a.rotation.x = ease(a.rotation.x, p.armX[i], 24, dt);
-    a.rotation.z = ease(a.rotation.z, side * (p.armZ + (ch.wings ? 0.12 + abs(swing) * 0.5 * min(1, s) : 0)), 18, dt);
+    a.rotation.z = ease(a.rotation.z, side * ((p.armZ[i] ?? p.armZ) + (ch.wings ? 0.3 + abs(swing) * 0.5 * min(1, s) : 0)), 18, dt);
+    if (ch.wings) { // 飛ぶときは翼を大きく広げる
+      ch.span = ease(ch.span ?? 1, act === 'dive' ? 2.1 : act === 'jump' || act === 'vaulted' ? 1.45 : 1, 16, dt);
+      a.scale.set(ch.limb, ch.limb * ch.span, ch.limb * (1 + (ch.span - 1) * 0.7));
+    }
     ch.legs[i].rotation.x = ease(ch.legs[i].rotation.x, p.legX[i], 24, dt);
   });
   // 耳・しっぽ・スカーフは遅れてついてくる
@@ -134,10 +169,19 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     e.rotation.x = -ch.lag * 0.55 + sin(ch.stride * 2) * 0.12 * min(1, s) + (down ? -0.5 : 0);
     e.rotation.z = -side * (ch.earSpread + (down ? 0.5 : 0) + sin(t * 1.7 + i) * 0.03);
   });
-  if (ch.tail) ch.tail.rotation.set(ch.lag * 0.16, sin(t * 3 + ch.stride * 0.5) * (0.16 + 0.16 * min(1, s)), 0);
+  if (ch.tail) {
+    ch.tail.rotation.set(ch.lag * 0.16 + (p.tailX ?? 0), sin(t * 3 + ch.stride * 0.5) * (0.16 + 0.16 * min(1, s)), p.tailZ ?? 0);
+    ch.puff = ease(ch.puff ?? 1, act === 'cloud' ? 1.5 : 1, 14, dt);
+    ch.tail.scale.setScalar(ch.puff);
+  }
+  if (ch.urchin) { // ハリ玉：転がる間だけ、全身を針の玉が包む
+    ch.bristle = ease(ch.bristle ?? 0, act === 'roll' ? 1 : 0, 22, dt);
+    ch.urchin.visible = ch.bristle > 0.05;
+    ch.urchin.scale.setScalar(max(0.01, ch.bristle));
+  }
   if (ch.cape) ch.cape.rotation.set(-1.05 + ch.lag * 0.85 + sin(t * 11) * 0.13 * min(1, s), sin(t * 7) * 0.2 * min(1, s) + 0.25, 0);
 
-  ch.setMood(down || wobble || act === 'shoved' || act === 'flung' || act === 'skid' ? 'dizzy' : mood);
+  ch.setMood((down && !beaten) || wobble || act === 'shoved' || act === 'flung' || act === 'skid' ? 'dizzy' : mood);
   ch.horns.visible = oni;
 
   ch.glove.visible = punch > 0;
@@ -145,9 +189,9 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     const k = sin(min(1, (1 - punch) * 1.5) * PI);
     ch.glove.scale.set(0.85 + k * 0.25, 0.85 + k * 0.25, 0.35 + k * (reach / 52 - 0.35));
   }
-  ch.stars.visible = down && act !== 'out';
+  ch.stars.visible = down && !beaten;
   if (down) {
-    const top = act === 'fall' ? 32 : act === 'penalty' || act === 'out' ? 54 : 62;
+    const top = act === 'fall' ? 32 : act === 'penalty' ? 54 : 62;
     const back = act === 'fall' ? -10 : 0;
     ch.stars.children.forEach((m, i) => {
       const a = t * 4.2 + (i * PI) / 2;

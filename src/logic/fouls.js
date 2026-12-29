@@ -160,12 +160,15 @@ const START = {
   slide2: (world, a, foul) => start(a, 'slide2', foul, a.face),
   sand(world, a, foul) {
     const f = FOULS.sand;
-    const near = nearest(a, enemiesOf(world, a), f.range);
+    // 砂場では、遠くまで届いて長く効く
+    const rich = a.zone === 'sandbox';
+    const range = f.range * (rich ? TERRAIN.sandReach : 1);
+    const near = nearest(a, enemiesOf(world, a), range);
     if (near) a.face = toward(a, near);
     a.gesture.face = { ...a.face };
     for (const o of enemiesOf(world, a)) {
-      if (dist(a, o) > f.range || facing(a, o) > f.halfAngle || intangible(o) || !level(a, o) || !wallClear(world.stage, a, o)) continue;
-      o.blind = f.blind;
+      if (dist(a, o) > range || facing(a, o) > f.halfAngle || intangible(o) || !level(a, o) || !wallClear(world.stage, a, o)) continue;
+      o.blind = f.blind * (rich ? TERRAIN.sandBlind : 1);
       succeed(world, foul, o);
     }
     instant(world, a, foul);

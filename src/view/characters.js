@@ -9,43 +9,48 @@ import { FACE, MOODS, faceTexture, mouthTexture } from './textures.js';
 const INK = '#241c2e';
 
 // 頭の中心は (0,0,0)、胴の中心も (0,0,0) として部品を並べる
+// build: 体全体の [幅, 高さ, 奥行き] の倍率。遠目の輪郭を変える（当たり判定は全員同じ）
+// soft: 色に混ぜる乳白色の割合（省略時は SOFT）
 const LOOKS = {
   pyoko: {
     mark: 'plain', face: { line: INK, calm: 'dot', mouth: 'o' }, muzzle: [[8, 6, 5], [0, -4.5, 13.5]],
     body: '#fbf6f0', belly: '#ffffff', paw: '#f6e9e6', foot: '#f3e3e1',
     head: { coat: () => [ball('#f8ecea', [8, 6, 5], [0, -4.5, 13.5])], gloss: () => [ball('#ef8aa0', [2, 1.4, 1.5], [0, -1.8, 18.4])] },
+    build: [0.9, 1.1, 0.92],
+    // 長い耳。左耳だけ、途中でぺたんと折れている
     ears: {
       at: [6.5, 13, -1],
-      coat: () => [pill('#fbf6f0', 4.4, 20, [0, 13, 0], undefined, [1, 1, 0.62])],
-      gloss: () => [pill('#f5a3b4', 2.3, 16, [0, 13, 3.4], undefined, [1, 1, 0.5])],
+      coat: (k) => (k > 0 ? [pill('#fbf6f0', 5, 28, [0, 17, 0], undefined, [1, 1, 0.62])]
+        : [pill('#fbf6f0', 5, 13, [0, 9, 0], undefined, [1, 1, 0.62]), pill('#fbf6f0', 4.8, 13, [-6.6, 17, 1.6], [0, 0, 118], [1, 1, 0.62])]),
+      gloss: (k) => (k > 0 ? [pill('#f5a3b4', 2.6, 23, [0, 17, 3.4], undefined, [1, 1, 0.5])] : [pill('#f5a3b4', 2.6, 9, [0, 8, 3.4], undefined, [1, 1, 0.5])]),
       spread: 0.16,
     },
     torso: {
       gloss: () => [ring('#dc3440', 13, 5, [0, 9.5, 1.2], [84, 0, 0], [1, 1, 0.85]), ball('#c22a37', [5.4, 5, 4.6], [-10, 8, 11.5])],
     },
     tail: { at: [0, 13, -13], coat: () => [ball('#ffffff', [6.5, 6.5, 6.5], [0, 0, 0])] },
-    cape: { at: [-8, 28, -11], gloss: () => [box('#dc3440', [8, 2.4, 22], [0, 0, -11], undefined, 1.1), box('#b82734', [8.2, 2.6, 4], [0, 0, -19], undefined, 1.1)] },
+    cape: { at: [-8, 28, -11], gloss: () => [box('#dc3440', [10, 2.6, 32], [0, 0, -16], undefined, 1.2), box('#ffffff', [10.2, 2.8, 3], [0, 0, -24], undefined, 1), box('#dc3440', [7.6, 2.4, 22], [6, 1, -11], [0, -16, 0], 1.1)] },
   },
   dogu: {
-    mark: 'plain', face: { line: INK, calm: 'line', mouth: 'flat' }, muzzle: [[9, 7, 7], [0, -4, 13]],
-    body: '#94603d', belly: '#c89a6c', paw: '#94603d', foot: '#e9b192',
+    mark: 'plain', face: { line: INK, calm: 'line', mouth: 'flat' }, muzzle: [[9, 7, 7], [0, -4, 13]], build: [1.15, 0.85, 1.12], soft: 0.08,
+    body: '#8f5533', belly: '#c89a6c', paw: '#8f5533', foot: '#e9b192',
     head: {
       coat: () => [ball('#a9744d', [9, 7, 7], [0, -4, 13])],
       gloss: () => [
         ball('#f2a48f', [4.4, 3.6, 3.6], [0, -1.6, 20.4]),
         box('#ffffff', [5.4, 3.6, 1.8], [0, -9.4, 17.8], undefined, 0.8),
         // ヘルメットとランプ
-        dome('#f6b92e', 12.4, [0, 10.6, 1], [6, 0, 0], [1, 0.9, 1]), ring('#dc9a16', 12.6, 1.6, [0, 10.8, 1], [96, 0, 0]),
-        tube('#5b5568', 4, 4.6, 5, [0, 15, 12.4], [74, 0, 0]), ball('#fffbd6', [3.6, 3.6, 2], [0, 15.8, 15], [-16, 0, 0]),
+        dome('#ffc21f', 14.4, [0, 9.4, 0], [6, 0, 0], [1, 0.86, 1]), ring('#e09a10', 14.8, 1.9, [0, 9.8, 0], [96, 0, 0]),
+        tube('#5b5568', 5.2, 6, 6, [0, 14.6, 13], [74, 0, 0]), ball('#fffbd6', [4.9, 4.9, 2.6], [0, 15.6, 16.2], [-16, 0, 0]),
       ],
     },
     // 掘るための平たい手
-    hand: { gloss: () => [ball('#f0b89a', [8, 9, 3.4], [0, -14, 1]), ...[-3.6, 0, 3.6].map((x) => pill('#fff2e4', 1.7, 2, [x, -21, 1.4], undefined, [1, 1, 0.8]))] },
+    hand: { gloss: () => [ball('#f0b89a', [10.6, 11.4, 4], [0, -14.6, 1]), ...[-5.6, 0, 5.6].map((x) => pill('#fff2e4', 2.3, 3.4, [x, -24 + Math.abs(x) * 0.3, 1.6], undefined, [1, 1, 0.8]))] },
     tail: { at: [0, 11, -13], coat: () => [pill('#c98a6d', 2.4, 6, [0, 0, -3], [70, 0, 0])] },
   },
   tanukeru: {
-    mark: 'plain', face: { line: INK, white: true, calm: 'lid' }, facePush: 1.15, muzzle: [[8.5, 6, 6], [0, -5, 12.8]],
-    body: '#d29a3e', belly: '#fff6e2', paw: '#6f4a26', foot: '#6f4a26',
+    mark: 'plain', face: { line: INK, white: true, calm: 'lid' }, facePush: 1.15, muzzle: [[8.5, 6, 6], [0, -5, 12.8]], build: [1.17, 1.03, 1.17], soft: 0.08,
+    body: '#e0a233', belly: '#fff6e2', paw: '#6f4a26', foot: '#6f4a26',
     head: {
       coat: () => [
         ball('#fff3da', [8.5, 6, 6], [0, -5, 12.8]), ball('#6f4a26', [6.4, 5.4, 4], [8.4, 0.4, 12.4], [0, 34, -24]), ball('#6f4a26', [6.4, 5.4, 4], [-8.4, 0.4, 12.4], [0, -34, 24]),
@@ -53,51 +58,52 @@ const LOOKS = {
       gloss: () => [
         ball(INK, [2.8, 2.2, 2.2], [0, -2, 18.8]),
         // 頭の葉っぱ
-        ball('#4fb348', [8.6, 1.6, 13], [0, 17.6, 1], [-14, 24, 0]), pill('#2f8038', 0.9, 20, [0, 19, 1], [76, 24, 0]),
+        ball('#46b93f', [11.6, 1.8, 17.4], [0, 18, 2], [-14, 24, 0]), pill('#2a8234', 1.1, 28, [0, 19.6, 2], [76, 24, 0]),
       ],
     },
-    ears: { at: [12, 11, -1], coat: () => [ball('#6f4a26', [5.6, 6, 3.6], [0, 1, 0]), ball('#d29a3e', [3.4, 3.8, 2], [0, 0.6, 2.8])], spread: 0.35 },
-    tail: { at: [0, 13, -12], coat: () => [ball('#d29a3e', [7.4, 7.4, 8], [0, 1, -5]), ball('#6f4a26', [9.6, 9.6, 5], [0, 5, -12], [-24, 0, 0]), ball('#d29a3e', [10, 10, 5.4], [0, 8, -17], [-30, 0, 0]), ball('#6f4a26', [8, 8, 6], [0, 11.5, -22], [-35, 0, 0])] },
+    ears: { at: [12, 11, -1], coat: () => [ball('#6f4a26', [5.6, 6, 3.6], [0, 1, 0]), ball('#e0a233', [3.4, 3.8, 2], [0, 0.6, 2.8])], spread: 0.35 },
+    tail: { at: [0, 13, -12], coat: () => [ball('#e0a233', [8.4, 8.4, 8], [0, 1, -5]), ball('#6f4a26', [11.6, 11.6, 6], [0, 6, -13], [-24, 0, 0]), ball('#e0a233', [13, 13, 6.6], [0, 11, -19], [-30, 0, 0]), ball('#6f4a26', [11.4, 11.4, 7], [0, 17, -25], [-35, 0, 0]), ball('#e0a233', [7, 7, 6], [0, 22.5, -29.5], [-40, 0, 0])] },
   },
   hariki: {
-    mark: 'plain', face: { line: INK, brow: '#6b452c', calm: 'lid', mouth: 'frown' }, muzzle: [[7.4, 6, 8], [0, -4, 13.5]],
+    mark: 'plain', face: { line: INK, brow: '#6b452c', calm: 'lid', mouth: 'frown' }, muzzle: [[7.4, 6, 8], [0, -4, 13.5]], build: [1.05, 0.95, 1.06], soft: 0.1, urchin: true,
     body: '#f3dfb6', belly: '#fff3d6', paw: '#e2b885', foot: '#cf9d68',
     head: {
       coat: () => [ball('#f8e8c6', [7.4, 6, 8], [0, -4, 13.5])],
-      gloss: () => [ball(INK, [3.2, 2.8, 2.8], [0, -2.4, 21.6]), ...spines([0, 1, -3], 16.6, 9, 34, (n) => n.z < 0.38 - Math.max(0, n.y) * 0.25 && n.y > -0.55)],
+      gloss: () => [ball(INK, [3.2, 2.8, 2.8], [0, -2.4, 21.6]), ...plaster(), ...spines([0, 1, -3], 16.6, 13, 34, (n) => n.z < 0.38 - Math.max(0, n.y) * 0.25 && n.y > -0.55)],
     },
-    torso: { gloss: () => spines([0, 0, -2], 11.6, 8, 18, (n) => n.z < 0.02) },
+    torso: { gloss: () => spines([0, 0, -2], 11.6, 10, 18, (n) => n.z < 0.02) },
     ears: { at: [13, 9.5, 7], coat: () => [ball('#e2b885', [4.4, 4.6, 2.6], [0, 0, 0])], spread: 0.4 },
   },
   puko: {
-    mark: 'plain', face: { line: '#fff', white: true, calm: 'line' }, muzzle: [[6.6, 5, 5.4], [0, -5, 13.4]],
-    body: '#443a5c', belly: '#6d6285', paw: '#352c49', foot: '#352c49',
+    mark: 'plain', face: { line: '#fff', white: true, calm: 'line' }, muzzle: [[6.6, 5, 5.4], [0, -5, 13.4]], build: [0.94, 0.94, 0.94], soft: 0.08,
+    body: '#4b3673', belly: '#6d6285', paw: '#352c49', foot: '#352c49',
     head: {
       coat: () => [ball('#e9e2f2', [6.6, 5, 5.4], [0, -5, 13.4]), ball('#ffffff', [4, 15, 15.6], [0, 2.6, 0.4])],
-      gloss: () => [ball(INK, [2.6, 2, 2], [0, -2.6, 18.8])],
+      // 耳もとの花は、本人いわく「においけし」
+      gloss: () => [ball(INK, [2.6, 2, 2], [0, -2.6, 18.8]), ...[0, 1, 2, 3, 4].map((i) => ball('#ff9fd0', [3.3, 3.3, 1.6], [13.6 + Math.cos(i * 1.257) * 3.7, 10.6 + Math.sin(i * 1.257) * 3.7, 9], [0, 36, 0], 10)), ball('#ffe04a', [2.3, 2.3, 2], [13.8, 10.6, 9.8], undefined, 10)],
     },
     torso: { coat: () => [ball('#ffffff', [4.6, 13.4, 6], [0, 1.4, -7.6])] },
-    ears: { at: [12, 11, 0], coat: () => [ball('#443a5c', [4.8, 5, 3.4], [0, 1, 0])], spread: 0.3 },
+    ears: { at: [12, 11, 0], coat: () => [ball('#4b3673', [4.8, 5, 3.4], [0, 1, 0])], spread: 0.3 },
     // 大きなふさふさのしっぽ。白い筋が背中から先まで通る
     tail: {
       at: [0, 12, -12],
       coat: () => [
-        ...[[6, 0, -4], [9, 9, -9], [11.5, 21, -11], [12.5, 33, -9], [10, 43, -3]].map(([r, y, z]) => ball('#443a5c', [r, r, r * 0.86], [0, y, z])),
-        ...[[2.6, 3, -8], [3.6, 12, -16.2], [4.6, 24, -19.4], [5, 35, -18], [5, 46, -9]].map(([r, y, z]) => ball('#ffffff', [r, 7.6, 4], [0, y, z])),
+        ...[[6.5, 0, -4], [11, 10, -11], [15, 25, -14], [17, 41, -11], [14, 55, -3], [8, 60, 9]].map(([r, y, z]) => ball('#4b3673', [r, r, r * 0.84], [0, y, z])),
+        ...[[2.8, 3, -8], [4.4, 13, -19.6], [6, 28, -25], [6.8, 43, -23.4], [6.6, 58, -12], [5.6, 67, 3]].map(([r, y, z]) => ball('#ffffff', [r, 9.4, 4.6], [0, y, z])),
       ],
     },
   },
   kuroe: {
-    base: 'feather', face: { line: '#fff', white: true, beak: true, calm: 'lid' },
-    body: '#2c3558', belly: '#4a5887', paw: '#2c3558', foot: '#f4b52e',
+    base: 'feather', face: { line: '#fff', white: true, beak: true, calm: 'lid' }, build: [0.9, 1.12, 0.94], soft: 0.06,
+    body: '#223c78', belly: '#4a5887', paw: '#223c78', foot: '#f4b52e',
     head: {
-      coat: () => [pill('#2c3558', 2.4, 9, [0, 19, -2], [-24, 0, 0]), pill('#3d4973', 2, 7, [3.6, 17.6, -4], [-34, 0, -22]), pill('#3d4973', 2, 7, [-3.6, 17.6, -4], [-34, 0, 22])],
+      coat: () => [pill('#223c78', 3, 17, [0, 22, -5], [-34, 0, 0]), pill('#3d4973', 2.6, 13, [5, 19.6, -8], [-48, 0, -24]), pill('#3d4973', 2.6, 13, [-5, 19.6, -8], [-48, 0, 24])],
       gloss: () => [cone('#ffc431', 5.6, 17, [0, -2.6, 21.4], [94, 0, 0], [1, 1, 0.78]), cone('#e39a1b', 4.4, 11, [0, -5.6, 18.6], [100, 0, 0], [1, 1, 0.5])],
     },
     // 白い襟羽
-    torso: { gloss: () => [ring('#ffffff', 11.6, 2.8, [0, 10, 1], [84, 0, 0]), ...[-26, 0, 26].map((r) => ball('#ffffff', [3.6, 4, 2], [r * 0.24, 4.6, 12.8 - Math.abs(r) * 0.05], [-10, r, 0]))] },
-    wing: { coat: () => [ball('#2c3558', [3.6, 12, 8], [0, -8, -1], [10, 0, 0]), ball('#4d5c8e', [2.8, 8, 4], [0.6, -14, -5], [24, 0, 0])] },
-    tail: { at: [0, 11, -11], gloss: () => [-22, 0, 22].map((r) => ball(r ? '#2c3558' : '#4a5887', [4.2, 1.8, 13], [r * 0.24, 2, -10], [16, -r, 0])) },
+    torso: { gloss: () => [ring('#ffffff', 12, 3.8, [0, 10, 1], [84, 0, 0]), ...[-26, 0, 26].map((r) => ball('#ffffff', [3.6, 4, 2], [r * 0.24, 4.6, 12.8 - Math.abs(r) * 0.05], [-10, r, 0]))] },
+    wing: { coat: () => [ball('#223c78', [3.8, 14, 9], [0, -9, -1], [10, 0, 0]), ...[[-3, -17, 8], [-7, -15, 26], [-10, -11, 44]].map(([z, y, r]) => ball('#4d5c8e', [2.4, 9.4, 3.4], [0.8, y, z], [r, 0, 0]))] },
+    tail: { at: [0, 11, -11], gloss: () => [-30, 0, 30].map((r) => ball(r ? '#223c78' : '#4a5887', [5, 1.9, 18], [r * 0.3, 3, -14], [16, -r, 0])) },
   },
   hoo: {
     base: 'feather', face: { line: '#1d4a36', beak: true, eyeX: 7.8, eyeY: -1.8, calm: 'lid' }, facePush: 1.4,
@@ -119,6 +125,8 @@ const LOOKS = {
   },
 };
 
+const TIP = '#ffa24d'; // 長い針の先の色
+const plaster = () => [box('#ffe9c4', [9, 3.2, 1.2], [9, -4.6, 15.4], [0, 32, 24], 0.6), box('#ffe9c4', [3.2, 9, 1.2], [9, -4.6, 15.4], [0, 32, 24], 0.6)]; // 頬のばんそうこう
 // 中心 c・半径 r の球の表面に、外向きの針を均等に並べる
 function spines(c, r, length, count, keep) {
   const out = [];
@@ -136,6 +144,7 @@ function spines(c, r, length, count, keep) {
     const deg = [e.x, e.y, e.z].map((v) => (v * 180) / Math.PI);
     const at = [c[0] + n.x * r, c[1] + n.y * r, c[2] + n.z * r].map((v, k) => v + dir.getComponent(k) * length * 0.32);
     out.push(pill(i % 3 ? '#6b452c' : '#8c6040', 3.7, length, at, deg)); // 先の丸い、痛くなさそうな針
+    if (length > 9) out.push(ball(TIP, [3, 3, 3], at.map((v, k) => v + dir.getComponent(k) * (length * 0.5 + 1.8)), undefined, 8));
   }
   return out;
 }
@@ -155,7 +164,7 @@ export function createCharacter(id, look) {
   const skin = skinOf(id, look);
   const base = LOOKS[id];
   const extra = accessoryParts(id, look);
-  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra), SOFT);
+  return tinted(skin.colors, () => build(id, { ...base, mark: skin.mark ?? base.mark, face: { ...base.face, ...skin.face } }, extra), base.soft ?? SOFT);
 }
 
 function build(id, s, extra) {
@@ -188,10 +197,12 @@ function build(id, s, extra) {
   const legs = [1, -1].map((k) => joint(body, [k * 6.6, 5.4, 0], foot()));
   const arm = () => [pill(s.body, 4.6, 8, [0, -5.5, 0]), ball(s.paw, [5, 4.8, 5], [0, -11.5, 0.6])];
   const arms = [1, -1].map((k) => (s.wing
-    ? joint(body, [k * 12.5, 20, 0], s.wing.coat())
+    ? joint(body, [k * 14.5, 21, 0], s.wing.coat())
     : joint(body, [k * 12, 19, 2], arm(), s.hand?.gloss())));
   for (const g of [...legs, ...arms]) g.scale.setScalar(SQUASH.limb);
-  const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(), s.ears.gloss?.())) : [];
+  const urchin = s.urchin && joint(pose, [0, 27, 0], null, spines([0, 0, 0], 23, 19, 46, () => true));
+  if (urchin) urchin.visible = false;
+  const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k))) : [];
   const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.());
   const cape = s.cape && joint(body, [s.cape.at[0], 20, s.cape.at[2]], null, s.cape.gloss());
 
@@ -243,5 +254,5 @@ function build(id, s, extra) {
   for (let i = 0; i < 4; i++) stars.add(new THREE.Mesh(starGeometry(5.4), starMat));
   root.add(stars);
 
-  return { id, root, pose, body, head, legs, arms, ears, tail, cape, setMood, get mood() { return mood; }, glove, horns, stars, earSpread: s.ears?.spread ?? 0, wings: Boolean(s.wing), setLens, yaw: 0, stride: 0, speed: 0, lag: 0, t: Math.random() * 9, last: null };
+  return { id, root, pose, body, head, legs, arms, ears, tail, cape, urchin, build: s.build ?? [1, 1, 1], limb: SQUASH.limb, spin: 0, setMood, get mood() { return mood; }, glove, horns, stars, earSpread: s.ears?.spread ?? 0, wings: Boolean(s.wing), setLens, yaw: 0, stride: 0, speed: 0, lag: 0, t: Math.random() * 9, last: null };
 }

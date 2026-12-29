@@ -47,9 +47,16 @@ export function bushesOf({ zones }) {
   if (!bushes.has(zones)) bushes.set(zones, zones.filter((z) => z.kind === 'bush').map((z) => ({ ...z, tall: true })));
   return bushes.get(zones);
 }
+// 上がっている最中の噴水も、水の幕で視線をさえぎる（gushing は terrain.js の stepStage が更新する）
+export const veilsOf = (stage) => (stage.gushing ? [...bushesOf(stage), ...stage.obstacles.filter((o) => o.jet)] : bushesOf(stage));
 export function sightClear(stage, a, b) {
-  return wallClear(stage, a, b) && bushesOf(stage).every((o) => segRect(a, b, o) === null);
+  return wallClear(stage, a, b) && veilsOf(stage).every((o) => segRect(a, b, o) === null);
 }
+
+// 池を矩形で表す。k で小さめに取れる
+export const pondsOf = ({ zones }, k = 1) => (zones ?? []).filter((z) => z.kind === 'pond')
+  .map(({ x, y, rx, ry }) => ({ kind: 'pond', x: x - rx * k, y: y - ry * k, w: rx * k * 2, h: ry * k * 2 }));
+export const inRect = (p, o, pad = 0) => p.x >= o.x - pad && p.x <= o.x + o.w + pad && p.y >= o.y - pad && p.y <= o.y + o.h + pad;
 
 // 障害物の上面の高さ。坂（rise）は場所によって変わる。背の高いものには乗れない
 export function topAt(o, x, y) {
@@ -110,26 +117,39 @@ export function resolveCollision(stage, c, r) {
   return { x: nx, y: ny, hit };
 }
 
-// 目的地へ直進できなければ、見えている障害物の角を1つ経由する簡易ステアリング。
+// 目的地へ直進できなければ、障害物の角を経由する簡易ステアリング。次に向かう点を返す。
+// まず角を1つ経由する道を探し、なければ2つ経由する道まで見る。どちらもなければ、近づける角へ向かう。
 export function steerPoint(stage, from, to, r) {
   if (pathClear(stage, from, to, r - 1)) return to;
   const b = stage.bounds;
-  let best = to;
-  let bestCost = Infinity;
   const m = r + 5;
+  const corners = [];
   for (const o of stage.obstacles) {
     for (const x of [o.x - m, o.x + o.w + m]) {
       for (const y of [o.y - m, o.y + o.h + m]) {
-        const p = { x, y };
         if (x < b.x + r || x > b.x + b.w - r || y < b.y + r || y > b.y + b.h - r) continue;
-        if (dist(from, p) < 6 || !pathClear(stage, from, p, r - 1)) continue;
-        const cost = dist(from, p) + dist(p, to) + (pathClear(stage, p, to, r - 1) ? 0 : 200);
-        if (cost < bestCost) {
-          bestCost = cost;
-          best = p;
-        }
+        const p = { x, y };
+        corners.push({ p, rest: dist(p, to), open: pathClear(stage, p, to, r - 1) });
       }
     }
   }
+  const near = corners.filter(({ p }) => dist(from, p) >= 6 && pathClear(stage, from, p, r - 1));
+  let best = to;
+  let bestCost = Infinity;
+  const offer = (p, cost) => {
+    if (cost >= bestCost) return;
+    bestCost = cost;
+    best = p;
+  };
+  for (const { p, rest, open } of near) if (open) offer(p, dist(from, p) + rest);
+  if (best !== to) return best;
+  const last = corners.filter((c) => c.open);
+  for (const { p } of near) {
+    for (const c of last) {
+      const cost = dist(from, p) + dist(p, c.p) + c.rest;
+      if (cost < bestCost && pathClear(stage, p, c.p, r - 1)) offer(p, cost);
+    }
+  }
+  if (best === to) for (const { p, rest } of near) offer(p, dist(from, p) + rest);
   return best;
 }

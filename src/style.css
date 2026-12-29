@@ -7,7 +7,7 @@ button { border-radius: 0; font: inherit; color: inherit; border: 0; cursor: poi
 button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 3px; }
 
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 14px; overflow: auto; text-align: center; background: rgba(43, 34, 51, .72); }
-[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=mode] #mode, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=nogl] #nogl { display: flex; }
+[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=nogl] #nogl { display: flex; }
 [hidden] { display: none !important; }
 /* 面は背景色の違いで分ける。角は落とさず、枠線は使わない（黄色の枠は、キーボードで選んでいる場所の印だけ） */
 h2 { font-size: clamp(24px, 7vmin, 48px); line-height: 1.1; font-weight: 900; }
@@ -20,7 +20,7 @@ h3 { font-size: 14px; opacity: .75; }
 .row { display: flex; flex-direction: row-reverse; gap: 12px; justify-content: center; width: 100%; }
 
 /* ホームとその下の画面：左に面を1枚置き、右の校庭にキャラを大きく見せる */
-#title, #custom, #settings { background: none; padding: 0; align-items: flex-start; justify-content: flex-start; overflow: hidden; }
+#title, #custom, #settings, #final { background: none; padding: 0; align-items: flex-start; justify-content: flex-start; overflow: hidden; }
 .side { width: 50%; height: 100%; padding: 18px 9% 18px 28px; overflow: auto; background: #2b2233; clip-path: polygon(0 0, 100% 0, calc(100% - 9vh) 100%, 0 100%); display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 8px; text-align: left; }
 .side .go { width: 100%; text-align: left; }
 .side h2 { font-size: clamp(20px, 3vw, 40px); white-space: nowrap; }
@@ -58,6 +58,32 @@ h1 small { font-size: min(1.5vw, 3.6vh); letter-spacing: .16em; opacity: .6; mar
 .touch #settings .keys { display: none; }
 kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding: 1px 7px; }
 .menu { background: rgba(43, 34, 51, .88); }
+
+/* ホームの名札：手前のキャラの名前・性格・得意な反則。押すと次のキャラに替わる。--own はキャラの色 */
+#plate { position: absolute; right: max(3vw, 14px); top: max(4vh, 12px); width: min(35vw, 420px); padding: 10px 40px 11px 22px; text-align: left; background: #2b2233; border-left: 10px solid var(--own); display: flex; flex-direction: column; gap: 1px; }
+#plate:hover { background: #3a2f45; }
+#plate .name { display: flex; align-items: baseline; gap: 10px; }
+#plateRole { font-size: 12px; font-style: normal; font-weight: 700; color: var(--own); }
+#plateName { font-size: clamp(22px, 5.6vh, 40px); line-height: 1.1; font-weight: 900; }
+#plateTrait { font-size: clamp(12px, 2.6vh, 16px); line-height: 1.4; }
+#plate .best { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; margin-top: 4px; font-size: clamp(12px, 2.4vh, 15px); }
+#plate .best i { font-style: normal; opacity: .75; }
+#plate strong { background: var(--own); color: #2b2233; padding: 1px 8px; }
+#plate em { position: absolute; right: 12px; top: 50%; translate: 0 -50%; font-style: normal; color: var(--own); }
+
+/* 結果：左に成績、右に3Dのキャラのリアクションとひとこと */
+#final .side { gap: 6px; }
+#final .side p { opacity: 1; }
+#final .side #stars { font-size: clamp(38px, 12vmin, 76px); }
+#final dl { width: 100%; margin: 2px 0 6px; }
+#final .row { gap: 8px; }
+#final .side .go { flex: 1; width: auto; min-width: 0; text-align: center; padding: 0 8px; }
+#final .side #earned { font-size: 14px; }
+#finalLine { position: absolute; right: 5%; top: max(6vh, 14px); max-width: 38%; background: #fff; color: #2b2233; font-weight: 800; font-size: clamp(14px, 3.6vh, 22px); padding: 10px 18px; }
+.stage canvas { width: 100%; height: auto; aspect-ratio: 912 / 444; display: block; }
+#stages .card { padding: 0 0 12px; }
+.card.stage b { font-size: 22px; margin: 8px 14px 0; }
+.card.stage span { margin: 0 14px; }
 .cards { display: grid; gap: 10px; width: 100%; max-width: 940px; }
 .card { background: #fff6e4; color: #2b2233; padding: 14px 16px; text-align: left; display: flex; flex-direction: column; gap: 3px; }
 .card:hover:enabled { background: #ffeab8; }
@@ -85,6 +111,9 @@ div.foul:hover { background: #fff6e4; }
 .foul b { font-size: 16px; }
 .foul span { font-size: 12px; flex: 1; }
 .foul[aria-pressed=true], .foul[aria-pressed=true]:hover { background: #ffe14d; }
+#last { display: flex; align-items: center; gap: 12px; text-align: left; }
+#lastFace .face { width: 108px; height: 108px; display: block; }
+#lastLine { font-weight: 800; }
 #last h2 { font-size: clamp(22px, 6vmin, 40px); }
 #last p { font-size: 14px; margin-top: 4px; }
 [data-good=true] { color: #8ff0ac; }
@@ -144,7 +173,18 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .foul span, .foul em { font-size: 11px; }
   .modes .card { padding: 10px 12px; }
   .go { height: 44px; font-size: 17px; }
-  #last { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; justify-content: center; }
+  #last { gap: 8px; }
+  #fouls { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 6px; }
+  #last p { font-size: 12px; margin-top: 1px; }
+  #lastFace .face { width: 62px; height: 62px; }
+  #final dl { font-size: 13px; margin: 0; }
+  #final dl div { padding: 2px 8px; }
+  #final .side #stars { font-size: 34px; }
+  #stages canvas { aspect-ratio: 912 / 330; }
+  .card.stage b { font-size: 18px; margin-top: 5px; }
+  .card.stage span { font-size: 12px; }
+  #stages .card { padding-bottom: 7px; }
+  #plate { padding: 6px 32px 7px 14px; border-left-width: 7px; gap: 0; }
 }
 
 /* 縦向きでは遊べない。案内だけを出す（進行を止めるのは main.js） */

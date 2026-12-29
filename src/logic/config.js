@@ -81,6 +81,11 @@ export const TERRAIN = {
   skidSpeed: 260, skidTime: 0.35, slipFall: 0.7, slipGuard: 1.5, // 水たまり
   flingSpeed: 310, flingTime: 0.38, flingHop: 170, flingFall: 0.8, // 回る遊具
   bushSpeed: 0.8,
+  leafy: 40, // 木の上で葉に隠れるのに要る高さ
+  jetPeriod: 8, jetTime: 2.6, jetHop: 330, // 噴水。この間隔ごとに、終わりの jetTime 秒だけ上がる
+  pondSpeed: 0.55, pondFall: 0.8, // 池。突き飛ばされて落ちると、起き上がりが遅れる
+  sandSpeed: 0.8, sandReach: 1.35, sandBlind: 1.5, // 砂場での足の速さと、砂かけの射程・時間の倍率
+  springHop: 370, springSpeed: 270, springTime: 0.5, // 踏切板
   hideTime: 4, // 茂みに隠れて鬼をまける時間。過ぎると葉が揺れて居場所がばれる
 };
 

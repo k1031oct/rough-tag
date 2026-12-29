@@ -2,6 +2,7 @@ import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createWorld } from '../src/logic/world.js';
+import { STAGES } from '../src/logic/stages.js';
 import { canSee } from '../src/logic/referee.js';
 import { createRng } from '../src/logic/rng.js';
 import { viewOutline } from '../src/view/cone.js';
@@ -20,8 +21,9 @@ function inside(h, pts, p) {
   return false;
 }
 
-test('描画する視界の形は、ロジックの判定範囲と一致する', () => {
-  const w = createWorld({ seed: 1 });
+for (const [id, gushing] of [['schoolyard', false], ['park', false], ['park', true], ['gym', false]]) test(`描画する視界の形は、ロジックの判定範囲と一致する（${id}${gushing ? '・噴水' : ''}）`, () => {
+  const w = createWorld({ seed: 1, stage: STAGES[id] });
+  w.stage.gushing = gushing;
   const rng = createRng(42);
   const b = w.stage.bounds;
   const free = (p, r) => w.stage.obstacles.every((o) => p.x < o.x - r || p.x > o.x + o.w + r || p.y < o.y - r || p.y > o.y + o.h + r);

@@ -61,10 +61,11 @@ export function createCamera(bounds) {
   }
 
   // ホーム画面：低い位置から校庭を見わたし、(x, z) のキャラを画面の右寄りに大きく映す
-  function home(x, z) {
+  // size: 画面の高さに入る長さ。大きいほど引く
+  function home(x, z, size = 124) {
     const fov = 27;
     lens(fov);
-    const tall = Math.max(124, 176 / camera.aspect); // 画面の高さに入る長さ
+    const tall = Math.max(size, 176 / camera.aspect);
     const distance = tall / (2 * Math.tan((fov * Math.PI) / 360));
     const cx = x - tall * camera.aspect * 0.24;
     camera.position.set(cx, tall * 0.41 + distance * 0.13, z + distance);

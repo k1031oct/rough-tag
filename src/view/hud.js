@@ -1,7 +1,7 @@
 // 3D画面の上に重ねる2D表示：ゲージ、残り時間、名札、吹き出し。
 import { FOULS, SPEC, STRUGGLE } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
-import { concealed } from '../logic/terrain.js';
+import { concealed, covered } from '../logic/terrain.js';
 import { slotKind, canFoul } from '../logic/fouls.js';
 import { LANG, T, foulName } from './strings.js';
 
@@ -237,7 +237,8 @@ export function createHud(canvas) {
         const wide = W > 860;
         text(marked ? `⚠ ${T.marked}` : T.watched, wide ? W - 262 : W - 14, wide ? 23 : 62, 15, marked ? '#ff8b78' : '#ffe14d', 'right');
       }
-      if (me.zone === 'bush') text(concealed(me) ? T.hidden : T.rustling, W / 2, H - 62, 16, concealed(me) ? '#b8f5c0' : '#ffc93d');
+      if (me.zone === 'sandbox' && me.role !== 'oni') text(T.sandPower, W / 2, H - 62, 16, '#ffe9a8');
+      if (covered(me)) text(concealed(me) ? T.hidden : T.rustling, W / 2, H - 62, 16, concealed(me) ? '#b8f5c0' : '#ffc93d');
       if (world.grab?.preyId === me.id && world.phase === 'play') struggle(world.grab);
       if (world.phase === 'countdown') {
         const oni = world.actors.find((a) => a.role === 'oni');

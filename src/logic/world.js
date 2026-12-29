@@ -8,10 +8,11 @@ import { dist, norm } from './geometry.js';
 import { createReferee, stepInfamy, stepReferee } from './referee.js';
 import { collide, disable, getOni, level, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
 import { grab, stepGrab } from './grab.js';
-import { jump, ledgeAhead, stepTerrain, surfaceAt } from './terrain.js';
+import { jump, ledgeAhead, stepStage, stepTerrain, surfaceAt } from './terrain.js';
 import { aiInput, createBrain } from './ai.js';
 
 export const STEP = 1 / 60;
+const FOOTING = { bush: TERRAIN.bushSpeed, pond: TERRAIN.pondSpeed, sandbox: TERRAIN.sandSpeed }; // 場所ごとの足の速さ
 // 入力。jump と press は押した瞬間だけ true（press はどのボタンでもよい。あがきに使う）
 const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null };
 
@@ -42,7 +43,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       face: { x: 1, y: 0 },
       z: surfaceAt(stage, x, y).z, vz: 0, air: false, climbing: false, // 足元の高さと、縦の動き
       top: 0, // 宙に浮いてからの最高点
-      zone: null, // いまいる場所 bush / puddle
+      zone: null, // いまいる場所（stages.js の zones の kind）
       hiding: 0, // 茂みに隠れ続けている時間
       vel: { x: 0, y: 0 }, // 水たまりで残る勢い
       tossed: 0, slipGuard: 0, spun: 0, slippery: 0, // ギミック用の残り時間（terrain.js）
@@ -107,6 +108,7 @@ export function step(world, playerInput = IDLE, dt = STEP) {
     world.timeLeft = Math.max(0, world.timeLeft - dt);
   }
   world.noTagBack = Math.max(0, world.noTagBack - dt);
+  stepStage(world);
   stepReferee(world, dt);
   for (const a of world.actors) {
     if (a.role === 'out') continue;
@@ -127,6 +129,7 @@ function tickTimers(a, dt) {
   for (const k in a.cooldown) a.cooldown[k] = Math.max(0, a.cooldown[k] - dt);
   if (a.gesture && (a.gesture.left -= dt) <= 0) a.gesture = null;
   if (a.lured && (a.lured.left -= dt) <= 0) a.lured = null;
+  if (a.lock?.kind === 'fall' && a.zone === 'mat') a.lock.left -= dt; // マットの上では、倍の速さで起き上がる
   if (a.lock && (a.lock.left -= dt) <= 0) {
     a.lock = null;
     a.guard = TUNE.wakeGuard;
@@ -166,7 +169,7 @@ function act(world, a, input, dt) {
     a.moving = true;
     speed = (a.role === 'oni' ? TUNE.oniSpeed : world.mode === 'oni' ? TUNE.huntedSpeed : TUNE.runnerSpeed) * Math.min(1, Math.hypot(input.x, input.y));
     if (a.wobble > 0) speed *= 0.8;
-    if (a.zone === 'bush') speed *= TERRAIN.bushSpeed;
+    speed *= FOOTING[a.zone] ?? 1;
     if (input.dash && !a.exhausted) {
       a.dashing = true;
       speed *= TUNE.dashMul;
@@ -179,8 +182,8 @@ function act(world, a, input, dt) {
     a.stamina = Math.min(SPEC.staminaMax, a.stamina + (a.moving ? TUNE.staminaRegenMove : TUNE.staminaRegenIdle) * dt);
     if (a.stamina >= TUNE.exhaustedUntil) a.exhausted = false;
   }
-  // 水たまりでは急に止まれず、曲がれない
-  const grip = a.zone === 'puddle' && !a.motion && !a.lock ? 1 - Math.exp(-3 * dt) : 1;
+  // 水たまりとワックスの床では急に止まれず、曲がれない
+  const grip = (a.zone === 'puddle' || a.zone === 'wax') && !a.motion && !a.lock ? 1 - Math.exp(-3 * dt) : 1;
   a.vel = { x: a.vel.x + (dir.x * speed - a.vel.x) * grip, y: a.vel.y + (dir.y * speed - a.vel.y) * grip };
   a.x += a.vel.x * dt;
   a.y += a.vel.y * dt;

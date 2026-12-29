@@ -1,14 +1,17 @@
 import { FOULS, ONI_FOULS, RUNNER_KIT, SPEC } from './logic/config.js';
 import { CHARACTERS, CHARACTER_IDS } from './logic/characters.js';
+import { STAGES, STAGE_IDS } from './logic/stages.js';
 import { createWorld, getPlayer, step, STEP } from './logic/world.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
 import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
 import { SFX, unlockAudio } from './view/audio.js';
+import { PERSONA } from './view/persona.js';
 import { requestAdBreak } from './view/platform.js';
 import { ACCESSORIES, SKINS, cleanLook, randomLook } from './view/cosmetics.js';
 import { record, remember, save } from './view/save.js';
+import { drawStageMap } from './view/stageMap.js';
 import { LANG, T, foulName, foulNote } from './view/strings.js';
 
 const $ = (s) => document.querySelector(s);
@@ -39,7 +42,7 @@ try {
   throw e;
 }
 
-// 画面の流れ：title（⇄ custom / settings）→ mode → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ custom / settings）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -59,6 +62,7 @@ function show(next, focus) {
 
 function showModes() {
   match = null;
+  renderer.showHero(lastChar());
   dress(menuLooks());
   for (const b of $$('[data-mode]')) b.querySelector('em').textContent = save.cleared[b.dataset.mode] ? `★ ${T.clearMark}` : '';
   $('#points').textContent = `${T.points}  ${save.points}`;
@@ -102,11 +106,29 @@ function showCustom(focusTab = false) {
   }));
   fill('#skins', SKINS[id], 'skin', (o) => { const i = el('i'); i.style.background = o.swatch; return i; });
   fill('#accessories', ACCESSORIES, 'accessory', (o) => el('span', { textContent: o.icon, ariaHidden: 'true' }));
-  renderer.showHero(id, true);
+  renderer.showHero(id, { turning: true });
   show('custom', $(`${focusTab ? '#who' : '#skins'} [aria-pressed=true]`));
 }
+// ホームの名札。押すと次のキャラが手前に来て、キャラ選択の初期位置にもなる
+function fillPlate() {
+  const id = lastChar();
+  $('#plate').style.setProperty('--own', PERSONA[id].color);
+  $('#plate').title = T.nextChar;
+  $('#plateRole').textContent = T.roles[id];
+  $('#plateName').textContent = T.names[id];
+  $('#plateTrait').textContent = T.traits[id];
+  $('#plateFoul').textContent = foulName(CHARACTERS[id].signature);
+}
+$('#plate').onclick = () => {
+  unlockAudio();
+  remember({ lastChar: CHARACTER_IDS[(CHARACTER_IDS.indexOf(lastChar()) + 1) % CHARACTER_IDS.length] });
+  fillPlate();
+  renderer.showHero(lastChar());
+  renderer.cheer();
+};
 function showTitle(from = '#start') {
   renderer.showHero(lastChar());
+  fillPlate();
   show('title', $(from));
 }
 
@@ -133,13 +155,30 @@ function showSettings() {
 }
 
 const faces = {};
-const face = (id) => {
-  const key = `${id}/${looks[id]?.skin}/${looks[id]?.accessory}`;
-  faces[key] ??= renderer.portrait(id);
+// act: 'win' / 'lose' を渡すと、そのキャラらしいリアクションの姿になる
+const face = (id, act = null) => {
+  const key = `${id}/${looks[id]?.skin}/${looks[id]?.accessory}/${act}`;
+  faces[key] ??= renderer.portrait(id, { act });
   const c = el('canvas', { width: faces[key].width, height: faces[key].height, className: 'face' });
   c.getContext('2d').drawImage(faces[key], 0, 0);
   return c;
 };
+
+const lastStage = () => (Object.hasOwn(STAGES, save.lastStage) ? save.lastStage : 'schoolyard');
+function showStages() {
+  $('#stages').replaceChildren(...STAGE_IDS.map((id) => {
+    const map = el('canvas', { width: 608, height: 296 });
+    drawStageMap(map.getContext('2d'), STAGES[id], 608, 296);
+    const card = el('button', { className: 'card stage' }, map, el('b', { textContent: T.stages[id][0] }), el('span', { textContent: T.stages[id][1] }));
+    card.dataset.stage = id;
+    card.onclick = () => {
+      remember({ lastStage: id });
+      showChars();
+    };
+    return card;
+  }));
+  show('stage', $(`[data-stage=${lastStage()}]`));
+}
 
 function showChars() {
   $('#chars').replaceChildren(...CHARACTER_IDS.map((id) => {
@@ -163,7 +202,7 @@ function showChars() {
 
 function newMatch(playerId, firstOniId = null) {
   renderer.showHero(playerId);
-  match = createMatch({ mode, playerId, firstOniId });
+  match = createMatch({ mode, playerId, stageId: lastStage(), firstOniId });
   dress(matchLooks(playerId));
   showReady();
 }
@@ -186,6 +225,9 @@ function showReady() {
     $('#outcome').textContent = T[prev.outcome];
     $('#outcome').dataset.good = good(prev);
     $('#lastStats').textContent = summary(prev).join('　');
+    const act = good(prev) ? 'win' : 'lose';
+    $('#lastFace').replaceChildren(face(match.playerId, act));
+    $('#lastLine').textContent = T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId];
   }
   const n = Math.min(SPEC.rounds, match.results.length + 1);
   $('#roundNo').textContent = T.round(n, SPEC.rounds);
@@ -240,7 +282,10 @@ function go() {
 function showFinal() {
   const e = evaluate(match);
   const best = record(mode, match.playerId, e);
-  $('#finalOutcome').textContent = `${T[mode]}  ${T.names[match.playerId]}`;
+  const act = e.won > 0 || e.stars >= 2 ? 'win' : 'lose';
+  renderer.showHero(match.playerId, { act, stage: STAGES[match.stageId] });
+  $('#finalLine').textContent = T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId];
+  $('#finalOutcome').textContent = `${T.names[match.playerId]}  ${T.stages[match.stageId][0]}`;
   $('#stars').replaceChildren(...[1, 2, 3].map((n) => el('span', { textContent: '★', className: n <= e.stars ? 'on' : '' })));
   $('#stars').setAttribute('aria-label', `${e.stars} / 3`);
   $('#stats').replaceChildren(...[
@@ -254,12 +299,12 @@ function showFinal() {
 }
 
 const back = {
-  mode: () => showTitle(), char: showModes, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
+  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
 $('#dress').onclick = () => { unlockAudio(); showCustom(); };
 $('#config').onclick = () => { unlockAudio(); showSettings(); };
-for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showChars(); };
+for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showStages(); };
 for (const b of $$('.back')) b.onclick = () => back[state]();
 $('#go').onclick = go;
 $('#again').onclick = async () => {
@@ -287,9 +332,9 @@ function moveFocus([dx, dy]) {
     const along = (bx - x) * dx + (by - y) * dy;
     const side = Math.abs((bx - x) * dy) + Math.abs((by - y) * dx);
     if (b === from || along < 4) continue;
-    if (dx && side > 30) continue; // 左右は同じ段の中だけ
-    if (along + side * 0.6 < cost) {
-      cost = along + side * 0.6;
+    const far = along + side * 0.6 + (dx && side > 30 ? 5000 : 0); // 左右は同じ段を優先し、なければ別の段へ
+    if (far < cost) {
+      cost = far;
       best = b;
     }
   }
@@ -329,7 +374,7 @@ portrait.addEventListener('change', checkOrientation);
 const foulButtons = [0, 1, 2].map((i) => $(`.act.foul${i}`));
 function syncControls() {
   const me = getPlayer(world);
-  $('#game').classList.toggle('blind', me.blind > 0 && state !== 'final');
+  $('#game').classList.toggle('blind', me.blind > 0);
   if (!touch) return;
   const slots = slotsOf(me);
   foulButtons.forEach((b, i) => { b.hidden = i >= slots.length - 1; });
@@ -371,7 +416,7 @@ function frame(now) {
       showReady();
     }
   }
-  const inField = state === 'play' || state === 'pause' || state === 'final' || (state === 'ready' && match.results.length > 0);
+  const inField = state === 'play' || state === 'pause' || (state === 'ready' && match.results.length > 0);
   if (inField) syncControls();
   else $('#game').classList.remove('blind');
   renderer.render(world, state === 'pause' ? 0 : dt, inField, raw);

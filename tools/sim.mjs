@@ -5,10 +5,12 @@ import { availableParallelism } from 'node:os';
 import { aiInput, createBrain } from '../src/logic/ai.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
 import { ONI_FOULS, RUNNER_KIT, STRUGGLE } from '../src/logic/config.js';
+import { STAGES } from '../src/logic/stages.js';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
 
 const N = Number(process.argv[2] ?? 120);
 const ONLY = process.env.ONLY; // 条件名の一部。例: ONLY=視界 npm run sim 200 run
+const stage = STAGES[process.env.STAGE ?? 'schoolyard']; // 例: STAGE=park npm run sim 100 run
 const CAREFUL = { aggression: 0.8, caution: 1 };
 const CASES = [];
 for (const mode of process.argv[3] ? [process.argv[3]] : ['run', 'oni']) {
@@ -24,7 +26,7 @@ if (ONLY) CASES.splice(0, CASES.length, ...CASES.filter(([, name]) => name.inclu
 function run([mode, , c], from, every) {
   const t = { win: 0, caught: 0, survived: 0, fouls: 0, unseenFouls: 0, penalties: 0, aiPenalties: 0, escapes: 0, aiEscapes: 0, grabs: 0, slip: 0, drop: 0, fling: 0, chute: 0, jump: 0 };
   for (let seed = from; seed <= N; seed += every) {
-    const w = createWorld({ seed, mode, playerId: c.playerId, common: c.common ?? ONI_FOULS[seed % 5] });
+    const w = createWorld({ seed, mode, stage, playerId: c.playerId, common: c.common ?? ONI_FOULS[seed % 5] });
     const me = getPlayer(w);
     const brain = createBrain({ ...c.brain, only: c.only });
     while (w.phase !== 'over') {

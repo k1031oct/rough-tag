@@ -1,10 +1,10 @@
 // ホー先生（巡回・視界・目撃）と悪名メーター・ペナルティ。
 import { FOULS, REFEREE as R, SPEC, TUNE } from './config.js';
-import { angleDiff, clamp, dist, norm, bushesOf, resolveCollision, sightClear, steerPoint } from './geometry.js';
+import { angleDiff, bushesOf, clamp, dist, inRect, norm, pondsOf, resolveCollision, sightClear, steerPoint } from './geometry.js';
 
 export function createReferee(stage) {
   const [x, y] = stage.patrol[0];
-  return { x, y, waypoint: 1, heading: Math.PI / 2, view: Math.PI / 2, markedId: null, markLeft: 0, clock: 0 };
+  return { x, y, waypoint: 1, heading: Math.PI / 2, view: Math.PI / 2, markedId: null, markLeft: 0, clock: 0, next: null, replan: 0 };
 }
 
 // flying: 飛んでいるキャラは背の高い障害物ごしにも見える
@@ -13,7 +13,17 @@ export function canSee(world, p, flying = false) {
   const d = dist(h, p);
   if (d > R.viewRange) return false;
   if (d > 1 && Math.abs(angleDiff(Math.atan2(p.y - h.y, p.x - h.x), h.view)) > R.viewHalfAngle) return false;
-  return flying || sightClear(world.stage, h, p);
+  return flying || (p.zone !== 'canopy' && sightClear(world.stage, h, p)); // 木の上の葉の中は見えない
+}
+
+// 立ち入らない場所 list の中にいる相手には、一番近い（枠の内側の）縁まで近づく
+function edgeOf(stage, list, p) {
+  const o = list.find((q) => inRect(p, q, TUNE.radius));
+  if (!o) return p;
+  const r = TUNE.radius + 2;
+  return [{ x: o.x - r, y: p.y }, { x: o.x + o.w + r, y: p.y }, { x: p.x, y: o.y - r }, { x: p.x, y: o.y + o.h + r }]
+    .filter((q) => inRect(q, stage.bounds, -TUNE.radius))
+    .sort((q, u) => dist(p, q) - dist(p, u))[0] ?? p;
 }
 
 export function stepReferee(world, dt) {
@@ -35,9 +45,18 @@ export function stepReferee(world, dt) {
     speed = R.speed;
     if (dist(h, goal) < 8) h.waypoint = (h.waypoint + 1) % world.stage.patrol.length;
   }
-  // 先生は茂みに入らない（外から待つ）
-  const walk = { ...world.stage, obstacles: [...world.stage.obstacles, ...bushesOf(world.stage)] };
-  const next = steerPoint(walk, h, goal, TUNE.radius);
+  // 先生は茂みと池に入らない（外から待つ）
+  const off = [...bushesOf(world.stage), ...pondsOf(world.stage).map((o) => ({ ...o, tall: true }))];
+  const walk = { ...world.stage, obstacles: [...world.stage.obstacles, ...off] };
+  goal = edgeOf(world.stage, off, goal);
+  if (dist(h, goal) < 4) speed = 0; // 縁に着いたら待つ
+  // 道順は 0.1 秒ごとに探し直す（毎ステップ探すと重い）
+  h.replan -= dt;
+  if (h.replan <= 0 || dist(h, h.next) < 6) {
+    h.next = steerPoint(walk, h, goal, TUNE.radius);
+    h.replan = 0.1;
+  }
+  const { next } = h;
   const dir = norm(next.x - h.x, next.y - h.y);
   h.x += dir.x * speed * dt;
   h.y += dir.y * speed * dt;
