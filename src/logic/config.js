@@ -38,6 +38,8 @@ export const FOULS = {
   cloud: { side: 'any', stamina: 25, infamy: 30, time: 3, wobble: 2, cooldown: 8, range: 52 },
   // あがき：つかまれた側が、鬼を振りほどく（grab.js）。悪名は付くが、星とポイントには数えない（unscored）
   wriggle: { side: 'runner', stamina: 20, infamy: 15 /* 仮 */, unscored: true },
+  // あおり：0.7秒その場を動けない。鬼（鬼なら逃走者）の近くでやり切り、見られなければポイント。星には数えない
+  taunt: { side: 'any', stamina: 10, infamy: 15, time: 0.7, cooldown: 4, range: 150, max: 5 /* 1ラウンドでポイントになる回数 */, speed: 0, unscored: true /* 仮 */ },
   dive: { side: 'any', stamina: 25, infamy: 35, stun: 1, cooldown: 4, range: 36, time: 0.5, speed: 400, aim: 210, missStiff: 0.3 /* 仮 */ },
 };
 // 逃げる側がいつも持っている共通犯則（ボタンの並び順）
@@ -63,6 +65,12 @@ export const TUNE = {
   markTime: 8,
   propRadius: 14,
 };
+
+export const EMOTE_TIME = 1.8; // あおり以外のエモートの長さ。動くと途中でやめる
+
+// 装備したスキルで変わる倍率。何も付けていなければすべて1（プレイヤーだけに効く。中身は src/meta/shop.js）
+// regen: スタミナ回復 / dash: ダッシュの消費 / zone: あがきの当たりの幅 / decay: 悪名の減る速さ
+export const NO_PERKS = { regen: 1, dash: 1, zone: 1, decay: 1 };
 
 // 高さの動きとギミック（仮の値）。z は足元の高さ
 export const TERRAIN = {
@@ -111,7 +119,7 @@ export const REFEREE = {
   scanFreq: 1.2,
 };
 
-// 評価とポイント（仮の配分）
+// 星とスコア（仮の配分）。スコアからポイントへの換算は src/meta/economy.js
 export const SCORE = {
   // 星：ラウンドの成果（逃げ切り or 捕獲の割合）と犯則の巧拙を足した値で決める
   roundWeight: 2,
@@ -121,7 +129,7 @@ export const SCORE = {
   penalty: 1,
   star3: 5.5,
   star2: 3,
-  // わるだくみポイント
+  // スコア
   escapePoints: 100,
   perSecond: 1,
   catchPoints: 30,

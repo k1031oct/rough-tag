@@ -5,6 +5,7 @@ import { availableParallelism } from 'node:os';
 import { aiInput, createBrain } from '../src/logic/ai.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
 import { ONI_FOULS, RUNNER_KIT, STRUGGLE } from '../src/logic/config.js';
+import { SKILLS } from '../src/meta/shop.js';
 import { STAGES } from '../src/logic/stages.js';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
 
@@ -17,6 +18,7 @@ for (const mode of process.argv[3] ? [process.argv[3]] : ['run', 'oni']) {
   CASES.push([mode, '犯則なし', { brain: { aggression: 0, caution: 1 } }]);
   CASES.push([mode, '視界を避ける', { brain: CAREFUL }]);
   CASES.push([mode, '視界を無視', { brain: { aggression: 0.8, caution: 0 } }]);
+  for (const s of SKILLS) if (s.perks) CASES.push([mode, `スキル ${s.name.ja}`, { brain: CAREFUL, perks: s.perks }]);
   for (const id of CHARACTER_IDS) CASES.push([mode, `固有のみ ${id}`, { brain: CAREFUL, playerId: id, only: 'special' }]);
   for (const common of mode === 'run' ? RUNNER_KIT : ONI_FOULS) CASES.push([mode, `共通のみ ${common}`, { brain: CAREFUL, common, only: common }]);
 }
@@ -26,7 +28,7 @@ if (ONLY) CASES.splice(0, CASES.length, ...CASES.filter(([, name]) => name.inclu
 function run([mode, , c], from, every) {
   const t = { win: 0, caught: 0, survived: 0, fouls: 0, unseenFouls: 0, penalties: 0, aiPenalties: 0, escapes: 0, aiEscapes: 0, grabs: 0, slip: 0, drop: 0, fling: 0, chute: 0, jump: 0 };
   for (let seed = from; seed <= N; seed += every) {
-    const w = createWorld({ seed, mode, stage, playerId: c.playerId, common: c.common ?? ONI_FOULS[seed % 5] });
+    const w = createWorld({ seed, mode, stage, playerId: c.playerId, perks: c.perks, common: c.common ?? ONI_FOULS[seed % 5] });
     const me = getPlayer(w);
     const brain = createBrain({ ...c.brain, only: c.only });
     while (w.phase !== 'over') {

@@ -1,9 +1,9 @@
-// マウス・キーボード・タッチを、ロジックが受け取る { x, y, dash, jump, press } と、押された犯則ボタン act にまとめる。
+// マウス・キーボード・タッチを、ロジックが受け取る { x, y, dash, jump, press, emote } と、押された犯則ボタン act にまとめる。
 // カメラの回転（マウスの移動、C / V、画面の空いた所をなぞる）は、移動とは別に look で渡す。
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special',
+  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special', KeyF: 'taunt', KeyR: 'emote',
   // マウスを使わないとき（右手は矢印キー）
   KeyZ: 'foul0', KeyX: 'foul1', KeyC: 'lookL', KeyV: 'lookR',
 };
@@ -30,7 +30,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
 
   addEventListener('keydown', (e) => {
     const k = KEYS[e.code];
-    if (!k || !enabled) return;
+    if (!k || !enabled || e.ctrlKey || e.metaKey) return; // Ctrl+R などはブラウザに任せる
     e.preventDefault();
     if (!e.repeat) down(k);
   });
@@ -137,7 +137,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
     drag.angle = 0;
     endStick();
   }
-  const ACTS = ['special', 'foul0', 'foul1', 'foul2'];
+  const ACTS = ['special', 'foul0', 'foul1', 'foul2', 'taunt'];
   return {
     enable(on) {
       enabled = on;
@@ -159,7 +159,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
       if (Math.hypot(stick.x, stick.y) > 0.25) ({ x, y } = stick);
       const act = ACTS.find((k) => pressed.has(k)) ?? null;
       const out = {
-        x, y, act, dash: held.has('dash'), jump: pressed.has('jump') || pressed.has('hop'),
+        x, y, act, dash: held.has('dash'), jump: pressed.has('jump') || pressed.has('hop'), emote: pressed.has('emote'),
         press: act !== null || pressed.has('dash') || pressed.has('jump'),
       };
       pressed.clear();

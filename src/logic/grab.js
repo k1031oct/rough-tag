@@ -18,7 +18,7 @@ export function grab(world, oni, prey, capture) {
     return;
   }
   stopMotion(world, prey);
-  const width = (S.tiredZone + (S.zone - S.tiredZone) * (prey.stamina / SPEC.staminaMax)) * S.repeat ** prey.escapes;
+  const width = (S.tiredZone + (S.zone - S.tiredZone) * (prey.stamina / SPEC.staminaMax)) * S.repeat ** prey.escapes * prey.perks.zone;
   const at = S.from + world.rng() * (S.to - S.from);
   const spread = prey.brain?.struggle ?? 0.4;
   world.grab = {

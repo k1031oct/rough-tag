@@ -87,7 +87,7 @@ function clearMark(world) {
 
 export function stepInfamy(actor, dt) {
   if (actor.infamyHold > 0) actor.infamyHold -= dt;
-  else actor.infamy = Math.max(0, actor.infamy - SPEC.infamyDecay * dt);
+  else actor.infamy = Math.max(0, actor.infamy - SPEC.infamyDecay * (actor.perks?.decay ?? 1) * dt);
 }
 
 // 実行中の犯則が視界内なら目撃扱いにする。1回の犯則につき目撃は1度だけ。

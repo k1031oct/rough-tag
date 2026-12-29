@@ -1,6 +1,6 @@
 // 1ラウンドの状態と進行。描画・入力・音には依存しない。
 // 表現層へは world.events（直前の step で起きたこと）と状態の読み取りだけで伝える。
-import { ONI_FOULS, RUNNER_KIT, SPEC, TERRAIN, TUNE } from './config.js';
+import { EMOTE_TIME, NO_PERKS, ONI_FOULS, RUNNER_KIT, SPEC, TERRAIN, TUNE } from './config.js';
 import { CHARACTERS, CHARACTER_IDS } from './characters.js';
 import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
@@ -14,11 +14,12 @@ import { aiInput, createBrain } from './ai.js';
 export const STEP = 1 / 60;
 const FOOTING = { bush: TERRAIN.bushSpeed, pond: TERRAIN.pondSpeed, sandbox: TERRAIN.sandSpeed }; // 場所ごとの足の速さ
 // 入力。jump と press は押した瞬間だけ true（press はどのボタンでもよい。あがきに使う）
-const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null };
+const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null, emote: false };
 
 // mode: 'run'（にげろ：鬼は交代制） / 'oni'（おに：プレイヤーが鬼。捕まった相手は抜ける）
+// perks: プレイヤーが装備したスキルの倍率（config.js の NO_PERKS を上書きする）
 // common: おにモードで、プレイヤーが選んだ鬼の共通犯則。grudges: 前のラウンドのうらみ { [id]: 相手のid }
-export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId = null, common = null, grudges = {}, stage = SCHOOLYARD } = {}) {
+export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId = null, common = null, grudges = {}, perks = {}, stage = SCHOOLYARD } = {}) {
   const rng = createRng(seed);
   const others = CHARACTER_IDS.filter((id) => id !== playerId);
   const firstOniId = mode === 'oni' ? playerId : oniId ?? others[Math.floor(rng() * others.length)];
@@ -38,6 +39,8 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       : { runner: [...RUNNER_KIT, 'kick'], oni: ['rocket', 'trap', pick(ONI_FOULS.slice(2))] };
     return {
       id, x, y, isPlayer, loadout, grudge,
+      perks: isPlayer ? { ...NO_PERKS, ...perks } : NO_PERKS,
+      emote: 0, // あおり以外のエモートの残り時間（ルールには影響しない）
       nextGrudge: null,
       role: id === firstOniId ? 'oni' : 'runner', // runner / oni / out（おにモードで捕まった）
       face: { x: 1, y: 0 },
@@ -66,7 +69,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       cooldown: {}, // 犯則ごとの待ち時間 { special, punch, … }
       caughtAt: null, // 最初に捕まった時刻
       brain: isPlayer ? null : createBrain(CHARACTERS[id]),
-      stats: { fouls: 0, unseenFouls: 0, penalties: 0 },
+      stats: { fouls: 0, unseenFouls: 0, penalties: 0, taunts: 0 },
     };
   });
   // 始まりは互いに向き合う（プレイヤーの視界に鬼が入るように）
@@ -156,6 +159,12 @@ function act(world, a, input, dt) {
     if (world.phase === 'over') return;
   }
   if (a.lock || waiting) dir = { x: 0, y: 0 };
+  if (dir.x || dir.y || a.lock || a.motion || a.air) a.emote = 0;
+  else if (input.emote) {
+    a.emote = EMOTE_TIME;
+    world.events.push({ type: 'emote', id: a.id });
+  }
+  else a.emote = Math.max(0, a.emote - dt);
 
   let speed = 0;
   if (a.motion) {
@@ -176,10 +185,10 @@ function act(world, a, input, dt) {
     }
   }
   if (a.dashing) {
-    a.stamina = Math.max(0, a.stamina - SPEC.dashCost * dt);
+    a.stamina = Math.max(0, a.stamina - SPEC.dashCost * a.perks.dash * dt);
     if (a.stamina === 0) a.exhausted = true;
   } else if (!a.motion) {
-    a.stamina = Math.min(SPEC.staminaMax, a.stamina + (a.moving ? TUNE.staminaRegenMove : TUNE.staminaRegenIdle) * dt);
+    a.stamina = Math.min(SPEC.staminaMax, a.stamina + (a.moving ? TUNE.staminaRegenMove : TUNE.staminaRegenIdle) * a.perks.regen * dt);
     if (a.stamina >= TUNE.exhaustedUntil) a.exhausted = false;
   }
   // 水たまりとワックスの床では急に止まれず、曲がれない

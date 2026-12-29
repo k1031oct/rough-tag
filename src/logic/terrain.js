@@ -166,7 +166,7 @@ export function stepTerrain(world, a, dir, push, dt) {
   }
 
   // 踏切板：走り込む・滑り込む・突き飛ばされると、その向きへ高く跳ぶ
-  if (a.zone === 'spring' && a.slipGuard <= 0 && (a.dashing || a.motion)) {
+  if (a.zone === 'spring' && a.slipGuard <= 0 && (a.dashing || (a.motion && kind !== 'taunt'))) {
     a.slipGuard = 1;
     hurl(world, a, 'vaulted', a.motion?.dir ?? a.face, G.springTime, G.springSpeed);
     a.air = true;
@@ -190,7 +190,7 @@ export function stepTerrain(world, a, dir, push, dt) {
 
   if (a.zone !== 'puddle') return;
   if (sliding) a.motion.left += dt * 0.6; // スライディングはよく滑る
-  else if (a.slipGuard <= 0 && (a.dashing || (a.motion && kind !== 'skid'))) {
+  else if (a.slipGuard <= 0 && (a.dashing || (a.motion && kind !== 'skid' && kind !== 'taunt'))) {
     a.slipGuard = G.slipGuard;
     hurl(world, a, 'skid', a.motion?.dir ?? { ...a.face }, G.skidTime, G.skidSpeed);
     floor(a, G.skidTime + G.slipFall);

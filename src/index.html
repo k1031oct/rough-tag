@@ -18,6 +18,8 @@
   <button class="act foul1" data-act="foul1"></button>
   <button class="act foul2" data-act="foul2"></button>
   <button class="act special" data-act="special"></button>
+  <button class="act taunt" data-act="taunt"></button>
+  <button class="act emote" data-act="emote"></button>
 </div>
 <button id="pauseBtn" aria-label="Pause">II</button>
 
@@ -27,6 +29,8 @@
     <p class="catch" data-t="catch"></p>
     <nav>
       <button id="start" class="go main" data-t="start"></button>
+      <button id="toShop" class="go" data-t="shop"></button>
+      <button id="toSeason" class="go" data-t="season"></button>
       <button id="dress" class="go" data-t="dress"></button>
       <button id="config" class="go" data-t="settings"></button>
     </nav>
@@ -52,6 +56,28 @@
   <div id="who"></div>
 </section>
 
+<section id="shop" class="screen">
+  <div class="side">
+    <div class="top"><h2 data-t="shop"></h2><b id="purse"></b></div>
+    <div id="shelves" class="picks"></div>
+    <p id="shelfNote"></p>
+    <div id="goods" class="picks"></div>
+    <p id="goodNote"></p>
+    <div class="row"><button id="deal" class="go main"></button><button class="go back" data-t="back"></button></div>
+  </div>
+</section>
+
+<section id="season" class="screen">
+  <div class="side">
+    <div class="top"><h2 id="seasonNo"></h2><b id="seasonLeft"></b></div>
+    <p data-t="seasonNote"></p>
+    <div class="bar"><i id="seasonBar"></i><b id="seasonXp"></b></div>
+    <div id="track" class="picks"></div>
+    <p id="rewardNote"></p>
+    <button class="go main back" data-t="done"></button>
+  </div>
+</section>
+
 <section id="settings" class="screen">
   <div class="side">
     <h2 data-t="settings"></h2>
@@ -70,10 +96,11 @@
         <tr><th data-t="dash"></th><td colspan="2"><kbd>Shift</kbd> <i data-t="dashHow"></i></td></tr>
         <tr><th data-t="jump"></th><td colspan="2"><kbd>Space</kbd> <i data-t="jumpHow"></i></td></tr>
         <tr><th data-t="sandSpecial"></th><td colspan="2"><kbd>Q</kbd> <kbd>E</kbd></td></tr>
+        <tr><th data-t="tauntKey"></th><td colspan="2"><kbd>F</kbd> <kbd>R</kbd></td></tr>
       </table>
     </div>
     <p class="touchNote" data-t="touchHow"></p>
-    <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li><li data-t="rule4"></li><li data-t="rule5"></li></ul>
+    <ul class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li><li data-t="rule4"></li><li data-t="rule5"></li><li data-t="rule6"></li></ul>
     <button class="go main back" data-t="done"></button>
   </div>
 </section>
@@ -127,6 +154,7 @@
   <p id="stars" role="img"></p>
   <dl id="stats"></dl>
   <p id="earned"></p>
+  <p id="seasonUp"></p>
   <p id="nextOni"></p>
   <div class="row"><button id="again" class="go main" data-t="again"></button><button id="home" class="go" data-t="toModes"></button></div>
   </div>

@@ -14,6 +14,9 @@ const hariki = (spine, light, body, muzzle, paw) => ({ '#6b452c': spine, '#8c604
 const puko = (body, belly, paw) => ({ '#4b3673': body, '#6d6285': belly, '#352c49': paw });
 const kuroe = (body, belly, tuft, wing) => ({ '#223c78': body, '#4a5887': belly, '#3d4973': tuft, '#4d5c8e': wing });
 
+// season: シーズン報酬で手に入れるまで選べない（meta/season.js の TRACK）
+const matsuri = (swatch, colors, extra) => skin('matsuri', 'おまつり', 'Festival', swatch, colors, { season: true, ...extra });
+
 export const SKINS = {
   pyoko: [
     skin('normal', 'いつもの', 'Classic', '#fbf6f0'),
@@ -21,36 +24,42 @@ export const SKINS = {
     skin('mint', 'ミント', 'Mint', '#a9e6cf', pyoko('#a9e6cf', '#dcf7ec', '#8ad6ba', '#f08fa6'), { mark: 'speckle' }),
     skin('cocoa', 'ココア', 'Cocoa', '#a9744f', pyoko('#a9744f', '#e3c3a0', '#8b5a3b', '#f0a48f'), { mark: 'spots' }),
     skin('sky', 'そらしま', 'Sky Stripe', '#9ccdf4', pyoko('#9ccdf4', '#e2f2fd', '#7db9ea', '#f5a3b4'), { mark: 'stripes' }),
+    matsuri('#ffdf6e', pyoko('#ffdf6e', '#fff3c4', '#f7c94a', '#f5836b'), { mark: 'stripes' }),
   ],
   dogu: [
     skin('normal', 'いつもの', 'Classic', '#8f5533'),
     skin('stone', '石ころ', 'Stone', '#8b909c', dogu('#8b909c', '#a4a9b4', '#d5d8de'), { mark: 'spots' }),
     skin('sand', '砂山', 'Sandhill', '#d9b071', dogu('#d9b071', '#e8c892', '#f7e6c4')),
     skin('clay', '赤土', 'Clay', '#b4553c', dogu('#b4553c', '#c76e52', '#e9b08f'), { mark: 'stripes' }),
+    matsuri('#4f66b0', dogu('#4f66b0', '#6e84c8', '#c9d4f2'), { mark: 'speckle' }),
   ],
   tanukeru: [
     skin('normal', 'いつもの', 'Classic', '#e0a233'),
     skin('silver', 'いぶし銀', 'Silver', '#b9bfcc', tanukeru('#b9bfcc', '#4a4f5e')),
     skin('maple', 'もみじ', 'Maple', '#dc6d3a', tanukeru('#dc6d3a', '#6b2a20'), { mark: 'stripes' }),
     skin('matcha', '抹茶', 'Matcha', '#a5b85a', tanukeru('#a5b85a', '#4d5a2a'), { mark: 'speckle' }),
+    matsuri('#d8475a', tanukeru('#d8475a', '#54182a'), { mark: 'spots' }),
   ],
   hariki: [
     skin('normal', 'いつもの', 'Classic', '#8c6040'),
     skin('ruby', 'ルビー', 'Ruby', '#d23c4b', hariki('#a81f30', '#d9485a', '#ffe3d6', '#fff0e8', '#f0a898'), { face: { brow: '#a81f30' } }),
     skin('ocean', 'うみ', 'Ocean', '#2f78c4', hariki('#1f569c', '#4391db', '#e4eefb', '#f3f8ff', '#a9c6ea'), { face: { brow: '#1f569c' } }),
     skin('cactus', 'サボテン', 'Cactus', '#3f9a56', hariki('#2a7440', '#56b06c', '#eaf4cc', '#f6fbe2', '#b9d38c'), { face: { brow: '#2a7440' } }),
+    matsuri('#f2b61c', hariki('#d9930a', '#f7c93f', '#fff4d0', '#fffaea', '#f3c78a'), { face: { brow: '#a86a00' } }),
   ],
   puko: [
     skin('normal', 'いつもの', 'Classic', '#4b3673'),
     skin('grape', 'ぶどう', 'Grape', '#6b3f93', puko('#6b3f93', '#9a72bf', '#4d2c6d'), { mark: 'speckle' }),
     skin('azuki', 'あずき', 'Azuki', '#7b3140', puko('#7b3140', '#a65b68', '#5a212e')),
     skin('teal', 'ふかうみ', 'Deep Sea', '#1f5f6e', puko('#1f5f6e', '#4b8f9c', '#15454f'), { mark: 'stripes' }),
+    matsuri('#c9447f', puko('#c9447f', '#ef9cc0', '#8f2a58'), { mark: 'spots' }),
   ],
   kuroe: [
     skin('normal', 'いつもの', 'Classic', '#223c78'),
     skin('wine', 'ワイン', 'Wine', '#6d2440', kuroe('#6d2440', '#94435f', '#82324e', '#a85472')),
     skin('forest', '森', 'Forest', '#1f5a41', kuroe('#1f5a41', '#3f8263', '#2d6d51', '#4d9572')),
     skin('violet', 'すみれ', 'Violet', '#4b3a94', kuroe('#4b3a94', '#7462bd', '#5c4aa8', '#8573cc')),
+    matsuri('#e6e9f4', kuroe('#e6e9f4', '#ffffff', '#c4cbe0', '#f5f7ff')),
   ],
 };
 
@@ -120,6 +129,8 @@ const find = (list, id) => list.find((o) => o.id === id) ?? list[0];
 export const skinOf = (id, look) => find(SKINS[id] ?? [skin('normal', '', '', '#fff')], look?.skin);
 export const accessoryOf = (look) => find(ACCESSORIES, look?.accessory);
 export const accessoryParts = (id, look) => (MOUNT[id] ? accessoryOf(look).parts(MOUNT[id]) : []);
+// 選べるか。owned は保存データの持ち物
+export const unlocked = (id, s, owned) => !s.season || owned[`skin/${id}/${s.id}`] === true;
 // 保存された値がなくなった項目を指していても、既定の見た目に直す
 export const cleanLook = (id, look) => ({ skin: skinOf(id, look).id, accessory: accessoryOf(look).id });
 

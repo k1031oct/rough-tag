@@ -2,6 +2,14 @@ import { save } from './save.js';
 
 const STRINGS = {
   en: {
+    shop: 'Shop', season: 'Season', shelves: { skill: 'Skills', taunt: 'Taunts', express: 'Emotes' },
+    shelfNote: { skill: (n) => `Equip up to ${n} skills.`, taunt: () => 'Taunt near a rival, unseen, to earn points.', express: () => 'Just for fun. Not a foul, no points.' },
+    buy: (n) => `Buy for ${n} pts`, short: (n) => `${n} pts short`, equip: 'Equip', unequip: 'Take off', inUse: 'In use', have: 'Owned', fromSeason: 'Season reward',
+    balance: (n) => `${n} pts`, tauntKey: 'Taunt / Emote', taunted: (n) => `Nice taunt! +${n}`, tauntMax: 'No more taunt points this round',
+    rule6: 'Taunt near a rival for points. If Teacher Hoo sees it: infamy, no points.',
+    seasonNo: (n) => `Season ${n}`, seasonLeft: (d) => `${d} days left`, seasonNote: 'Finish matches to earn stamps. Rewards are free and arrive by themselves.',
+    stamps: (a, b) => `${a} / ${b} stamps`, seasonDone: 'Track complete!', skinOf: (n, s) => `${n}: ${s}`, level: (n) => `Lv ${n}`, locked: (n) => `Season Lv ${n}`,
+    pays: { clear: 'Clear', score: 'Score', taunt: 'Taunts', bonus: 'Skill' }, seasonUp: (n) => `Season +${n} stamps`, reward: (s) => `Reward: ${s}`, score: 'Score',
     title: 'ROUGH Tag', subtitle: 'rough 鬼ごっこ', catch: 'Tag, but you can punch.', start: 'Play',
     rule1: 'Fouls work, even on friends. But if Teacher Hoo SEES one, you gain infamy.',
     rule2: 'Infamy 50: he follows you. Infamy 100: frozen for 5 seconds.',
@@ -72,6 +80,7 @@ const STRINGS = {
       kuroe: "Just as I foresaw.",
     },
     fouls_: {
+      taunt: ['Taunt', 'Stand still for 0.7 s near a rival. Unseen, it earns points.'],
       punch: ['Punch', 'Knock back and stun for 2 s. Hits friends too. They will remember.'],
       slide: ['Slide', 'Trip anyone for 1.5 s. Cannot turn. Walls hurt.'],
       sand: ['Sand', 'Blind IT ahead of you for 3 s.'],
@@ -91,6 +100,14 @@ const STRINGS = {
     },
   },
   ja: {
+    shop: 'ショップ', season: 'シーズン', shelves: { skill: 'スキル', taunt: 'あおり', express: 'エモート' },
+    shelfNote: { skill: (n) => `スキルは${n}つまで装備できる。`, taunt: () => '相手の近くで、先生に見られずにやり切るとポイント。', express: () => '表現するだけ。反則にはならず、ポイントも入らない。' },
+    buy: (n) => `${n}ポイントで買う`, short: (n) => `あと${n}ポイント`, equip: '装備する', unequip: '外す', inUse: '装備中', have: '入手済み', fromSeason: 'シーズン報酬',
+    balance: (n) => `${n}ポイント`, tauntKey: 'あおり・エモート', taunted: (n) => `あおり成功！ +${n}`, tauntMax: 'このラウンドはもう増えない',
+    rule6: '相手の近くであおるとポイント。先生に見られると悪名だけ。',
+    seasonNo: (n) => `シーズン${n}`, seasonLeft: (d) => `残り${d}日`, seasonNote: 'プレイを終えるとシールがたまる。報酬は無料で、自動で届く。',
+    stamps: (a, b) => `シール ${a} / ${b}`, seasonDone: '全部そろった！', skinOf: (n, s) => `${n}「${s}」`, level: (n) => `Lv ${n}`, locked: (n) => `シーズン Lv ${n}`,
+    pays: { clear: 'クリア', score: 'スコア', taunt: 'あおり', bonus: 'スキル' }, seasonUp: (n) => `シーズン シール+${n}`, reward: (s) => `報酬：${s}`, score: 'スコア',
     title: 'rough 鬼ごっこ', subtitle: 'ROUGH Tag', catch: '鬼ごっこ、ただし殴れる。', start: 'あそぶ',
     rule1: '犯則を先生に見られると悪名がたまる。味方にも当たる。',
     rule2: '悪名50で先生につけ回される。100で5秒間動けない。',
@@ -161,6 +178,7 @@ const STRINGS = {
       kuroe: 'ほらね、見えてた。',
     },
     fouls_: {
+      taunt: ['あおり', '相手の近くで0.7秒立ち止まる。見られなければポイント。'],
       punch: ['パンチ', '突き飛ばして2秒スタン。味方にも当たり、次のラウンドでうらまれる。'],
       slide: ['スライディング', '1.5秒転ばせる。味方にも当たる。曲がれず、壁で自分も転ぶ。'],
       sand: ['砂かけ', '前にいる鬼の目を3秒くらませる。'],

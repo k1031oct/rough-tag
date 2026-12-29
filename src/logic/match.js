@@ -1,4 +1,4 @@
-// 1プレイ＝3ラウンドの進行、星評価、わるだくみポイント。
+// 1プレイ＝3ラウンドの進行、星評価、スコア。
 import { SCORE, SPEC } from './config.js';
 import { CHARACTER_IDS } from './characters.js';
 import { STAGES } from './stages.js';
@@ -25,10 +25,10 @@ function drawOni(match) {
 
 export const isMatchOver = (match) => match.results.length >= SPEC.rounds;
 
-export function startRound(match, common) {
+export function startRound(match, common, perks) {
   const world = createWorld({
     seed: Math.floor(match.rng() * 2 ** 32), mode: match.mode, playerId: match.playerId,
-    oniId: match.nextOniId, common, grudges: match.grudges, stage: STAGES[match.stageId],
+    oniId: match.nextOniId, common, perks, grudges: match.grudges, stage: STAGES[match.stageId],
   });
   world.round = match.results.length + 1;
   return world;
@@ -53,7 +53,7 @@ export function evaluate(match) {
   const base = run
     ? won * SCORE.escapePoints + sum('survived') * SCORE.perSecond
     : caught * SCORE.catchPoints + won * SCORE.sweepPoints + sum('timeLeft') * SCORE.perSecond;
-  const points = Math.max(0, Math.round(base + t.fouls * SCORE.foulPoints + t.unseenFouls * SCORE.unseenPoints
+  const score = Math.max(0, Math.round(base + t.fouls * SCORE.foulPoints + t.unseenFouls * SCORE.unseenPoints
     - t.penalties * SCORE.penaltyPoints + stars * SCORE.starPoints));
-  return { ...t, won, caught, value, stars, points };
+  return { ...t, won, caught, value, stars, score, taunts: match.results.reduce((n, r) => n + (r.taunts ?? 0), 0) };
 }

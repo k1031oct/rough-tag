@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { FOULS, TUNE } from '../logic/config.js';
 import { CHARACTERS, CHARACTER_IDS } from '../logic/characters.js';
+import { emoteOf } from '../meta/shop.js';
 import { SCHOOLYARD } from '../logic/stages.js';
 import { concealed, surfaceAt } from '../logic/terrain.js';
 import { SFX } from './audio.js';
@@ -10,12 +11,13 @@ import { createCamera } from './camera.js';
 import { createCharacter } from './characters.js';
 import { createCone } from './coneMesh.js';
 import { createEffects } from './effects.js';
+import { EMOTE_POSES } from './emotes.js';
 import { createHud } from './hud.js';
 import { FLAIR, PERSONA } from './persona.js';
 import { createProps } from './props.js';
 import { createStage } from './stageMesh.js';
 import { AWAY, CLEARED, HERO, LOOP, START, beat, impact, titleCast } from './titleScene.js';
-import { T, foulName } from './strings.js';
+import { LANG, T, foulName } from './strings.js';
 
 const BENCH = 58; // 捕まったキャラが座る間隔
 
@@ -133,6 +135,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     eye.resize(w / h);
   }
 
+  // プレイヤーが装備しているエモートと、あおり1回のポイント
+  let mine = { taunt: 'tongue', express: 'wave', pay: 0 };
+  const say = (id, emote, left) => bubbles.set(id, { text: emoteOf(emote).line[LANG], left });
+
   const float = (str, a, color, lift) => floats.push({ str, id: a.id, color, lift, age: 0, life: 1.3 });
 
   // 固有犯則の見せ場：技の名前をキャラの色で出し、技ごとの粒を散らす
@@ -165,7 +171,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         else if (e.kind === 'lure') {
           props.wave(a.x, a.y, FOULS.lure.range);
           bubbles.set(a.id, { text: T.help, left: 1.6 });
-        } else if (e.kind !== 'punch' && e.kind !== 'reach') effects.dust(a.x, a.y, 8, 1, a.z);
+        } else if (e.kind === 'taunt') say(a.id, mine.taunt, 1.2);
+        else if (e.kind !== 'punch' && e.kind !== 'reach') effects.dust(a.x, a.y, 8, 1, a.z);
       }
       if (e.type === 'hit') {
         const t = by(e.targetId);
@@ -177,6 +184,10 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         if (Math.random() < 0.35 && !a.isPlayer) bubbles.set(a.id, { text: T.lines[a.id], left: 1.6 });
       }
       if (e.type === 'unseen' && a.isPlayer) float(T.unseen, a, '#b8f5c0');
+      if (e.type === 'emote') say(a.id, mine.express, 1.8);
+      if (e.type === 'taunt') {
+        if (e.paid) { SFX.coin(); float(T.taunted(mine.pay), a, '#ffe14d', 24); } else float(T.tauntMax, a, '#fff', 24);
+      }
       if (e.type === 'land') { // 地中から出た、または急降下から着地した
         effects.dust(a.x, a.y, 20, 1.5);
         if (a.id === 'dogu') {
@@ -256,19 +267,21 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       const out = a.role === 'out';
       // つかまったキャラは、奥の柵の外に並んで座る
       const end = verdict(world, a);
+      const emote = end || out || lock ? null : a.motion?.kind === 'taunt' ? mine.taunt : a.emote > 0 ? mine.express : null;
       const flair = actor(a.id).flairLeft > 0 && !a.air ? actor(a.id).flair : null;
       const at = out ? { x: b.x + b.w / 2 + (seat++ - 2) * BENCH, y: b.y - 14 } : a;
       animate(actor(a.id), {
         x: at.x, y: at.y, z: out ? 0 : end ? floorOf(world, a) : a.z,
         face: out ? TO_CAMERA : g?.face ?? a.face,
         moving: a.moving && !end, dashing: a.dashing,
-        act: out ? 'out' : end ?? (a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' && lock !== 'held' ? g.kind : lock ?? (a.climbing ? 'climb' : a.air ? 'jump' : flair)),
+        emote,
+        act: emote ? 'emote' : out ? 'out' : end ?? (a.motion ? a.motion.kind : g && lock !== 'fall' && lock !== 'stun' && lock !== 'held' ? g.kind : lock ?? (a.climbing ? 'climb' : a.air ? 'jump' : flair)),
         punch: g && (g.kind === 'punch' || g.kind === 'reach') ? g.left / TUNE.gestureTime : 0,
         reach: g?.kind === 'reach' ? g.length ?? FOULS.reach.range : 62,
-        oni: a.role === 'oni', wobble: a.wobble > 0 && !out, mood: moodOf(world, a, oni),
+        oni: a.role === 'oni', wobble: a.wobble > 0 && !out, mood: emote ? EMOTE_POSES[emote].mood : moodOf(world, a, oni),
       }, dt);
       if (dt > 0 && !out) {
-        if (a.motion && a.motion.kind !== 'dive' && a.motion.kind !== 'chute' && !a.air && Math.random() < 0.6) effects[a.zone === 'puddle' ? 'splash' : 'dust'](a.x, a.y, ...(a.zone === 'puddle' ? ['water', 1] : [1, 0.4, a.z]));
+        if (a.motion && a.motion.kind !== 'dive' && a.motion.kind !== 'chute' && a.motion.kind !== 'taunt' && !a.air && Math.random() < 0.6) effects[a.zone === 'puddle' ? 'splash' : 'dust'](a.x, a.y, ...(a.zone === 'puddle' ? ['water', 1] : [1, 0.4, a.z]));
         const trail = { burrow: 'dirt', roll: 'spark', dive: 'feather', slide2: 'streak', slide: a.id === 'pyoko' ? 'streak' : null }[a.motion?.kind];
         if (trail && Math.random() < 0.7) effects.chips(a.x, a.y, trail, 1, a.z, trail === 'streak' ? a.face : null);
         if (a.blind > 0 && Math.random() < 0.25) effects.sand(a.x, a.y, { x: 0, y: 0 }, 1);
@@ -308,6 +321,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   let hero = 'pyoko';
   let onTitle = false; // タイトル（と設定）では全員集合の場面、ほかのメニューでは手前に1体
   let quiet = false; // 設定を読んでいる間は、悪だくみの場面を飛ばす
+  let demo = null; // ショップで試しに見せているエモート
   let dressing = false; // カスタマイズ画面では、ゆっくり回して全身を見せる
   let clock = 0;
   let cheer = 0;
@@ -370,13 +384,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     cheer = Math.max(0, cheer - dt);
 
     const t = clock % JAB;
-    const jab = !dressing && t > JAB - 1.2; // 悪い顔 → パンチ → 笑顔
+    const jab = !dressing && !demo && t > JAB - 1.2; // 悪い顔 → パンチ → 笑顔
     const punch = jab ? Math.max(0, 1 - Math.max(0, t - JAB + 0.6) / 0.4) : 0;
-    const a = Math.PI / 2 + (dressing ? Math.sin(clock * 0.8) * 1.15 : 0.12 + Math.sin(clock * 0.5) * 0.22);
+    const a = Math.PI / 2 + (demo ? -0.1 : dressing ? Math.sin(clock * 0.8) * 1.15 : 0.12 + Math.sin(clock * 0.5) * 0.22);
     animate(actor(hero), {
-      x: SPOT.x, y: SPOT.z, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, idle: true,
-      act: cheer > 0 ? 'win' : jab && t > JAB - 0.6 && punch > 0 ? 'punch' : null, punch: t > JAB - 0.6 ? punch : 0,
-      mood: cheer > 0 || (!dressing && clock > JAB && t < 1.4) ? 'happy' : jab ? 'foul' : 'normal',
+      x: SPOT.x, y: SPOT.z, face: { x: Math.cos(a), y: Math.sin(a) }, moving: false, dashing: false, idle: true, emote: demo,
+      act: demo && cheer <= 0 ? 'emote' : cheer > 0 ? 'win' : jab && t > JAB - 0.6 && punch > 0 ? 'punch' : null, punch: t > JAB - 0.6 ? punch : 0,
+      mood: demo && cheer <= 0 ? EMOTE_POSES[demo].mood : cheer > 0 || (!dressing && clock > JAB && t < 1.4) ? 'happy' : jab ? 'foul' : 'normal',
     }, dt);
 
     const now = clock % SCENE;
@@ -488,11 +502,12 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   setQuality(forced ?? 0);
   return {
     render, react, portrait, dress,
+    useEmotes(next) { mine = next; },
     // ホーム画面で手前に映すキャラ
-    // title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
-    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false } = {}) {
+    // emote: そのエモートを続ける / title: 全員集合の場面にする / calm: その間、悪い顔の場面を出さない
+    showHero(id, { turning = false, act = null, stage: at = SCHOOLYARD, title = false, calm = false, emote = null } = {}) {
       if (title !== onTitle || (!title && (hero !== id || dressing !== turning))) clock = title ? START : 0;
-      [hero, dressing, scenePose, sceneStage, onTitle, quiet] = [id, turning, act, at, title, calm];
+      [hero, dressing, scenePose, sceneStage, onTitle, quiet, demo] = [id, turning, act, at, title, calm, emote];
     },
     // 悪だくみの最中か（ロゴの顔を合わせるため）
     get sly() { return onTitle && beat(clock).bad > 0.5; },

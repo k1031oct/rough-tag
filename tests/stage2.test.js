@@ -417,7 +417,7 @@ test('星評価：成果が上がるほど星が増え、ペナルティで減�
   assert.ok(rate('run', [{ ...sly, penalties: 2 }, sly, round()]).stars < 3);
   const sweep = round({ outcome: 'sweep', caught: 5 });
   assert.equal(rate('oni', [sweep, sweep, sweep]).stars, 3);
-  assert.ok(rate('oni', [sweep, sweep, sweep]).points > rate('oni', [sweep, sweep, round({ outcome: 'timeup', caught: 2 })]).points);
+  assert.ok(rate('oni', [sweep, sweep, sweep]).score > rate('oni', [sweep, sweep, round({ outcome: 'timeup', caught: 2 })]).score);
 });
 
 test('全キャラ・両モードを自動で進めても、状態が壊れず必ず終わる', () => {

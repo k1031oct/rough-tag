@@ -9,7 +9,10 @@ import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
 import { SFX, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { requestAdBreak } from './view/platform.js';
-import { ACCESSORIES, SKINS, cleanLook, randomLook } from './view/cosmetics.js';
+import { ACCESSORIES, SKINS, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
+import { REWARD, payout } from './meta/economy.js';
+import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, owns, perksOf } from './meta/shop.js';
+import { FULL, SEASON, TRACK, advance, current, daysLeft, levelOf, rewardKey } from './meta/season.js';
 import { record, remember, save } from './view/save.js';
 import { logoSvg } from './view/logo.js';
 import { drawStageMap } from './view/stageMap.js';
@@ -44,7 +47,7 @@ try {
   throw e;
 }
 
-// 画面の流れ：title（⇄ custom / settings）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ shop / season / custom / settings）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -72,7 +75,10 @@ function showModes() {
 }
 
 // 着せ替え。姿はキャラごとに保存し、そのキャラを自分で使うときに反映する
-const ownLook = (id) => cleanLook(id, save.looks[id]);
+const ownLook = (id) => {
+  const look = cleanLook(id, save.looks[id]);
+  return unlocked(id, skinOf(id, look), save.owned) ? look : { ...look, skin: 'normal' };
+};
 const lastChar = () => (CHARACTER_IDS.includes(save.lastChar) ? save.lastChar : 'pyoko');
 let looks = {};
 function dress(next) {
@@ -97,6 +103,10 @@ function showCustom(focusTab = false) {
   const fill = (box, list, slot, mark) => $(box).replaceChildren(...list.map((o) => {
     const b = el('button', { className: 'pick' }, mark(o), o.name[LANG]);
     b.dataset[slot] = o.id;
+    if (slot === 'skin' && !unlocked(id, o, save.owned)) { // シーズン報酬。届く段階を書いておく
+      b.disabled = true;
+      b.append(el('em', { textContent: T.locked(TRACK.findIndex((r) => r.skin === `${id}/${o.id}`) + 1) }));
+    }
     b.setAttribute('aria-pressed', ownLook(id)[slot] === o.id);
     b.onclick = () => {
       remember({ looks: { ...save.looks, [id]: { ...ownLook(id), [slot]: o.id } } });
@@ -132,6 +142,95 @@ function showTitle(from = '#start') {
   renderer.showHero(lastChar(), { title: true });
   fillPlate();
   show('title', $(from));
+}
+
+// ショップ：棚（スキル・あおり・エモート）→ 品物を選ぶ → 下のボタンで買う・装備する
+let shelf = 'skill';
+let goodId = null;
+function showShop(focus = 'goods') {
+  const list = SHELVES[shelf];
+  const item = itemOf(shelf, goodId) ?? list.find((o) => equipped(save, shelf, o.id)) ?? list[0];
+  goodId = item.id;
+  const pick = (id, now, kids, choose) => {
+    const b = el('button', { className: 'pick' }, ...kids);
+    b.dataset.pick = id;
+    b.setAttribute('aria-pressed', now);
+    b.onclick = choose;
+    return b;
+  };
+  $('#purse').textContent = T.balance(save.points);
+  $('#shelves').replaceChildren(...Object.keys(SHELVES).map((s) => pick(s, s === shelf, [T.shelves[s]], () => { shelf = s; goodId = null; showShop('shelves'); })));
+  $('#shelfNote').textContent = T.shelfNote[shelf](SKILL_SLOTS);
+  $('#goods').replaceChildren(...list.map((o) => {
+    const got = owns(save, shelf, o.id);
+    const state = equipped(save, shelf, o.id) ? T.inUse : got ? T.have : o.season ? T.fromSeason : T.balance(o.price);
+    const b = pick(o.id, o === item, [el('span', { textContent: o.icon, ariaHidden: 'true' }), o.name[LANG], el('em', { textContent: state })], () => { goodId = o.id; showShop(); });
+    b.classList.add('good');
+    b.classList.toggle('got', got);
+    return b;
+  }));
+  const got = owns(save, shelf, item.id);
+  const on = equipped(save, shelf, item.id);
+  const lack = item.season ? 0 : item.price - save.points;
+  $('#goodNote').textContent = item.note?.[LANG] ?? `「${item.line[LANG]}」`;
+  $('#deal').textContent = got ? (on ? (shelf === 'skill' ? T.unequip : T.inUse) : T.equip) : item.season ? T.fromSeason : lack > 0 ? T.short(lack) : T.buy(item.price);
+  $('#deal').disabled = got ? on && shelf !== 'skill' : item.season || lack > 0;
+  $('#deal').onclick = () => {
+    const bought = got ? null : buy(save, shelf, item.id);
+    if (!got && !bought) return;
+    if (bought) {
+      remember(bought);
+      SFX.coin();
+    }
+    // 買った物はそのまま使えるようにする。スキルは、枠が空いているときだけ
+    if (got || shelf !== 'skill' || save.equip.skills.length < SKILL_SLOTS) remember(equip(save, shelf, item.id));
+    renderer.cheer();
+    showShop('deal');
+  };
+  renderer.showHero(lastChar(), { emote: shelf === 'skill' ? null : item.id });
+  const to = focus === 'deal' && !$('#deal').disabled ? $('#deal') : $(`#${focus === 'shelves' ? focus : 'goods'} [aria-pressed=true]`);
+  if (state === 'shop') to.focus({ preventScroll: true });
+  else show('shop', to);
+}
+
+// シーズン：届いた報酬は自動で受け取り済み。押すと、右のキャラで見られる
+const rewardName = (r) => {
+  if (r.points) return T.balance(r.points);
+  if (r.emote) return emoteOf(r.emote).name[LANG];
+  const [id, skin] = r.skin.split('/');
+  return T.skinOf(T.names[id], skinOf(id, { skin }).name[LANG]);
+};
+function showSeason(at = null) {
+  const now = Date.now();
+  const { no, xp } = current(save, now);
+  const level = levelOf(xp);
+  const seen = at ?? Math.min(level, TRACK.length - 1);
+  $('#seasonNo').textContent = T.seasonNo(no);
+  $('#seasonLeft').textContent = T.seasonLeft(daysLeft(now));
+  $('#seasonBar').style.width = `${(xp / FULL) * 100}%`;
+  $('#seasonXp').textContent = `${T.level(level)}  ${xp >= FULL ? T.seasonDone : T.stamps(xp % SEASON.step, SEASON.step)}`;
+  $('#track').replaceChildren(...TRACK.map((r, i) => {
+    let icon;
+    if (r.skin) {
+      const [id, skin] = r.skin.split('/');
+      icon = el('i');
+      icon.style.background = skinOf(id, { skin }).swatch;
+    } else icon = el('span', { textContent: r.emote ? emoteOf(r.emote).icon : '🪙', ariaHidden: 'true' });
+    const got = i < level;
+    const b = el('button', { className: `pick good${got ? ' got' : ''}`, ariaLabel: `${T.level(i + 1)} ${rewardName(r)}${got ? ` ${T.have}` : ''}` }, icon, el('em', { textContent: got ? `✓ ${T.level(i + 1)}` : T.level(i + 1) }));
+    b.setAttribute('aria-pressed', i === seen);
+    b.onclick = () => showSeason(i);
+    return b;
+  }));
+  const r = TRACK[seen];
+  const again = seen >= level && save.owned[rewardKey(r)];
+  $('#rewardNote').textContent = `${T.level(seen + 1)}  ${rewardName(r)}${again ? ` → ${T.balance(SEASON.again)}` : ''}`;
+  const [id, skin] = r.skin?.split('/') ?? [lastChar()];
+  dress({ ...menuLooks(), ...(skin && { [id]: { ...ownLook(id), skin } }) });
+  renderer.showHero(id, { turning: Boolean(skin), emote: r.emote ?? null });
+  const to = $('#track [aria-pressed=true]');
+  if (state === 'season') to.focus({ preventScroll: true });
+  else show('season', to);
 }
 
 function showSettings() {
@@ -275,7 +374,9 @@ function go() {
     return;
   }
   if (mode === 'oni') remember({ lastCommon: { ...save.lastCommon, oni: common } });
-  world = startRound(match, common);
+  world = startRound(match, common, perksOf(save));
+  renderer.useEmotes({ taunt: save.equip.taunt, express: save.equip.express, pay: Math.round(REWARD.taunt * (gainsOf(save).taunt ?? 1)) });
+  $('.act.emote').textContent = emoteOf(save.equip.express).icon;
   renderer.reset(world);
   owed = 0;
   overFor = 0;
@@ -284,7 +385,10 @@ function go() {
 
 function showFinal() {
   const e = evaluate(match);
-  const best = record(mode, match.playerId, e);
+  // ポイントを足してから、シーズンを進める（報酬のポイントも同じ残高に入る）
+  const paid = payout(e, gainsOf(save));
+  const pass = advance({ ...save, points: save.points + paid.total }, e.stars, Date.now());
+  const best = record(mode, match.playerId, e, pass.change);
   const act = e.won > 0 || e.stars >= 2 ? 'win' : 'lose';
   renderer.showHero(match.playerId, { act, stage: STAGES[match.stageId] });
   $('#finalLine').textContent = T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId];
@@ -294,17 +398,22 @@ function showFinal() {
   $('#stats').replaceChildren(...[
     [T.wins[mode], `${e.won} / ${SPEC.rounds}`],
     ...(mode === 'oni' ? [[T.caughtN, `${e.caught} / ${SPEC.rounds * 5}`]] : []),
-    [T.fouls, e.fouls], [T.unseenFouls, e.unseenFouls], [T.penalties, e.penalties],
+    [T.fouls, e.fouls], [T.unseenFouls, e.unseenFouls], [T.penalties, e.penalties], [T.score, `${e.score}${best ? `  ${T.newBest}` : ''}`],
   ].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
-  $('#earned').replaceChildren(el('b', { textContent: T.earned(e.points) }), ` ${best ? T.newBest : ''} `, el('span', { textContent: T.total(save.points) }));
+  $('#earned').replaceChildren(el('b', { textContent: T.earned(paid.total) }), '  ', el('span', { textContent: T.total(save.points) }),
+    el('small', { textContent: Object.entries(T.pays).filter(([k]) => paid[k] > 0).map(([k, name]) => `${name} ${paid[k]}`).join(' + ') }));
+  $('#seasonUp').textContent = [pass.xp > 0 ? T.seasonUp(pass.xp) : T.seasonDone,
+    ...pass.gained.map((g) => T.reward(rewardKey(g.reward) && g.points ? T.balance(g.points) : rewardName(g.reward)))].join('　');
   $('#nextOni').textContent = mode === 'run' ? T.nextOni(T.names[match.nextOniId]) : '';
   show('final', $('#again'));
 }
 
 const back = {
-  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
+  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => { dress(menuLooks()); showTitle('#toSeason'); }, custom: () => showTitle('#dress'), settings: () => showTitle('#config'),
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
+$('#toShop').onclick = () => { unlockAudio(); goodId = null; showShop(); };
+$('#toSeason').onclick = () => { unlockAudio(); showSeason(); };
 $('#dress').onclick = () => { unlockAudio(); showCustom(); };
 $('#config').onclick = () => { unlockAudio(); showSettings(); };
 for (const b of $$('[data-mode]')) b.onclick = () => { mode = b.dataset.mode; common = null; showStages(); };
@@ -381,9 +490,9 @@ function syncControls() {
   if (!touch) return;
   const slots = slotsOf(me);
   foulButtons.forEach((b, i) => { b.hidden = i >= slots.length - 1; });
-  for (const [i, slot] of slots.entries()) {
+  for (const [i, slot] of [...slots, 'taunt'].entries()) {
     const f = foulState(world, me, slot);
-    const b = slot === 'special' ? $('.act.special') : foulButtons[i];
+    const b = slot === 'special' || slot === 'taunt' ? $(`.act.${slot}`) : foulButtons[i];
     const name = foulName(f.kind);
     if (b.textContent !== name) b.textContent = name;
     b.classList.toggle('wait', !f.ready);
@@ -397,7 +506,7 @@ function steer(i) {
   const [c, s] = [Math.cos(a), Math.sin(a)];
   const me = getPlayer(world);
   const foul = i.act?.startsWith('foul') ? me.loadout[me.role]?.[Number(i.act[4])] ?? null : i.act;
-  return { x: -i.y * c - i.x * s, y: -i.y * s + i.x * c, dash: i.dash, jump: i.jump, press: i.press, foul };
+  return { x: -i.y * c - i.x * s, y: -i.y * s + i.x * c, dash: i.dash, jump: i.jump, press: i.press, emote: i.emote, foul };
 }
 
 let overFor = 0;

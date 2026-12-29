@@ -2,15 +2,16 @@
 import { FOULS, SPEC, STRUGGLE } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
 import { concealed, covered } from '../logic/terrain.js';
-import { slotKind, canFoul } from '../logic/fouls.js';
+import { slotKind, canFoul, tauntTarget } from '../logic/fouls.js';
 import { LANG, T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
 const INK = '#2b2233';
 
-// 犯則のキー：共通犯則（左クリック・右クリック・Q）と固有（E）。[マウス併用, キーボードだけ]
+// 犯則のキー：共通犯則（左クリック・右クリック・Q）と固有（E）、あおり（F）。[マウス併用, キーボードだけ]
 export const KEYS = [['L', 'Z'], ['R', 'X'], ['Q']];
 export const SPECIAL_KEY = ['E'];
+export const TAUNT_KEY = ['F'];
 
 // ボタンの並び：共通犯則（最大3つ）と固有犯則
 export const slotsOf = (me) => [...(me.loadout[me.role] ?? []), 'special'];
@@ -114,17 +115,16 @@ export function createHud(canvas) {
     text(T.struggleHow[touch ? 'touch' : 'keys'], W / 2, y + 48, 16, '#fff');
   }
 
-  function chip(x, keys, world, me, slot) {
+  function chip(x, keys, world, me, slot, w = 172, hot = false) {
     const f = foulState(world, me, slot);
-    const w = 172;
     const y = H - 40;
     c.globalAlpha = f.ready ? 1 : 0.62;
     block(x, y, w, 30, INK);
     if (f.wait > 0) block(x, y + 26, w * (1 - f.wait), 4, '#ffe14d');
-    block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : '#d8343f');
+    block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : slot === 'taunt' ? '#7a45b0' : '#d8343f');
     if (keys.length > 1) mouse(x + 13, y + 13, keys[0]);
     else text(keys[0], x + 13, y + 14, 13, '#fff', 'center', null);
-    text(foulName(f.kind), x + 33, y + 14, 13, f.tired ? '#ff9c8f' : '#fff', 'left', null);
+    text(foulName(f.kind), x + 33, y + 14, 13, f.tired ? '#ff9c8f' : hot && f.ready ? '#ffe14d' : '#fff', 'left', null);
     c.globalAlpha = 1;
   }
 
@@ -248,7 +248,9 @@ export function createHud(canvas) {
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 58, 15, '#fff');
       if (!touch) {
         const slots = slotsOf(me);
-        slots.forEach((slot, i) => chip(W / 2 - slots.length * 89 + 3 + i * 178, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
+        const left = W / 2 - (slots.length * 178 + 106) / 2 + 3;
+        slots.forEach((slot, i) => chip(left + i * 178, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
+        chip(left + slots.length * 178, TAUNT_KEY, world, me, 'taunt', 100, tauntTarget(world, me) !== null); // 相手に届く距離なら黄色
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {

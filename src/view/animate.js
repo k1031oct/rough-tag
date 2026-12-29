@@ -1,5 +1,6 @@
 // ロジックの状態から毎フレームの姿勢を作る（骨格や収録済みの動きは使わない）。
 import { FOULS } from '../logic/config.js';
+import { EMOTE_POSES } from './emotes.js';
 import { PERSONA } from './persona.js';
 
 const { sin, cos, abs, min, max, PI, atan2, exp } = Math;
@@ -21,11 +22,12 @@ function ghost(ch, on) {
   });
 }
 
-// face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out|win|lose|emerge
+// face: 向き（ロジックの平面）, act: 犯則の種類 または stiff|stun|fall|penalty|count|out|win|lose|emerge|emote
+// emote: act が emote のときの種類（emotes.js）
 // glare: にらむ（タイトル画面）
 // idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
-export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal' }, dt) {
+export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal', emote = null }, dt) {
   ch.t += dt;
   const t = ch.t;
   if (act === 'slide2') act = 'slide';
@@ -82,6 +84,8 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     own.lose(p, { t });
   } else if (own && act === 'win') {
     own.win(p, { t });
+  } else if (act === 'emote') {
+    EMOTE_POSES[emote].pose(p, { t });
   } else if (act === 'glare') { // 悪だくみ：背中を丸めて、上目づかいでにらむ
     Object.assign(p, { lean: 0.2, headX: 0.04, headZ: sin(t * 3) * 0.05, bob: 0, roll: 0, armX: [-0.75, -0.75], armZ: -0.12 + sin(t * 9) * 0.06, squash: 0.95 + sin(t * 9) * 0.015 });
   } else if (act === 'emerge') { // 土の中から、両手を上げて飛び出す

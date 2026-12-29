@@ -1,7 +1,7 @@
 // 犯則の実行。判定（悪名・目撃）は referee.js、いつ使うかは ai.js かプレイヤーが決める。
 import { CHARACTERS } from './characters.js';
 import { FOULS, TERRAIN, TUNE } from './config.js';
-import { angleDiff, clamp, dist, norm, pathClear, resolveCollision, wallClear } from './geometry.js';
+import { angleDiff, clamp, dist, norm, pathClear, resolveCollision, sightClear, wallClear } from './geometry.js';
 import { addInfamy, witness } from './referee.js';
 
 export const getOni = (world) => world.actors.find((a) => a.role === 'oni');
@@ -29,8 +29,9 @@ function nearest(a, list, range, reach) {
   return best;
 }
 
-// slot: 'special'（キャラ固有）か、共通犯則の種類。使えないものは null
+// slot: 'special'（キャラ固有）、'taunt'（あおり。だれでもいつでも）、共通犯則の種類のどれか。使えないものは null
 export function slotKind(a, slot) {
+  if (slot === 'taunt') return slot;
   if (slot !== 'special') return a.loadout[a.role]?.includes(slot) ? slot : null;
   const kind = CHARACTERS[a.id].signature;
   return kind === 'double' && a.again > 0 ? 'slide2' : kind;
@@ -137,7 +138,18 @@ function resent(a, target) {
   if (a.grudge === target.id) a.grudge = null;
 }
 
+// あおる相手：近くにいて、こちらが見えている一番近い敵。高さは問わない（遊具の上からでもよい）
+export function tauntTarget(world, a) {
+  return nearest(a, enemiesOf(world, a).filter((o) => !intangible(o) && sightClear(world.stage, a, o)), FOULS.taunt.range, Infinity);
+}
+
 const START = {
+  taunt(world, a, foul) {
+    const target = tauntTarget(world, a);
+    if (target) a.face = toward(a, target);
+    start(a, 'taunt', foul, a.face);
+    foul.targetId = target?.id ?? null;
+  },
   punch(world, a, foul) {
     const f = FOULS.punch;
     const target = punchTarget(world, a);
@@ -296,12 +308,20 @@ export function stepMotion(world, a, push, dt) {
         world.events.push({ type: 'land', id: a.id });
       }
       break;
+    case 'taunt':
+      break;
     default:
       over ||= crashed;
   }
   // 地中の移動は見えない。出てきた瞬間だけが目撃の対象
   if (m.foul && (m.kind !== 'burrow' || over)) witness(world, a, m.foul);
   if (!over) return;
+  // あおりは、相手の近くで最後までやり切り、一度も見られなかったときだけポイントになる
+  if (m.kind === 'taunt' && m.foul.targetId && !m.foul.seen) {
+    const paid = a.stats.taunts < f.max;
+    if (paid) a.stats.taunts += 1;
+    world.events.push({ type: 'taunt', id: a.id, targetId: m.foul.targetId, paid });
+  }
   if (m.kind === 'phase' && !m.foul.seen) addInfamy(world, a, f.unseenInfamy, false);
   a.motion = bounce && a.lock?.kind !== 'penalty' ? { kind: 'sprint', foul: null, dir: bounce, left: 0.25, speed: 300 } : null;
   if (m.foul) finishFoul(world, m.foul);

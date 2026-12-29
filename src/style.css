@@ -7,7 +7,7 @@ button { border-radius: 0; font: inherit; color: inherit; border: 0; cursor: poi
 button:focus-visible { outline: 3px solid #ffe14d; outline-offset: 3px; }
 
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 14px; overflow: auto; text-align: center; background: rgba(43, 34, 51, .72); }
-[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=nogl] #nogl { display: flex; }
+[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=shop] #shop, [data-state=season] #season, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=nogl] #nogl { display: flex; }
 [hidden] { display: none !important; }
 /* 面は背景色の違いで分ける。角は落とさず、枠線は使わない（黄色の枠は、キーボードで選んでいる場所の印だけ） */
 h2 { font-size: clamp(24px, 7vmin, 48px); line-height: 1.1; font-weight: 900; }
@@ -20,7 +20,7 @@ h3 { font-size: 14px; opacity: .75; }
 .row { display: flex; flex-direction: row-reverse; gap: 12px; justify-content: center; width: 100%; }
 
 /* ホームとその下の画面：左に面を1枚置き、右の校庭にキャラを大きく見せる */
-#title, #custom, #settings, #final { background: none; padding: 0; align-items: flex-start; justify-content: flex-start; overflow: hidden; }
+#title, #custom, #settings, #shop, #season, #final { background: none; padding: 0; align-items: flex-start; justify-content: flex-start; overflow: hidden; }
 .side { width: 50%; height: 100%; padding: 18px 9% 18px 28px; overflow: auto; background: #2b2233; clip-path: polygon(0 0, 100% 0, calc(100% - 9vh) 100%, 0 100%); display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 8px; text-align: left; }
 .side .go { width: 100%; text-align: left; }
 .side h2 { font-size: clamp(20px, 3vw, 40px); white-space: nowrap; }
@@ -38,7 +38,10 @@ h3 { font-size: 14px; opacity: .75; }
 .sly #logo svg { animation: rattle .16s linear 3; }
 @keyframes rattle { 25% { transform: translate(-5px, 3px) rotate(-1deg); } 75% { transform: translate(5px, -3px) rotate(1deg); } }
 #title .catch { position: relative; font-size: clamp(14px, min(1.9vw, 4.2vh), 26px); font-weight: 800; background: #2b2233; padding: .3em .8em .35em; margin: 1.6vh 0 3vh; }
-#title nav { display: flex; flex-direction: column; gap: 8px; width: min(100%, 48vh, 340px); min-width: 210px; }
+/* 導線：「あそぶ」を1段使い、ほかは2つずつ並べる */
+#title nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(100%, max(48vh, 250px), 340px); }
+#start { grid-column: 1 / -1; }
+#title .go:not(.main) { padding: 0 14px; font-size: clamp(15px, 2.9vh, 21px); white-space: nowrap; }
 #title .go { width: 100%; text-align: left; height: clamp(44px, 9.6vh, 68px); font-size: clamp(17px, 3.8vh, 26px); }
 @media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg { animation: none; } }
 
@@ -53,6 +56,23 @@ h3 { font-size: 14px; opacity: .75; }
 .pick[aria-pressed=true] { background: #ffe14d; color: #2b2233; }
 .pick i { width: 16px; height: 16px; flex: none; }
 .pick span { font-size: 17px; line-height: 1; }
+/* ショップとシーズン：左に品物、右にキャラのお試し。黄色は選んでいる物、下の一言は状態 */
+.top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.top b { color: #ffe14d; font-size: 18px; white-space: nowrap; }
+#shelves { grid-template-columns: repeat(3, 1fr); }
+#goods { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+#track { grid-template-columns: repeat(5, 1fr); }
+.good { flex-wrap: wrap; gap: 0 6px; align-content: center; min-height: 54px; }
+.good em { flex-basis: 100%; font-style: normal; font-size: 12px; font-weight: 700; opacity: .8; text-align: center; }
+.good.got em { opacity: 1; color: #8ff0ac; }
+.good[aria-pressed=true] em { color: inherit; opacity: 1; }
+.side #goodNote, .side #rewardNote { font-size: 14px; opacity: 1; min-height: 2.9em; }
+.bar { position: relative; flex: none; height: 26px; background: #54456a; }
+.bar i { position: absolute; inset: 0 auto 0 0; background: #d8343f; }
+.bar b { position: relative; display: block; line-height: 26px; padding: 0 10px; font-size: 14px; }
+.go:disabled { opacity: .5; cursor: default; filter: none; }
+.pick:disabled { opacity: .5; cursor: default; }
+.pick em { font-style: normal; font-size: 11px; }
 .rules { list-style: none; padding: 0; font-size: 12px; line-height: 1.6; }
 .keys table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .keys th { text-align: left; font-weight: 700; padding: 3px 10px 3px 0; }
@@ -82,8 +102,9 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 #final .side p { opacity: 1; }
 #final .side #stars { font-size: clamp(38px, 12vmin, 76px); }
 #final dl { width: 100%; margin: 2px 0 6px; }
-#final .row { gap: 8px; }
-#final .side .go { flex: 1; width: auto; min-width: 0; text-align: center; padding: 0 8px; }
+#final .row, #shop .row { gap: 8px; }
+#shop .row .go.main { flex: 2; }
+#final .side .go, #shop .row .go { flex: 1; width: auto; min-width: 0; text-align: center; padding: 0 8px; }
 #final .side #earned { font-size: 14px; }
 #finalLine { position: absolute; right: 5%; top: max(6vh, 14px); max-width: 38%; background: #fff; color: #2b2233; font-weight: 800; font-size: clamp(14px, 3.6vh, 22px); padding: 10px 18px; }
 .stage canvas { width: 100%; height: auto; aspect-ratio: 912 / 444; display: block; }
@@ -136,6 +157,8 @@ div.foul:hover { background: #fff6e4; }
 #stars { font-size: clamp(44px, 14vmin, 84px); line-height: 1; letter-spacing: .08em; color: #5d526b; }
 #stars .on { color: #ffe14d; }
 #earned b { font-size: 22px; color: #ffe14d; }
+#earned small { display: block; font-size: 12px; opacity: .85; }
+#final .side #seasonUp { font-size: 13px; color: #8ff0ac; }
 #game.blind { filter: blur(7px) brightness(.9) sepia(.4); }
 dl { width: min(320px, 86vw); font-size: 17px; margin: 4px 0 10px; }
 dl div { display: flex; justify-content: space-between; padding: 5px 10px; }
@@ -156,6 +179,8 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .act.foul1 { right: 86px; bottom: 88px; }
 .act.foul2 { right: 10px; bottom: 102px; }
 .act.special { right: 178px; bottom: 12px; background-color: rgba(47, 111, 176, .88); }
+.act.taunt { right: 162px; bottom: 88px; background-color: rgba(122, 69, 176, .88); }
+.act.emote { right: 18px; bottom: 178px; width: 52px; height: 52px; font-size: 22px; background-color: rgba(43, 34, 51, .7); }
 .act.wait { opacity: .4; background-image: linear-gradient(rgba(20, 14, 26, .75) var(--wait, 0%), transparent 0); }
 @media (max-width: 700px) {
   #fouls { grid-template-columns: 1fr; gap: 6px; }
@@ -168,6 +193,10 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .side p { font-size: 11px; }
   .picks { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
   #settings .pick { min-height: 32px; }
+  .good { min-height: 42px; }
+  .good em { font-size: 11px; }
+  .side #goodNote, .side #rewardNote { font-size: 12px; }
+  #final .side #seasonUp { font-size: 12px; }
   .rules { font-size: 11px; line-height: 1.45; }
   .keys table { font-size: 11px; }
   .keys th, .keys td { padding: 1px 8px 1px 0; }

@@ -262,12 +262,12 @@ test('あがき：何度成功しても星とポイントは変わらず、ほ�
     if (sand) succeed(w, { kind: 'sand', by: me.id, hit: false, seen: false, done: true, credited: false }, foe);
     const { fouls, unseenFouls, penalties } = me.stats;
     const round = { outcome: 'escaped', caught: 0, runners: 5, survived: 90, timeLeft: 0, fouls, unseenFouls, penalties };
-    const { stars, points, value } = evaluate({ mode: 'run', results: [round, round, round] });
-    return { stars, points, value };
+    const { stars, score, value } = evaluate({ mode: 'run', results: [round, round, round] });
+    return { stars, score, value };
   };
   assert.deepEqual(play(true, false), play(false, false));
   assert.deepEqual(play(true, true), play(false, true));
-  assert.ok(play(true, true).points > play(true, false).points);
+  assert.ok(play(true, true).score > play(true, false).score);
 });
 
 test('あがき：AIも同じ仕組みで振りほどく・捕まる。おにモードでも働く', () => {
