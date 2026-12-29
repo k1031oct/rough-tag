@@ -6,6 +6,7 @@ import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logi
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
 import { FLIP, PAD, PLAY, beside, createPad } from './view/gamepad.js';
+import { START, badgeOf, lastUsed, menuHints } from './view/hints.js';
 import { device, foulState, keysOf, slotsOf } from './view/hud.js';
 import { SFX, sceneSong, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
@@ -65,9 +66,10 @@ function show(next, focus) {
   pad.settle();
   sceneSong(next);
   const screen = $(`#${next}`);
-  if (!screen) return;
+  if (!screen) { showHints(); return; }
   for (const box of [screen, ...screen.querySelectorAll('.list')]) box.scrollTop = 0;
   (focus ?? screen.querySelector('button:not(:disabled)'))?.focus({ preventScroll: true });
+  showHints();
 }
 
 function showModes() {
@@ -110,7 +112,7 @@ const windowOf = (page) => {
 };
 // いま開いている画面の窓に、キャラを大きく立たせる。開いた後に呼ぶ（窓の大きさは、表示してから決まる）
 const stand = (id, hero = {}) => renderer.showHero(id, { ...hero, window: windowOf(state) });
-addEventListener('resize', () => { const at = windowOf(state); if (at) renderer.reframe(at); });
+addEventListener('resize', () => { const at = windowOf(state); if (at) renderer.reframe(at); showHints(); });
 
 // 一覧の中のボタン。黄色（aria-pressed）は選んでいる物
 function choice(className, on, kids, choose) {
@@ -147,6 +149,7 @@ function openPage(page, focus, id, hero) {
   if (state !== page) show(page, focus());
   else focus()?.focus();
   if (page === 'shop') focus()?.scrollIntoView({ block: 'nearest' }); // 長い棚の途中の品を、ほかのページから開いたとき
+  showHints();
   stand(id, { ...hero, place: PLACE_OF[page] });
 }
 
@@ -361,7 +364,7 @@ function showSettings() {
     url.searchParams.set('lang', lang);
     location.replace(url);
   });
-  const guide = (id) => { for (const e of ['guideKeys', 'guidePad', 'guideRules']) $(`#${e}`).hidden = e !== id; };
+  const guide = (id) => { for (const e of ['guideKeys', 'guidePad', 'guideRules']) $(`#${e}`).hidden = e !== id; showHints(); };
   const first = device() === 'pad' ? 'guidePad' : 'guideKeys';
   guide(first);
   fill('#guides', [['guideKeys', T.controls], ['guidePad', T.gamepad], ['guideRules', T.rules]], first, guide);
@@ -618,7 +621,28 @@ function setPad(on) {
   document.body.classList.toggle('pad', on);
   if (state === 'ready') fillHints();
 }
-for (const type of ['keydown', 'pointerdown']) addEventListener(type, () => setPad(false), true);
+// 操作の案内（画面の端）。最後に使った物の言い方で、いまの画面でできることだけを出す
+let used = START;
+function using(by, code) {
+  const now = lastUsed(used, by, state === 'play', code);
+  if (now.menu === used.menu && now.play === used.play) return;
+  used = now;
+  showHints();
+}
+function showHints() {
+  document.body.dataset.play = used.play;
+  for (const b of $$('#touch [data-act]')) b.dataset.key = badgeOf(used.play, b.dataset.act);
+  const shown = $$(`#${state} button:not(:disabled)`).filter((b) => b.offsetParent);
+  $('#hints').replaceChildren(...(state === 'play' ? [] : menuHints(used.menu, {
+    move: shown.length > 1,
+    back: state === 'pause' ? 'resume' : state === 'ready' && match.results.length ? 'quit' : state in back && 'back',
+    page: state in PAGES,
+    part: state in PARTS && { shop: 'shelf', season: 'level', custom: 'group', settings: 'guide' }[state],
+    scroll: $$(`#${state} :is(.side, .list)`).some((box) => box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible'),
+  })).map(([keys, what]) => el('span', {}, ...keys.map((k) => el('kbd', { textContent: T.hintKeys[k] ?? k })), T.hints[what])));
+}
+addEventListener('keydown', (e) => { setPad(false); using('keys', e.code); }, true);
+addEventListener('pointerdown', (e) => { setPad(false); using(e.pointerType === 'mouse' ? 'mouse' : 'touch'); }, true);
 // 画面の中の分類を隣へ移す。分類のない画面では何も起きない
 const PARTS = {
   shop(by) { // 棚。移った先の品物をすぐ選べるよう、一覧の中を選んでおく
@@ -645,7 +669,7 @@ function flip([what, by]) {
 }
 function readPad(dt) {
   const p = pad.poll(dt, document.hasFocus());
-  if (p.used) setPad(true);
+  if (p.used) { setPad(true); using('pad'); }
   const { hits } = p;
   if (state === 'play') {
     // 使っている最中に切れたら（電池切れなど）、ウィンドウを離れたときと同じく一時停止する
@@ -748,6 +772,7 @@ function frame(now) {
   document.body.classList.toggle('sly', state === 'title' && renderer.sly);
   requestAnimationFrame(frame);
 }
+if (touch) used = lastUsed(used, 'touch');
 dress(menuLooks());
 showTitle();
 checkOrientation();
