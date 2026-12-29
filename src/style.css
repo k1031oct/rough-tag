@@ -20,7 +20,7 @@ h3 { font-size: 14px; opacity: .75; }
 .row { display: flex; flex-direction: row-reverse; gap: 12px; justify-content: center; width: 100%; }
 
 /* ホームとその下の画面：左に面を1枚置き、右の校庭にキャラを大きく見せる */
-#title, #custom, #settings, #shop, #season, #final { background: none; padding: 0; align-items: flex-start; justify-content: flex-start; overflow: hidden; }
+#title, .page, #settings, #final { background: none; padding: 0; align-items: flex-start; justify-content: flex-start; overflow: hidden; }
 .side { width: 50%; height: 100%; padding: 18px 9% 18px 28px; overflow: auto; background: #2b2233; clip-path: polygon(0 0, 100% 0, calc(100% - 9vh) 100%, 0 100%); display: flex; flex-direction: column; align-items: stretch; justify-content: safe center; gap: 8px; text-align: left; }
 .side .go { width: 100%; text-align: left; }
 .side h2 { font-size: clamp(20px, 3vw, 40px); white-space: nowrap; }
@@ -45,34 +45,72 @@ h3 { font-size: 14px; opacity: .75; }
 #title .go { width: 100%; text-align: left; height: clamp(44px, 9.6vh, 68px); font-size: clamp(17px, 3.8vh, 26px); }
 @media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg { animation: none; } }
 
-#who { position: absolute; right: 0; bottom: 10px; width: 50%; display: flex; justify-content: center; gap: 4px; }
-.who { width: 52px; height: 52px; padding: 0; background: #2b2233; }
-.who .face { width: 100%; height: 100%; display: block; }
-.who:hover { background: #54456a; }
-.who[aria-pressed=true] { background: #ffe14d; }
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 4px; width: 100%; }
 .pick { background: #54456a; padding: 4px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
 .pick:hover { background: #67567f; }
 .pick[aria-pressed=true] { background: #ffe14d; color: #2b2233; }
 .pick i { width: 16px; height: 16px; flex: none; }
 .pick span { font-size: 17px; line-height: 1; }
-/* ショップとシーズン：左に品物、右にキャラのお試し。黄色は選んでいる物、下の一言は状態 */
+/* ショップ・シーズン・カスタマイズ：共通の骨組み。上に導線、左に一覧、右上の窓に3Dのキャラ、右下に説明とボタン
+   黄色は選んでいる物と今いるページ、緑は手に入れた物 */
+.sheet { width: 100%; height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1.55fr) minmax(0, 1fr); text-align: left; }
+.sheet header { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding: 10px 20px; background: #1d1624; }
+.sheet header .go { width: 150px; height: 48px; padding: 0 8px; font-size: 17px; white-space: nowrap; }
+.sheet header .go:first-child { margin-right: 20px; }
+.go[aria-current], .go[aria-current]:hover { background: #ffe14d; color: #2b2233; }
+.purse { margin-left: auto; color: #ffe14d; font-size: 22px; white-space: nowrap; }
+.list { grid-row: 2 / 4; overflow: auto; padding: 18px 20px; background: #2b2233; display: flex; flex-direction: column; gap: 10px; }
+.list > * { flex: none; }
+.list > p { font-size: 14px; opacity: .85; }
+.list h2 { font-size: 30px; }
+.look { pointer-events: none; }
+.detail { background: #3a2f45; padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 6px; }
+.detail p { font-size: 15px; line-height: 1.4; min-height: 1.4em; }
+.detail .note { min-height: 2.8em; white-space: pre-line; }
+.detail .news { color: #ffe14d; font-weight: 700; }
+.detail .go { width: 100%; }
 .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.top b { color: #ffe14d; font-size: 18px; white-space: nowrap; }
+.what { font-size: 24px; line-height: 1.2; }
+.state { font-style: normal; font-weight: 700; white-space: nowrap; }
+.state.got { color: #8ff0ac; }
+.pick em { font-style: normal; font-size: 13px; }
 #shelves { grid-template-columns: repeat(3, 1fr); }
-#goods { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
-#track { grid-template-columns: repeat(5, 1fr); }
-.good { flex-wrap: wrap; gap: 0 6px; align-content: center; min-height: 54px; }
-.good em { flex-basis: 100%; font-style: normal; font-size: 12px; font-weight: 700; opacity: .8; text-align: center; }
-.good.got em { opacity: 1; color: #8ff0ac; }
-.good[aria-pressed=true] em { color: inherit; opacity: 1; }
-.side #goodNote, .side #rewardNote { font-size: 14px; opacity: 1; min-height: 2.9em; }
-.bar { position: relative; flex: none; height: 26px; background: #54456a; }
-.bar i { position: absolute; inset: 0 auto 0 0; background: #d8343f; }
-.bar b { position: relative; display: block; line-height: 26px; padding: 0 10px; font-size: 14px; }
+.shelf { flex-direction: column; gap: 0; min-height: 62px; }
+.shelf b { font-size: 18px; }
+#goods { display: flex; flex-direction: column; gap: 8px; }
+.shelfful { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.good { display: grid; grid-template-columns: 44px 1fr auto; justify-content: stretch; gap: 1px 10px; min-height: 76px; padding: 8px 14px; text-align: left; }
+.good span { grid-row: 1 / 3; font-size: 30px; text-align: center; }
+.good b { font-size: 16px; align-self: end; }
+.good em { grid-area: 1 / 3; align-self: end; }
+.good small { grid-column: 2 / 4; align-self: start; font-size: 12px; line-height: 1.35; opacity: .85; }
+.good:not([aria-pressed=true]):is([data-status=on], [data-status=have]) em, .step:not([aria-pressed=true])[data-status=have] em { color: #8ff0ac; }
+.good[data-status=on] em::before { content: '✓ '; }
+#facts { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#facts div { display: block; padding: 8px 14px; background: #1d1624; }
+#facts dt { font-size: 13px; opacity: .8; }
+#facts dd { font-size: 22px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+#facts small { font-size: 13px; opacity: .8; }
+#track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 0; }
+.step { flex-direction: column; justify-content: flex-start; gap: 2px; padding: 8px 4px 20px; position: relative; min-width: 0; }
+#track { --pic: min(16vh, 9vw); }
+.step .face, .step span { height: var(--pic); }
+.step .face { width: var(--pic); }
+.step span { font-size: calc(var(--pic) / 2); line-height: var(--pic); }
+.step small { font-size: 13px; line-height: 1.2; min-height: 1.2em; }
+.step[data-status=later] :is(.face, span) { opacity: .5; }
+.step .bar { position: absolute; inset: auto 0 0; width: auto; height: 12px; background: #1d1624; }
+.step .bar i { display: block; height: 100%; background: #d8343f; }
+#who { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.who { flex-direction: column; gap: 0; min-width: 0; }
+.who .face { width: 74px; height: 74px; }
+.looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.looks .pick { flex-direction: column; gap: 2px; min-height: 76px; min-width: 0; padding: 0 4px 6px; justify-content: flex-end; font-size: 14px; position: relative; }
+.looks .pick i { width: calc(100% + 8px); height: auto; margin: 0 -4px; flex: 1; min-height: 22px; }
+.looks .pick span { font-size: 28px; line-height: 1.2; }
+.looks .pick[aria-pressed=true] i { margin-top: 0; }
+.looks em { font-size: 12px; }
 .go:disabled { opacity: .5; cursor: default; filter: none; }
-.pick:disabled { opacity: .5; cursor: default; }
-.pick em { font-style: normal; font-size: 11px; }
 .rules { list-style: none; padding: 0; font-size: 12px; line-height: 1.6; }
 .keys table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .keys th { text-align: left; font-weight: 700; padding: 3px 10px 3px 0; }
@@ -102,9 +140,8 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 #final .side p { opacity: 1; }
 #final .side #stars { font-size: clamp(38px, 12vmin, 76px); }
 #final dl { width: 100%; margin: 2px 0 6px; }
-#final .row, #shop .row { gap: 8px; }
-#shop .row .go.main { flex: 2; }
-#final .side .go, #shop .row .go { flex: 1; width: auto; min-width: 0; text-align: center; padding: 0 8px; }
+#final .row { gap: 8px; }
+#final .side .go { flex: 1; width: auto; min-width: 0; text-align: center; padding: 0 8px; }
 #final .side #earned { font-size: 14px; }
 #finalLine { position: absolute; right: 5%; top: max(6vh, 14px); max-width: 38%; background: #fff; color: #2b2233; font-weight: 800; font-size: clamp(14px, 3.6vh, 22px); padding: 10px 18px; }
 .stage canvas { width: 100%; height: auto; aspect-ratio: 912 / 444; display: block; }
@@ -186,6 +223,22 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   #fouls { grid-template-columns: 1fr; gap: 6px; }
   .foul { padding: 6px 10px; }
 }
+@media (max-height: 620px) {
+  .list { padding-top: 10px; padding-bottom: 10px; gap: 6px; }
+  .list h2 { font-size: 22px; }
+  .list > p { font-size: 12px; }
+  .shelf { min-height: 50px; }
+  #goods { gap: 5px; }
+  .good { min-height: 60px; padding: 4px 12px; }
+  .good small { font-size: 11px; }
+  #facts div { padding: 4px 12px; }
+  #facts dd { font-size: 18px; }
+  #track { --pic: 12vh; }
+  .step { padding: 5px 2px 14px; }
+  .step .bar { height: 9px; }
+  .who .face { width: 52px; height: 52px; }
+  .looks .pick { min-height: 60px; }
+}
 @media (max-height: 460px) {
   .screen { gap: 6px; padding: 8px; }
   .side { gap: 4px; padding-top: 8px; padding-bottom: 8px; }
@@ -193,9 +246,6 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .side p { font-size: 11px; }
   .picks { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
   #settings .pick { min-height: 32px; }
-  .good { min-height: 42px; }
-  .good em { font-size: 11px; }
-  .side #goodNote, .side #rewardNote { font-size: 12px; }
   #final .side #seasonUp { font-size: 12px; }
   .rules { font-size: 11px; line-height: 1.45; }
   .keys table { font-size: 11px; }
@@ -219,6 +269,43 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .card.stage b { font-size: 18px; margin-top: 5px; }
   .card.stage span { font-size: 12px; }
   #stages .card { padding-bottom: 7px; }
+  .page { padding: 0; }
+  .sheet header { padding: 4px 10px; gap: 5px; }
+  .sheet header .go { width: 104px; height: 40px; font-size: 13px; padding: 0 4px; }
+  .sheet header .go:first-child { margin-right: 10px; }
+  .purse { font-size: 16px; }
+  .list { padding: 8px 10px; gap: 5px; }
+  .list h2 { font-size: 18px; }
+  .list h3, .list > p { font-size: 11px; }
+  .detail { padding: 8px 12px 10px; gap: 2px; }
+  .detail p { font-size: 12px; }
+  .detail .note { font-size: 11px; }
+  .what { font-size: 16px; }
+  .state { font-size: 12px; }
+  .pick em { font-size: 11px; }
+  #shelves { grid-template-columns: repeat(3, 1fr); }
+  .shelf { min-height: 44px; }
+  .shelf b { font-size: 14px; }
+  #goods { gap: 4px; }
+  .good { grid-template-columns: 26px 1fr; min-height: 44px; padding: 3px 8px; gap: 0 6px; }
+  .good span { font-size: 20px; }
+  .good b { font-size: 13px; }
+  .good em { grid-area: 2 / 2; align-self: start; }
+  .good small { display: none; }
+  #facts div { padding: 3px 8px; }
+  #facts dt, #facts small { font-size: 10px; }
+  #facts dd { font-size: 14px; }
+  #track { gap: 5px 0; }
+  .step { padding: 3px 2px 10px; gap: 0; }
+  #track { --pic: 44px; }
+  .step small { display: none; }
+  .step .bar { height: 7px; }
+  .who .face { width: 40px; height: 40px; }
+  .looks { gap: 4px; }
+  .looks .pick { min-height: 44px; font-size: 11px; padding-bottom: 3px; }
+  .looks .pick i { min-height: 12px; }
+  .looks .pick span { font-size: 18px; }
+  .looks em { font-size: 10px; }
   #title nav { gap: 5px; }
   #title .catch { margin: 1vh 0 2vh; }
   #plate { padding: 6px 32px 7px 14px; border-left-width: 7px; gap: 0; }

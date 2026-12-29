@@ -30,11 +30,19 @@ export const FULL = TRACK.length * SEASON.step;
 export const seasonAt = (now) => Math.max(1, Math.floor((now - SEASON.start) / DAY / SEASON.days) + 1);
 export const daysLeft = (now) => Math.max(1, Math.ceil((SEASON.start + seasonAt(now) * SEASON.days * DAY - now) / DAY));
 export const levelOf = (xp) => Math.min(TRACK.length, Math.floor(xp / SEASON.step));
+export const endOf = (now) => SEASON.start + seasonAt(now) * SEASON.days * DAY;
 export const xpFor = (stars) => SEASON.perMatch + stars * SEASON.perStar;
 export const rewardKey = (r) => (r.skin ? `skin/${r.skin}` : r.emote ? `emote/${r.emote}` : null);
 
 // いまのシーズンの進み具合。シーズンが変わっていたら0から（手に入れた報酬はなくならない）
 export const current = (state, now) => (state.season?.no === seasonAt(now) ? state.season : { no: seasonAt(now), xp: 0 });
+
+// 次の報酬まで。left: 残りのシール / plays: そこまでのプレイ回数 [少なくて, 多くて]。全部そろっていれば null
+export function ahead(xp) {
+  if (xp >= FULL) return null;
+  const left = SEASON.step - (xp % SEASON.step);
+  return { left, plays: [Math.ceil(left / xpFor(3)), Math.ceil(left / xpFor(1))] };
+}
 
 // 1プレイ分を進める。gained: 今回届いた報酬 [{ level, reward, points }]（points は実際に入ったポイント）
 export function advance(state, stars, now) {

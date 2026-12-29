@@ -43,38 +43,60 @@
   </button>
 </section>
 
-<section id="custom" class="screen">
-  <div class="side">
-    <h2 id="dressWho"></h2>
-    <h3 data-t="skin"></h3>
-    <div id="skins" class="picks"></div>
-    <h3 data-t="accessory"></h3>
-    <div id="accessories" class="picks"></div>
-    <p data-t="dressNote"></p>
-    <button class="go main back" data-t="done"></button>
-  </div>
-  <div id="who"></div>
-</section>
-
-<section id="shop" class="screen">
-  <div class="side">
-    <div class="top"><h2 data-t="shop"></h2><b id="purse"></b></div>
-    <div id="shelves" class="picks"></div>
-    <p id="shelfNote"></p>
-    <div id="goods" class="picks"></div>
-    <p id="goodNote"></p>
-    <div class="row"><button id="deal" class="go main"></button><button class="go back" data-t="back"></button></div>
+<section id="shop" class="screen page">
+  <div class="sheet">
+    <header></header>
+    <div class="list">
+      <div id="shelves" class="picks"></div>
+      <p id="shelfNote"></p>
+      <div id="goods"></div>
+    </div>
+    <div class="look"></div>
+    <div class="detail">
+      <div class="top"><b class="what"></b><em class="state"></em></div>
+      <p class="note"></p>
+      <p class="news"></p>
+      <button class="go main deal"></button>
+    </div>
   </div>
 </section>
 
-<section id="season" class="screen">
-  <div class="side">
-    <div class="top"><h2 id="seasonNo"></h2><b id="seasonLeft"></b></div>
-    <p data-t="seasonNote"></p>
-    <div class="bar"><i id="seasonBar"></i><b id="seasonXp"></b></div>
-    <div id="track" class="picks"></div>
-    <p id="rewardNote"></p>
-    <button class="go main back" data-t="done"></button>
+<section id="season" class="screen page">
+  <div class="sheet">
+    <header></header>
+    <div class="list">
+      <h2 id="seasonNo"></h2>
+      <dl id="facts"></dl>
+      <div id="track"></div>
+      <p data-t="seasonNote"></p>
+    </div>
+    <div class="look"></div>
+    <div class="detail">
+      <div class="top"><b class="what"></b><em class="state"></em></div>
+      <p class="note"></p>
+      <p class="news"></p>
+      <button class="go main deal"></button>
+    </div>
+  </div>
+</section>
+
+<section id="custom" class="screen page">
+  <div class="sheet">
+    <header></header>
+    <div class="list">
+      <div id="who"></div>
+      <h3 data-t="skin"></h3>
+      <div id="skins" class="looks"></div>
+      <h3 data-t="accessory"></h3>
+      <div id="accessories" class="looks"></div>
+    </div>
+    <div class="look"></div>
+    <div class="detail">
+      <div class="top"><b class="what"></b><em class="state"></em></div>
+      <p class="note"></p>
+      <p class="news"></p>
+      <button class="go main deal"></button>
+    </div>
   </div>
 </section>
 
