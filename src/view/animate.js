@@ -42,8 +42,9 @@ function ghost(ch, on) {
 // glare: にらむ（タイトル画面）
 // idle: ホーム画面の待機（息づかいを大きくし、体と腕を揺らす）
 // strain: 重さに耐えている度合い / sway: よろけの大きさ（act が haul のとき）
+// pace: 足の回転の速さ（速く走らせるときに上げる）
 // punch: グローブの伸び（1→0）, reach: グローブの届く距離, wobble: ふらつき中か, mood: 表情
-export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal', emote = null, strain = 0, sway = 0 }, dt) {
+export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0, reach = 62, oni = false, wobble = false, idle = false, mood = 'normal', emote = null, pace = 1, strain = 0, sway = 0 }, dt) {
   ch.t += dt;
   const t = ch.t;
   if (act === 'slide2') act = 'slide';
@@ -55,7 +56,7 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
   ch.yaw = QUICK.has(act) ? turn(ch.yaw, yaw, 40, dt) : turn(ch.yaw, yaw, 13, dt);
   ch.speed = ease(ch.speed, moving ? (dashing ? 1.5 : 1) : 0, 12, dt);
   const own = PERSONA[ch.id]; // ホー先生にはない
-  ch.stride += dt * (10.5 + ch.speed * 5.5) * min(1, ch.speed + 0.001) * (own?.rate ?? 1);
+  ch.stride += dt * (10.5 + ch.speed * 5.5) * min(1, ch.speed + 0.001) * (own?.rate ?? 1) * pace;
   const s = ch.speed;
   const swing = sin(ch.stride);
   const j = limbs(ch);

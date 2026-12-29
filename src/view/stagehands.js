@@ -22,7 +22,7 @@ export const PIECES = {
   final: { L: ['.list'], R: ['.detail'] },
 };
 export const isShift = (from, to) => from !== to && from in PIECES && to in PIECES;
-export const heading = (from, to) => sign(ORDER.indexOf(to) - ORDER.indexOf(from)) || 1;
+export const heading = (from, to) => (from === 'final' && to === 'ready' ? 1 : sign(ORDER.indexOf(to) - ORDER.indexOf(from)) || 1); // 「もう一度」は先へ進む
 
 // だれが何を運ぶか。主役は舞台に残り、ほかの5体とホー先生が、場面ごとに持ち場を替わる。F: 背景の書き割りを押す係
 export const CREW = { L: 2, R: 1, B: 2, F: 1 };

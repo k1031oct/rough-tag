@@ -65,7 +65,7 @@ export function createCamera(bounds) {
   }
 
   // メニュー：低い位置から、(x, z) のキャラの全身を窓いっぱいに収める
-  // box: 画面の中の窓 { x, y, w, h }（0〜1） / lift: 台の高さ
+  // box: 画面の中の窓 { x, y, w, h }（0〜1） / lift: 台の高さ。返すのは、キャラが画面の外に出きる位置（x からのずれ）
   function home(x, z, box = RIGHT, lift = 0) {
     const fov = 27;
     lens(fov);
@@ -76,6 +76,8 @@ export function createCamera(bounds) {
     camera.position.set(cx, cy + distance * 0.13, z + distance);
     camera.lookAt(cx, cy, z);
     camera.updateMatrixWorld();
+    const half = (tall * camera.aspect) / 2 + BODY.w / 2;
+    return { left: cx - half - x, right: cx + half - x };
   }
   // タイトル画面：全員を画面の右寄りに収め、ゆっくり左右へ流れながら奥行きを見せる
   // push: 寄る強さ 0〜1 / shake: 揺れ 0〜1 / drift: 流れる位置 -1〜1
