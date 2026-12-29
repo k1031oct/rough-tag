@@ -1,13 +1,36 @@
-// 効果音はすべてその場で合成する（音声素材ファイルなし）。
+// 効果音とBGMの出口。どちらもその場で合成する（音声素材ファイルなし）。
+import { createPlayer, songFor } from './music.js';
 import { save } from './save.js';
 
 const LEVELS = [0, 0.3, 0.6, 1]; // 音量：なし・小・中・大
 let ctx = null;
 
+let player = null;
+let song = songFor('title');
+
+// 押された時に呼ぶ。ブラウザは、最初に押されるまで音を出させない
 export function unlockAudio() {
   const Ctx = window.AudioContext ?? window.webkitAudioContext;
-  if (!ctx && Ctx) ctx = new Ctx();
-  if (ctx?.state === 'suspended') ctx.resume();
+  if (!ctx && Ctx) {
+    ctx = new Ctx();
+    player = createPlayer(ctx);
+    setInterval(playSong, 100);
+    document.addEventListener('visibilitychange', playSong);
+  }
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+
+// 画面が変わるたびに呼ぶ。曲は画面で決まる
+export function sceneSong(state) {
+  song = songFor(state);
+  playSong();
+}
+
+// 音量「なし」の間と、ページが隠れている間は鳴らさない
+function playSong() {
+  if (ctx?.state !== 'running') return;
+  const level = LEVELS[save.volume];
+  player.update(level && !document.hidden ? song : null, level);
 }
 
 function tone(type, from, to, dur, vol = 0.12, delay = 0) {

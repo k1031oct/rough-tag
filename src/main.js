@@ -6,7 +6,7 @@ import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logi
 import { createRenderer } from './view/renderer.js';
 import { createInput } from './view/input.js';
 import { KEYS, SPECIAL_KEY, foulState, slotsOf } from './view/hud.js';
-import { SFX, unlockAudio } from './view/audio.js';
+import { SFX, sceneSong, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { createSlow } from './view/jelly.js';
 import { requestAdBreak } from './view/platform.js';
@@ -60,6 +60,7 @@ function show(next, focus) {
   state = next;
   document.body.dataset.state = next;
   input.enable(next === 'play');
+  sceneSong(next);
   const screen = $(`#${next}`);
   if (!screen) return;
   for (const box of [screen, ...screen.querySelectorAll('.list')]) box.scrollTop = 0;
@@ -590,6 +591,8 @@ addEventListener('keydown', (e) => {
   else if (state === 'pause') show('play');
   else if (e.code === 'Escape') back[state]?.();
 });
+// 曲は、どこを押しても（キーでも）最初の操作から始める
+for (const type of ['pointerup', 'keydown']) addEventListener(type, unlockAudio, true);
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
 
