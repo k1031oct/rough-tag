@@ -119,3 +119,14 @@ test('ロゴ：日英の題名の文字がすべてそろい、座標は有限',
   globalThis.location = old;
   assert.match(cut([10, 0, 0, 50, 0, 50, 50]), /^M[-\d. ]+Z$/);
 });
+
+test('終了の確認：「おわる」を選んだときだけ終わり、最初に選んであるのは「もどる」', () => {
+  const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');
+  const box = read('index.html').split('<section id="sure"')[1].split('</section>')[0];
+  assert.match(box, /role="alertdialog"/);
+  assert.deepEqual([...box.matchAll(/<button id="(\w+)"/g)].map((m) => m[1]), ['stay', 'reallyLeave'], '「もどる」が先');
+  const main = read('main.js');
+  assert.match(main, /\$\('#leave'\)\.onclick = \(\) => \{[^\n]*show\('sure', \$\('#stay'\)\)/);
+  assert.equal(main.split('quitApp(').length - 1, 1, '終わらせる場所は1つだけ');
+  assert.match(main, /\$\('#reallyLeave'\)\.onclick = \(\) => \{\s*quitApp\(/);
+});

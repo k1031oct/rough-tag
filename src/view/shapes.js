@@ -31,6 +31,8 @@ export function tinted(map, build, soft = 0) {
   }
 }
 
+const dye = (color) => new THREE.Color(tint?.[color] ?? color).lerp(MILK, milk);
+
 // 箱：面ごとに、真正面から模様を当てる（薄い板でも模様が伸びない）
 function planarUv(g) {
   const { position: p, normal: n, uv } = g.attributes;
@@ -53,7 +55,7 @@ export function part(geometry, color, at = [0, 0, 0], rot = [0, 0, 0], scale = [
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rot[0] * D, rot[1] * D, rot[2] * D)),
     new THREE.Vector3(...scale),
   ));
-  const c = new THREE.Color(tint?.[color] ?? color).lerp(MILK, milk);
+  const c = dye(color);
   const n = g.attributes.position.count;
   const colors = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
@@ -148,6 +150,72 @@ export function tufts(parts, density, comb = [0, -1, 0], keep = () => true) {
   }
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3], ['grow', G, 3], ['blade', F, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  return g;
+}
+
+// 針：玉の表面に、先細りの針を1本ずつ植える。根元は細く締まり、少し上が一番太く、先は丸くすぼまる。
+// 太さ・長さ・向き・しなりを1本ごとに散らし、色は根元の暗がりから先端へ変える
+// [rx, ry, rz], at: 植える玉 / n: 玉の全面に並べるとした本数 / grow(向き): 長さ（0なら植えない） / comb: 流れる向きと強さ
+// colors: 胴の色（1本ごとに、このどれかになる） / tip: 先端の色。長い針だけに付き、短い針は胴の色のまま先が明るむ
+// [根元からの割合, 太さ, 胴の明るさ, 先端の色の濃さ]
+const QUILL = [[-0.06, 0.72, 0.26, 0], [0.18, 1, 0.55, 0], [0.5, 0.92, 0.86, 0.02], [0.76, 0.7, 1.12, 0.16], [0.83, 0.6, 1.3, 1], [0.94, 0.36, 1.35, 1], [0.985, 0.17, 1.4, 1]];
+const SIDES = 7;
+export function quills([rx, ry, rz], at, n, grow, { colors, tip, thick = 1.6, comb = [0, 0, 0], wild = 0.2, sag = 0.16 }) {
+  const [P, N, C, U, I] = [[], [], [], [], []];
+  const [d, dir, u, v, o, q, c] = [...Array.from({ length: 6 }, () => new THREE.Vector3()), new THREE.Color()];
+  const [flow, down] = [new THREE.Vector3(...comb), new THREE.Vector3(0, -1, 0)];
+  const [body, end] = [colors.map(dye), dye(tip)];
+  const rnd = (i, k) => { const r = Math.sin(i * 127.1 + k * 311.7 + n) * 43758.5; return r - Math.floor(r); };
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (2 * (i + 0.5)) / n + ((rnd(i, 1) - 0.5) * 1.5) / n;
+    const a = i * 2.39996 + (rnd(i, 2) - 0.5) * (2.4 / Math.sqrt(n)); // 均等な並びを少し崩し、渦の筋を見せない
+    const w = Math.sqrt(Math.max(0, 1 - y * y));
+    d.set(Math.cos(a) * w, y, Math.sin(a) * w);
+    const long = grow(d) * (0.78 + rnd(i, 3) * 0.36);
+    if (!(long > 0)) continue;
+    o.set(at[0] + d.x * rx, at[1] + d.y * ry, at[2] + d.z * rz);
+    dir.set(d.x / rx, d.y / ry, d.z / rz).normalize().add(flow);
+    dir.x += (rnd(i, 4) - 0.5) * 2 * wild;
+    dir.y += (rnd(i, 5) - 0.5) * 2 * wild;
+    dir.z += (rnd(i, 6) - 0.5) * 2 * wild;
+    dir.normalize();
+    u.crossVectors(dir, Math.abs(dir.y) > 0.9 ? q.set(1, 0, 0) : down).normalize();
+    v.crossVectors(dir, u);
+    const fat = thick * (0.8 + rnd(i, 7) * 0.42) * Math.min(1, 0.6 + long / 24);
+    const hang = sag * (0.4 + rnd(i, 8) * 1.2) * long;
+    const [hue, light] = [body[Math.floor(rnd(i, 9) * body.length)], 0.88 + rnd(i, 10) * 0.24];
+    const dipped = rnd(i, 11) < 0.72 ? 1 : 0; // 残りは短い下生えで、先を染めない
+    const reach = dipped ? long : long * 0.74;
+    const j = P.length / 3;
+    const put = (t, r, tone, dip, nx, ny, nz) => {
+      P.push(...['x', 'y', 'z'].map((k) => o[k] + dir[k] * reach * t + q[k] * r + down[k] * hang * t * t));
+      N.push(nx, ny, nz);
+      c.copy(hue).multiplyScalar(tone * light).lerp(end, dip * dipped);
+      C.push(c.r, c.g, c.b);
+      U.push(0, t);
+    };
+    for (const [t, r, tone, dip] of QUILL) {
+      for (let k = 0; k < SIDES; k++) {
+        const b = (k / SIDES) * Math.PI * 2;
+        q.copy(u).multiplyScalar(Math.cos(b)).addScaledVector(v, Math.sin(b));
+        const lean = t > 0.6 ? 0.22 + (t - 0.6) ** 2 * 6 : 0; // すぼまる先ほど、面が先を向く
+        put(t, r * fat, tone, dip, ...o.clone().copy(q).addScaledVector(dir, lean).normalize().toArray());
+      }
+    }
+    q.set(0, 0, 0);
+    put(1, 0, 1.4, 1, dir.x, dir.y, dir.z);
+    for (let r = 0; r < QUILL.length - 1; r++) {
+      for (let k = 0; k < SIDES; k++) {
+        const [e, f, g, h] = [[r, k], [r, k + 1], [r + 1, k], [r + 1, k + 1]].map(([m, s]) => j + m * SIDES + (s % SIDES));
+        I.push(e, f, g, f, h, g);
+      }
+    }
+    const last = j + (QUILL.length - 1) * SIDES;
+    for (let k = 0; k < SIDES; k++) I.push(last + k, last + ((k + 1) % SIDES), last + SIDES);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  g.setIndex(I);
   return g;
 }
 

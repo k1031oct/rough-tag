@@ -65,7 +65,7 @@ try {
 
 const scenes = createScenes(renderer.shoot);
 
-// 画面の流れ：title（⇄ shop / season / custom（互いにも行き来できる）/ settings / bye）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
+// 画面の流れ：title（⇄ shop / season / custom（互いにも行き来できる）/ settings / sure（終了の確認）→ bye）→ mode → stage → char → ready ⇄ play（⇄ pause）→ final
 let state = 'title';
 let mode = 'run';
 let match = null;
@@ -92,6 +92,7 @@ function show(next, focus) {
   input.enable(next === 'play');
   pad.settle();
   sceneSong(next);
+  freeze();
   const screen = $(`#${next}`);
   if (!screen) { showHints(); return; }
   for (const box of [screen, ...screen.querySelectorAll('.leaf')]) box.scrollTop = 0;
@@ -623,14 +624,15 @@ function showFinal() {
 }
 
 const back = {
-  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => showTitle('#toSeason'), custom: () => showTitle('#dress'), settings: () => showTitle('#config'), bye: () => showTitle('#leave'),
+  mode: () => showTitle(), stage: showModes, char: showStages, ready: () => (match.results.length ? showModes() : (dress(menuLooks()), showChars())), final: showModes, shop: () => showTitle('#toShop'), season: () => showTitle('#toSeason'), custom: () => showTitle('#dress'), settings: () => showTitle('#config'), sure: () => show('title', $('#leave')), bye: () => showTitle('#leave'),
 };
 $('#start').onclick = () => { unlockAudio(); showModes(); };
 $('#toShop').onclick = () => { unlockAudio(); PAGES.shop(); };
 $('#toSeason').onclick = () => { unlockAudio(); PAGES.season(); };
 $('#dress').onclick = () => { unlockAudio(); PAGES.custom(); };
 $('#config').onclick = () => { unlockAudio(); showSettings(); };
-$('#leave').onclick = () => {
+$('#leave').onclick = () => { unlockAudio(); show('sure', $('#stay')); }; // いきなり終わらず、確かめる。最初に選んであるのは「もどる」
+$('#reallyLeave').onclick = () => {
   quitApp(() => {
     renderer.showHero(lastChar(), { title: true, calm: true });
     show('bye');
@@ -678,6 +680,7 @@ function moveFocus([dx, dy]) {
 }
 addEventListener('keydown', (e) => {
   if (portrait.matches) return;
+  if (state === 'sure' && e.repeat && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); return; } // 押しっぱなしの Enter で、確認に答えさせない
   shift.hurry();
   if (state !== 'play' && ARROWS[e.code]) {
     e.preventDefault();
@@ -792,13 +795,17 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 const portrait = matchMedia('(orientation: portrait)');
 $('#rotateMsg').textContent = touch ? T.rotate : T.widen;
 let focusBefore = null;
+// いま触れない物：縦向きの間はすべて。終了を確かめている間は、後ろに見えているタイトルも
+function freeze() {
+  for (const e of $$('body > :not(#rotate, script)')) e.inert = portrait.matches || (state === 'sure' && e.id === 'title');
+}
 function checkOrientation() {
   const tall = portrait.matches;
   if (tall) {
     if (state === 'play') show('pause');
     focusBefore = document.activeElement;
   }
-  for (const e of $$('body > :not(#rotate, script)')) e.inert = tall;
+  freeze();
   if (!tall) focusBefore?.focus({ preventScroll: true });
 }
 portrait.addEventListener('change', checkOrientation);

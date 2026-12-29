@@ -12,7 +12,7 @@ button { box-shadow: var(--ring, 0 0 transparent); }
 button:focus-visible, .pad button:focus { --ring: 0 0 0 3px #2b2233; outline: 3px solid #ffd21a; outline-offset: 3px; } /* マウスの後にコントローラーへ持ち替えても、選択位置が見える */
 
 .screen { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 14px; overflow: auto; text-align: center; background: rgba(43, 34, 51, .72); }
-[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=shop] #shop, [data-state=season] #season, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=bye] #bye, [data-state=nogl] #nogl { display: flex; }
+[data-state=title] #title, [data-state=custom] #custom, [data-state=settings] #settings, [data-state=shop] #shop, [data-state=season] #season, [data-state=mode] #mode, [data-state=stage] #stage, [data-state=char] #char, [data-state=ready] #ready, [data-state=pause] #pause, [data-state=final] #final, [data-state=sure] :is(#title, #sure), [data-state=bye] #bye, [data-state=nogl] #nogl { display: flex; }
 [hidden] { display: none !important; }
 /* 面は、学校で見かける紙で分ける。角は落とさず、枠線は使わない（黄色の枠は、キーボードで選んでいる場所の印だけ）。
    --paper: 紙の色 / --cell: 紙の上に貼った小さな札 / --deep: 紙の濃いところ（見出しの帯など） / --grain: 紙の繊維（画像ファイルは使わず、SVGの模様で作る） */
@@ -349,6 +349,14 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 @keyframes dangle { from { transform: perspective(600px) rotateX(-70deg); opacity: 0; } 40% { transform: perspective(600px) rotateX(22deg); opacity: 1; } 68% { transform: perspective(600px) rotateX(-9deg); } 86% { transform: perspective(600px) rotateX(4deg); } to { transform: perspective(600px); } }
 #pause h2 { padding: 8px 40px 12px; font-size: clamp(34px, 11vmin, 84px); }
 #pause .go { width: 340px; height: 72px; font-size: 26px; font-weight: 900; }
+/* 終了の確認：タイトルの上に下りてくる、切り取り線つきのおたより */
+#sure { background: rgba(43, 34, 51, .55); }
+.letter { position: relative; width: min(560px, 90vw); rotate: -1.5deg; padding: 34px 34px 24px; background: repeating-linear-gradient(transparent 0 27px, rgba(70, 120, 190, .13) 27px 28px), var(--grain) var(--paper); color: var(--ink); box-shadow: var(--lift); }
+.letter h2 { font-size: clamp(26px, 7.4vmin, 50px); }
+.letter p { margin-top: 8px; font-size: clamp(14px, 3.2vmin, 18px); font-weight: 700; }
+.letter .cutoff { display: flex; gap: 18px; margin-top: 20px; padding-top: 24px; border-top: 3px dashed rgba(43, 34, 51, .45); }
+.letter .go { flex: 1; width: auto; height: 62px; font-size: 22px; font-weight: 900; }
+.letter .go:not(.main) { background-color: var(--cell); }
 /* 終了画面：一時停止と同じ形 */
 #bye { background: rgba(43, 34, 51, .6); }
 #bye > * { rotate: -2deg; }
@@ -389,7 +397,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .page .tabs .pick { min-height: 54px; background-color: var(--deep); }
 .page .tabs .pick[aria-pressed=true] { min-height: 62px; background-color: var(--mark); }
 /* 留め具 */
-:where(.center .list:not(.hail, .modes), .center .detail, #title .catch, #title #start, #title #dress, #title #plate, .modes .card:enabled, #pause .go, #bye h2)::before { content: ''; position: absolute; z-index: 1; top: -10px; left: 50%; width: 76px; height: 21px; margin-left: -38px; rotate: -3deg; background: var(--tape), rgba(244, 214, 132, .82); pointer-events: none; }
+:where(.center .list:not(.hail, .modes), .center .detail, #title .catch, #title #start, #title #dress, #title #plate, .modes .card:enabled, #pause .go, #bye h2, .letter)::before { content: ''; position: absolute; z-index: 1; top: -10px; left: 50%; width: 76px; height: 21px; margin-left: -38px; rotate: -3deg; background: var(--tape), rgba(244, 214, 132, .82); pointer-events: none; }
 .detail, .modes .card, #pause .go, #bye h2 { position: relative; }
 /* 売店：しま模様の縁のお品書きと、値札 */
 #shop .list { background: repeating-linear-gradient(90deg, #d3303b 0 17px, #fff 17px 34px) 0 100% / 100% 9px no-repeat, var(--grain) var(--paper); padding-bottom: 26px; }
@@ -560,6 +568,9 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   #custom .looks { grid-template-columns: repeat(2, 1fr); }
   #custom .looks .pick { min-height: 44px; }
   #pause .go { height: 56px; }
+  .letter { padding: 22px 26px 16px; }
+  .letter .cutoff { margin-top: 12px; padding-top: 16px; }
+  .letter .go { height: 52px; }
   .page { padding: 0; }
   .sheet header { padding: 4px 10px; gap: 5px; }
   .sheet header .go { width: 104px; height: 40px; font-size: 13px; padding: 0 4px; }
@@ -653,8 +664,8 @@ body { --foot: 26px; }
 .photo::after { background: linear-gradient(104deg, rgba(43, 20, 50, .4), transparent 34%, rgba(255, 255, 255, .42) 52%, transparent 66%, rgba(43, 20, 50, .3)); }
 .photo { box-shadow: 0 0 0 2.6vmin #fffdf6, 0 3vmin 5vmin 2.6vmin rgba(43, 20, 50, .5); }
 /* 一時停止：札が上から下りてきて、少し揺れて止まる */
-#pause > * { animation: hang .3s cubic-bezier(.3, .9, .4, 1) backwards; transform-origin: 50% -60vh; }
-#pause > :nth-child(2) { animation-delay: .03s; }
-#pause > :nth-child(3) { animation-delay: .06s; }
+:is(#pause, #sure, #bye) > * { animation: hang .3s cubic-bezier(.3, .9, .4, 1) backwards; transform-origin: 50% -60vh; }
+:is(#pause, #bye) > :nth-child(2) { animation-delay: .03s; }
+:is(#pause, #bye) > :nth-child(3) { animation-delay: .06s; }
 @keyframes hang { from { transform: translateY(-105vh) rotate(3deg); } 62% { transform: translateY(6px) rotate(-1.2deg); } 82% { transform: translateY(-2px) rotate(.5deg); } }
-@media (prefers-reduced-motion: reduce) { #pause > * { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #pause > *, #sure > *, #bye > * { animation: none; } }

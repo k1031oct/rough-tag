@@ -92,6 +92,8 @@ export const matte = (extra = {}) => {
   return finish(rough(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, map, ...extra }), map, 0.6));
 };
 export const gloss = (extra = {}) => finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.2, ...extra }));
+// 針。爪のような、やわらかいつや（gloss より鈍く、光の筋が細く残る）
+export const horn = () => finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.46 }));
 // 地面。map: ステージ全体の絵 / kind: 近くで見える細かい模様
 export const soil = (kind, extra = {}) => {
   const detail = detailTexture(kind);

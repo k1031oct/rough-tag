@@ -76,3 +76,32 @@ test('毛の房：毛のある4体だけに植え、最高画質でだけ見せ�
   assert.match(chars, /foot\(\), null, null\)/, '足先には植えない');
   assert.match(chars, /\{ keep: clear \}/, '口元には植えない');
 });
+
+test('ハリキの針：1本ごとに太さ・長さが違い、根元が暗く、先は細くすぼまる。顔には生えない', async () => {
+  const { quills } = await import('../src/view/shapes.js');
+  const g = quills([10, 10, 10], [0, 0, 0], 200, (n) => (n.z > 0 ? 0 : 12), { colors: ['#6b452c'], tip: '#ffa24d' });
+  const { position: p, normal: n, color: c } = g.attributes;
+  for (const a of [p, n, c]) assert.ok(a.array.every(Number.isFinite));
+  const per = 7 * 7 + 1; // 7角形の輪が7つと、先の1点
+  assert.equal(p.count % per, 0);
+  const count = p.count / per;
+  assert.ok(count > 85 && count < 115, `${count}本`);
+  const V = (a, i) => new THREE.Vector3().fromBufferAttribute(a, i);
+  const width = (j, ring) => { const mid = new THREE.Vector3(); for (let k = 0; k < 7; k++) mid.add(V(p, j + ring * 7 + k)); return V(p, j + ring * 7).distanceTo(mid.divideScalar(7)); };
+  const light = (i) => c.getX(i) + c.getY(i) + c.getZ(i);
+  const [fat, long] = [[], []];
+  for (let j = 0; j < p.count; j += per) {
+    fat.push(width(j, 1));
+    long.push(V(p, j).distanceTo(V(p, j + per - 1)));
+    assert.ok(width(j, 6) < width(j, 1) * 0.3, '先が細い');
+    assert.ok(light(j) < light(j + per - 1) * 0.5, '根元が暗い');
+  }
+  assert.ok(Math.max(...fat) > Math.min(...fat) * 1.3 && Math.max(...long) > Math.min(...long) * 1.4, 'ばらつき');
+  // 面はすべて外向き（裏返ると、針に穴があいて見える）
+  for (let t = 0; t < g.index.count; t += 3) {
+    const ids = [0, 1, 2].map((k) => g.index.getX(t + k));
+    const [a, b, d] = ids.map((i) => V(p, i));
+    const face = b.sub(a).cross(d.sub(a));
+    if (face.length() > 1e-6) assert.ok(face.normalize().dot(ids.reduce((s, i) => s.add(V(n, i)), new THREE.Vector3())) > 0, `面 ${t / 3}`);
+  }
+});

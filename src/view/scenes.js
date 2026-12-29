@@ -14,7 +14,7 @@ const DEEP = 3; // 重ねて動かす枚数の上限。連打したら、先に�
 const RANK = { title: 0, settings: 1, bye: 1, shop: 1, season: 2, custom: 3, mode: 4, stage: 5, char: 6, ready: 7, final: 8 };
 // どの切り替えに、どの動きを使うか。way: 指定の向き（L1／R1 で端から反対の端へ回るとき）。なければ null
 export function transitionOf(from, to, way = 0) {
-  if (from === to || to === 'pause') return null; // 一時停止は、札が下りてくる（style.css）
+  if (from === to || to === 'pause' || from === 'sure' || to === 'sure') return null; // 一時停止と終了の確認は、札が下りてくる（style.css）
   if (to === 'play') return { kind: from === 'pause' ? 'raise' : 'tear' };
   if (from === 'play' || from === 'pause') return { kind: 'photo' };
   if (!(from in RANK && to in RANK)) return null;

@@ -1,8 +1,8 @@
 // キャラクターを基本形状で組み立てる。原点は足元、正面は +Z、1単位 = ロジックの1px。
 // coat は模様の付いた体表、gloss はつやのある部品（鼻・小物）。目と口は表情の画像を貼る。
 import * as THREE from 'three';
-import { coat, fuzz, gloss } from './materials.js';
-import { ball, box, cone, dome, merge, pill, ring, shade, starGeometry, tinted, tube, tufts } from './shapes.js';
+import { coat, fuzz, gloss, horn } from './materials.js';
+import { ball, box, cone, dome, merge, pill, quills, ring, shade, starGeometry, tinted, tube, tufts } from './shapes.js';
 import { accessoryParts, skinOf } from './cosmetics.js';
 import { FACE, MOODS, faceTexture, mouthTexture } from './textures.js';
 
@@ -69,9 +69,10 @@ const LOOKS = {
     body: '#f3dfb6', belly: '#fff3d6', paw: '#e2b885', foot: '#cf9d68',
     head: {
       coat: () => [ball('#f8e8c6', [7.4, 6, 8], [0, -4, 13.5])],
-      gloss: () => [ball(INK, [3.2, 2.8, 2.8], [0, -2.4, 21.6]), ...plaster(), ...spines([0, 1, -3], 16.6, 13, 34, (n) => n.z < 0.38 - Math.max(0, n.y) * 0.25 && n.y > -0.55)],
+      gloss: () => [ball(INK, [3.2, 2.8, 2.8], [0, -2.4, 21.6]), ...plaster()],
+      quills: () => mane(),
     },
-    torso: { gloss: () => spines([0, 0, -2], 11.6, 10, 18, (n) => n.z < 0.02) },
+    torso: { quills: () => saddle() },
     ears: { at: [13, 9.5, 7], coat: () => [ball('#e2b885', [4.4, 4.6, 2.6], [0, 0, 0])], spread: 0.4 },
   },
   puko: {
@@ -127,27 +128,26 @@ const LOOKS = {
 
 const TIP = '#ffa24d'; // 長い針の先の色
 const plaster = () => [box('#ffe9c4', [9, 3.2, 1.2], [9, -4.6, 15.4], [0, 32, 24], 0.6), box('#ffe9c4', [3.2, 9, 1.2], [9, -4.6, 15.4], [0, 32, 24], 0.6)]; // 頬のばんそうこう
-// 中心 c・半径 r の球の表面に、外向きの針を均等に並べる
-function spines(c, r, length, count, keep) {
-  const out = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  const n = new THREE.Vector3();
-  const e = new THREE.Euler();
-  for (let i = 0; i < count * 2; i++) {
-    const y = 1 - (i + 0.5) / count;
-    const a = i * 2.39996;
-    const q = Math.sqrt(Math.max(0, 1 - y * y));
-    n.set(Math.cos(a) * q, y, Math.sin(a) * q);
-    if (!keep(n)) continue;
-    const dir = n.clone().add(new THREE.Vector3(0, 0, -0.35)).normalize(); // 後ろへ流す
-    e.setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir));
-    const deg = [e.x, e.y, e.z].map((v) => (v * 180) / Math.PI);
-    const at = [c[0] + n.x * r, c[1] + n.y * r, c[2] + n.z * r].map((v, k) => v + dir.getComponent(k) * length * 0.32);
-    out.push(pill(i % 3 ? '#6b452c' : '#8c6040', 3.7, length, at, deg, undefined, [4, 9])); // 先の丸い、痛くなさそうな針
-    if (length > 9) out.push(ball(TIP, [3, 3, 3], at.map((v, k) => v + dir.getComponent(k) * (length * 0.5 + 1.8)), undefined, 8));
-  }
-  return out;
+// ハリキの針。どれも、すき間から体のクリーム色が見えないよう、針の下にこげ茶の地肌を敷く
+const PELT = ['#6b452c', '#6b452c', '#8c6040'];
+const pelt = (r, at) => shade(ball('#6b452c', r, at, undefined, 26), () => 0.42);
+const rise = (v, a, b) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+// 頭：生え際は短く寝かせ、てっぺんから後ろへ長くする。耳の後ろまでで止め、顔には生やさない
+function mane() {
+  const [size, at] = [[17.9, 16.3, 15.4], [0, 0.6, -1.8]];
+  const long = (n) => {
+    const edge = 0.3 - Math.max(0, n.y) * 0.16 - n.z; // 生え際からの奥行き
+    return edge < 0 || n.y < -0.62 || (n.y < -0.3 && n.z > -0.2) ? 0 : 9 + 8 * rise(edge, 0, 0.5);
+  };
+  return [pelt(size, at), quills(size, at, 440, long, { colors: PELT, tip: TIP, comb: [0, -0.05, -0.72], wild: 0.17 })];
 }
+// 背中：頭の針の下から、お尻へ向けて寝かせる
+function saddle() {
+  const [size, at] = [[12.9, 13.4, 11.6], [0, 0.4, -1.9]];
+  return [pelt(size, at), quills(size, at, 230, (n) => (n.z > -0.12 || n.y < -0.72 ? 0 : 6 + 5 * rise(-n.z, 0.12, 0.6)), { colors: PELT, tip: TIP, thick: 1.5, comb: [0, -0.35, -0.2], wild: 0.16 })];
+}
+// ハリ玉ロール：全身を包む、まんまるの針の玉
+const burr = () => [pelt([23, 23, 23], [0, 0, 0]), quills([22.6, 22.6, 22.6], [0, 0, 0], 330, () => 17, { colors: PELT, tip: TIP, thick: 2.1, wild: 0.16, sag: 0 })];
 
 // 体つき。大きくつぶれた頭が、小さな体にのっている。部品は等身大で組み、頭と体ごとつぶす
 const HEAD_Y = 31;
@@ -187,10 +187,10 @@ function build(id, s, extra, furry) {
   const shine = gloss();
   const hairs = furry && fuzz({ base: s.base, mark: s.mark });
   const fringe = []; // 毛の房。画質を下げたら隠す
-  const joint = (parent, at, coated, shiny, hair = {}) => {
+  const joint = (parent, at, coated, shiny, hair = {}, spiny = null) => {
     const g = new THREE.Group();
     g.position.set(...at);
-    for (const [parts, material] of [[coated, skin], [shiny, shine]]) {
+    for (const [parts, material] of [[coated, skin], [shiny, shine], [spiny, spiny && horn()]]) {
       if (!parts?.length) continue;
       const m = new THREE.Mesh(merge(parts), material);
       m.castShadow = m.receiveShadow = true;
@@ -209,10 +209,10 @@ function build(id, s, extra, furry) {
   // 頭の下になる首まわりと、あごの下は、あらかじめ暗く塗っておく
   const neck = (list) => list?.map((g) => shade(g, (x, y) => 1 - 0.34 * Math.min(1, Math.max(0, (y - 2) / 9))));
   const chin = (list) => list.map((g) => shade(g, (x, y) => 1 - 0.24 * Math.min(1, Math.max(0, (-7 - y) / 9))));
-  const torso = joint(body, [0, 13, 0], neck([ball(s.body, [13.5, 14, 12.5], [0, 0, 0], undefined, 30), ball(s.belly, [9.6, 11, 9], [0, -1, 4.6]), ...(s.torso?.coat?.() ?? [])]), s.torso?.gloss?.());
+  const torso = joint(body, [0, 13, 0], neck([ball(s.body, [13.5, 14, 12.5], [0, 0, 0], undefined, 30), ball(s.belly, [9.6, 11, 9], [0, -1, 4.6]), ...(s.torso?.coat?.() ?? [])]), s.torso?.gloss?.(), {}, s.torso?.quills?.());
   // 口のまわり（鼻先の玉と、そのすぐ外側）には毛を植えない
   const clear = (...p) => !s.muzzle || Math.hypot(...p.map((v, i) => (v - s.muzzle[1][i]) / (s.muzzle[0][i] * 1.3))) > 1;
-  const head = joint(body, [0, HEAD_Y, 0], chin([ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])]), s.head?.gloss?.(), { keep: clear });
+  const head = joint(body, [0, HEAD_Y, 0], chin([ball(s.body, [18, 16.4, 16.4], [0, 0, 0], undefined, 36), ...(s.head?.coat?.() ?? [])]), s.head?.gloss?.(), { keep: clear }, s.head?.quills?.());
   torso.scale.set(...SQUASH.torso);
   head.scale.set(...SQUASH.head);
   const worn = extra.length ? joint(head, [0, 0, 0], null, extra) : null; // アクセサリー。落としている間は隠す
@@ -223,7 +223,7 @@ function build(id, s, extra, furry) {
     ? joint(body, [k * 14.5, 21, 0], s.wing.coat())
     : joint(body, [k * 12, 19, 2], arm(), s.hand?.gloss())));
   for (const g of [...legs, ...arms]) g.scale.setScalar(SQUASH.limb);
-  const urchin = s.urchin && joint(pose, [0, 27, 0], null, spines([0, 0, 0], 23, 19, 46, () => true));
+  const urchin = s.urchin && joint(pose, [0, 27, 0], null, null, null, burr());
   if (urchin) urchin.visible = false;
   const ears = s.ears ? [1, -1].map((k) => joint(head, [k * s.ears.at[0], s.ears.at[1], s.ears.at[2]], s.ears.coat(k), s.ears.gloss?.(k), { comb: furry?.ears })) : [];
   const tail = s.tail && joint(body, [s.tail.at[0], s.tail.at[1] * 0.72, s.tail.at[2]], s.tail.coat?.(), s.tail.gloss?.(), furry?.tail === null ? null : { comb: furry?.tail });
