@@ -10,7 +10,7 @@ import { device, foulState, keysOf, slotsOf } from './view/hud.js';
 import { SFX, sceneSong, unlockAudio } from './view/audio.js';
 import { PERSONA } from './view/persona.js';
 import { createSlow } from './view/jelly.js';
-import { quitApp, requestAdBreak } from './view/platform.js';
+import { canFullscreen, isFullscreen, isFullscreenKey, quitApp, requestAdBreak, toggleFullscreen } from './view/platform.js';
 import { ACCESSORIES, SKINS, accessoryOf, cleanLook, randomLook, skinOf, unlocked } from './view/cosmetics.js';
 import { REWARD, payout } from './meta/economy.js';
 import { SHELVES, SKILL_SLOTS, buy, emoteOf, equip, equipped, gainsOf, itemOf, offer, perksOf } from './meta/shop.js';
@@ -667,6 +667,17 @@ function readPad(dt) {
 }
 // 曲は、どこを押しても（キーでも）最初の操作から始める
 for (const type of ['pointerup', 'keydown']) addEventListener(type, unlockAudio, true);
+// 全画面の切り替え：せっていのボタンと、F11・Alt+Enter（どの画面でも、遊んでいる最中でも）
+$('#full').onclick = toggleFullscreen;
+addEventListener('keydown', (e) => {
+  if (!isFullscreenKey(e) || !canFullscreen()) return; // 使えないときの F11 は、ブラウザに任せる
+  e.preventDefault();
+  e.stopPropagation(); // Enter を「決定」や「次へ」として扱わせない
+  if (!e.repeat) toggleFullscreen();
+}, true);
+const syncFull = () => $('#full').setAttribute('aria-pressed', isFullscreen());
+document.addEventListener('fullscreenchange', syncFull);
+syncFull();
 addEventListener('blur', () => { if (state === 'play') show('pause'); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') show('pause'); });
 
