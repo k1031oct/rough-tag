@@ -79,7 +79,7 @@ export function stepSeize(world, press, dt) {
     }
     g.age += dt;
     g.left -= dt * (target.brain ? 1 : S.playerPace);
-    if (target.isPlayer && press) g.left -= S.mash;
+    if (target.isPlayer && press) g.left -= S.mash * target.perks.mash;
     witness(world, a, g.foul); // 掴んでいる間は、ずっと見つかるおそれがある
     if (a.lock) continue; // 退場ペナルティ。次のステップで手が離れる
     if (g.left <= 0) { // 振りほどかれた

@@ -113,7 +113,8 @@ export const EMOTE_TIME = 1.8; // あおり以外のエモートの長さ。動�
 
 // 装備したスキルで変わる倍率。何も付けていなければすべて1（プレイヤーだけに効く。中身は src/meta/shop.js）
 // regen: スタミナ回復 / dash: ダッシュの消費 / zone: あがきの当たりの幅 / decay: 悪名の減る速さ
-export const NO_PERKS = { regen: 1, dash: 1, zone: 1, decay: 1 };
+// hop: ジャンプの消費 / mash: 掴まれたときの連打の効き / rise: 転んでから起き上がる速さ / mire: 足場で遅くなる度合い（0.5なら、遅くなる分が半分）
+export const NO_PERKS = { regen: 1, dash: 1, zone: 1, decay: 1, hop: 1, mash: 1, rise: 1, mire: 1 };
 
 // 高さの動きとギミック（仮の値）。z は足元の高さ
 export const TERRAIN = {
@@ -136,6 +137,8 @@ export const TERRAIN = {
   jetPeriod: 8, jetTime: 2.6, jetHop: 330, // 噴水。この間隔ごとに、終わりの jetTime 秒だけ上がる
   pondSpeed: 0.55, pondFall: 0.8, // 池。突き飛ばされて落ちると、起き上がりが遅れる
   sandSpeed: 0.8, sandReach: 1.35, sandBlind: 1.5, // 砂場での足の速さと、砂かけの射程・時間の倍率
+  streamSpeed: 0.85, streamFlow: 70, // 流れるプールでの足の速さと、流される速さ
+  gustPeriod: 7, gustTime: 2.4, gustFlow: 190, // 突風。この間隔ごとに、終わりの gustTime 秒だけ吹く
   springHop: 370, springSpeed: 270, springTime: 0.5, // 踏切板
   hideTime: 4, // 茂みに隠れて鬼をまける時間。過ぎると葉が揺れて居場所がばれる
 };
@@ -147,6 +150,7 @@ export const TRICKS = {
   chute: 8, // 滑り台で鬼を引き離す
   spring: 8, // 踏切板（跳び箱）で鬼を引き離す
   fling: 8, // 回る遊具・噴水にわざと弾かれて、鬼を引き離す
+  drift: 8, // 流れるプール・突風に乗って、鬼を引き離す
   toss: 12, // 殴る・投げるで、相手をギミックに突っ込ませる（見られたら0）
   sandbox: 6, // 砂場から砂かけを当てる（見られたら0）
   wax: 8, // 滑る床・水たまりで伸ばしたスライディングを当てる（見られたら0）

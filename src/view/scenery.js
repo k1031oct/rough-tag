@@ -111,6 +111,38 @@ const GROUND = {
       for (let k = 0; k < 5; k++) c.fillRect(x + Math.cos(k * 1.257) * 1.6, y + Math.sin(k * 1.257) * 1.6, 1.4, 1.4);
     }
   },
+  // 屋上の床：継ぎ目のある防水の床に、雨のしみ
+  rooftop(c, b, rng, stage) {
+    c.fillStyle = '#c3cbca';
+    c.fillRect(0, 0, b.w, b.h);
+    blotch(c, b, rng, 100, ['240,244,240', '120,134,140']);
+    speck(c, b, rng, 9000, ['rgba(255,255,255,0.4)', 'rgba(80,92,100,0.25)']);
+    c.fillStyle = 'rgba(88,102,112,0.35)';
+    for (let x = 114; x < b.w; x += 114) c.fillRect(x, 0, 2, b.h);
+    for (let y = 111; y < b.h; y += 111) c.fillRect(0, y, b.w, 2);
+    c.strokeStyle = 'rgba(255,255,255,0.7)'; // ボール遊びの枠
+    c.lineWidth = 4;
+    c.strokeRect(26, 26, b.w - 52, b.h - 52);
+    trail(c, b, stage, 'rgba(90,110,120,0.2)', 'rgba(60,85,80,0.5)');
+  },
+  // プールサイド：明るいタイルに、ぬれた足あと
+  pool(c, b, rng, stage) {
+    c.fillStyle = '#cfc4ae'; // 目地
+    c.fillRect(0, 0, b.w, b.h);
+    for (let y = 0; y < b.h; y += 18.5) for (let x = 0; x < b.w; x += 19) {
+      c.fillStyle = `hsl(${38 + rng() * 6}, ${46 + rng() * 10}%, ${84 + rng() * 6}%)`;
+      c.fillRect(x, y, 18.2, 17.7);
+    }
+    blotch(c, b, rng, 60, ['255,250,236', '170,190,196']);
+    for (const z of stage.zones.filter((q) => q.kind === 'stream')) { // 水路のまわりの、ぬれた色と青い帯
+      c.fillStyle = 'rgba(110,160,176,0.35)';
+      c.fillRect(z.x - b.x - 20, z.y - b.y - 20, z.w + 40, z.h + 40);
+      c.strokeStyle = '#5fb4d4';
+      c.lineWidth = 5;
+      c.strokeRect(z.x - b.x - 12, z.y - b.y - 12, z.w + 24, z.h + 24);
+    }
+    trail(c, b, stage, 'rgba(130,160,166,0.22)', 'rgba(70,105,100,0.5)');
+  },
   // 板張りの床に、競技の線
   gym(c, b, rng, stage) {
     for (let y = 0, row = 0; y < b.h; y += 11, row++) {
@@ -210,6 +242,19 @@ const BACKDROP = {
     for (const k of [-1, 1]) for (const d of [-1, 1]) p.push(tube('#4f9be6', 2, 2, 62, [sx + k * 42, 29, z + 48 + d * 10], [d * 19, 0, 0], undefined, 8));
     p.push(tube('#4f9be6', 2, 2, 88, [sx, 58, z + 48], [0, 0, 90], undefined, 8));
     for (const k of [-1, 1]) { p.push(box('#f6bd41', [17, 2.6, 8], [sx + k * 20, 15, z + 48], undefined, 1)); for (const q of [-1, 1]) p.push(tube('#9aa3b5', 0.6, 0.6, 43, [sx + k * 20 + q * 7, 36, z + 48], undefined, undefined, 5)); }
+  },
+  // プールの奥は、体育館の大屋根と、機械室、並んだビーチパラソル
+  pool(p, cx, t, shiny, leaf) {
+    const z = t - 118;
+    p.push(box('#f7ecd6', [430, 118, 80], [cx - 90, 59, z - 40], undefined, 3), box('#5b9fb5', [434, 26, 83], [cx - 90, 13, z - 40]), tube('#4f8fa8', 62, 62, 440, [cx - 90, 100, z - 40], [0, 0, 90], [1, 1, 1], 36));
+    for (let i = -4; i <= 4; i++) { p.push(box('#fffaf0', [38, 32, 3], [cx - 90 + i * 46, 78, z + 0.6], undefined, 0.8)); shiny.push(box(i % 3 ? '#7db4d6' : '#9fd0e6', [33, 27, 2], [cx - 90 + i * 46, 78, z + 1.8])); }
+    p.push(box('#efe0c2', [150, 84, 70], [cx + 250, 42, z - 34], undefined, 2), box('#d9584a', [160, 8, 80], [cx + 250, 87, z - 34], undefined, 2), box('#6f7f99', [44, 54, 3], [cx + 222, 27, z + 2], undefined, 1));
+    for (const [x, r] of [[cx + 282, 13], [cx + 306, 9]]) p.push(tube('#8fc4de', r, r, 40, [x, 20, z + 16], undefined, undefined, 20));
+    ['#ef5b50', '#ffd04a', '#4f9be6', '#5fc48a', '#ff9db0'].forEach((c, i) => {
+      const x = cx - 380 + i * 190;
+      p.push(tube('#fffaf0', 1.6, 1.6, 62, [x, 31, t - 44], undefined, undefined, 8), cone(c, 34, 17, [x, 66, t - 44], undefined, undefined, 10), box('#fffaf0', [38, 4, 14], [x + 30, 12, t - 40], [0, 8, 0], 1.4), box(c, [16, 4, 14], [x + 51, 18, t - 40], [0, 8, 34], 1.4));
+      leaf.push(...leafy(i % 2 ? '#5fae50' : '#74bd5c', [20, 16, 14], [x - 40, 12, t - 92], 60, 8, 10));
+    });
   },
   // 公園の奥は、色とりどりの家並み
   park(p, cx, t, shiny, leaf) {
@@ -346,13 +391,18 @@ function outdoors(stage) {
   const tuft = tufts(spots, stage.id === 'park' ? ['#8fce62', '#74b850', '#a9dc72'] : ['#83c25c', '#69a94b', '#9cd06a']);
   group.add(tuft);
 
-  // 遠くの丘と空。ふんわりした雲を浮かべる
+  const { sky, hills } = heavens(group, cx, cz, rng);
+  group.add(hills);
+  return { group, front, sky, rail, trim: [tuft] };
+}
+
+// 遠くの丘と空。ふんわりした雲を浮かべる
+function heavens(group, cx, cz, rng) {
   const hills = [];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
     hills.push(ball(i % 2 ? '#8cc77a' : '#7dba74', [420, 120 + (i % 3) * 50, 260], [cx + Math.cos(a) * 1750, -20, cz + Math.sin(a) * 1500], [0, 90 - (a * 180) / Math.PI, 0], 20));
   }
-  group.add(new THREE.Mesh(merge(hills), matte()));
   const clouds = [];
   for (let i = 0; i < 13; i++) {
     const a = (i / 13) * Math.PI * 2 + rng() * 0.3;
@@ -379,7 +429,60 @@ function outdoors(stage) {
   const dome = new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, toneMapped: false }));
   dome.position.set(cx, 0, cz);
   group.add(dome);
-  return { group, front, sky: [dome.material, cloud.material], rail, trim: [tuft] };
+  return { sky: [dome.material, cloud.material], hills: new THREE.Mesh(merge(hills), matte()) };
+}
+
+// 屋上。柵のすぐ外まで床が続き、その先は町並みを見下ろす
+function skyline(stage) {
+  const { bounds: b } = stage;
+  const group = new THREE.Group();
+  const front = new THREE.Group();
+  const [l, r, t, bt] = [b.x - 5, b.x + b.w + 5, b.y - 5, b.y + b.h + 5];
+  const [cx, cz] = [(l + r) / 2, (t + bt) / 2];
+  const [EDGE, DROP] = [66, -330]; // 床の端までの距離と、地上の高さ
+  const p = [];
+  const [w, d] = [r - l + EDGE * 2, bt - t + EDGE * 2];
+  p.push(box('#aab4b6', [w, 8, d], [cx, -5.6, cz]), box('#efe0c2', [w - 6, 330, d - 6], [cx, -172, cz])); // 床の続きと、校舎の壁
+  // ふちの立ち上がり。場外の者が立つ場所の外側
+  for (const s of [-1, 1]) p.push(box('#d9d3c4', [10, 16, d], [cx + s * (w / 2 - 5), 6, cz], undefined, 1.5));
+  p.push(box('#d9d3c4', [w, 16, 10], [cx, 6, cz - d / 2 + 5], undefined, 1.5));
+  // 場内を囲む金網の柵。手前は低くする
+  const near = [];
+  const post = (x, z, h, to = p) => to.push(tube('#5f9a86', 2.2, 2.2, h, [x, h / 2, z], undefined, undefined, 8), ball('#5f9a86', [3, 3, 3], [x, h, z], undefined, 8));
+  for (let i = 0; i <= 16; i++) { post(l + ((r - l) * i) / 16, t, 30); post(l + ((r - l) * i) / 16, bt, 13, near); }
+  for (let i = 1; i < 8; i++) { post(l, t + ((bt - t) * i) / 8, 26); post(r, t + ((bt - t) * i) / 8, 26); }
+  for (const y of [8, 18, 28]) {
+    p.push(box('#79b39f', [r - l, 1.8, 1.8], [cx, y, t]));
+    for (const x of [l, r]) p.push(box('#79b39f', [1.8, 1.8, bt - t], [x, y * 0.88, cz]));
+  }
+  near.push(box('#79b39f', [r - l, 1.8, 1.8], [cx, 9, bt]));
+  const rail = solid(merge(near), matte());
+  // 町並み：低い家と、窓の並んだビル。奥ほど高い
+  const rng = createRng(17);
+  const town = [];
+  const shiny = [];
+  const walls = ['#f2dcc0', '#e9c8b4', '#cfdde6', '#f6ead2', '#c9d6c4', '#e2cfe0'];
+  for (let i = 0; i < 74; i++) {
+    const a = (i / 74) * Math.PI * 2 + rng() * 0.06;
+    const far = i % 2 ? 860 + rng() * 260 : 1180 + rng() * 420;
+    const [x, z] = [cx + Math.cos(a) * far * 1.1, cz + Math.sin(a) * far];
+    const [bw, bd, h] = [90 + rng() * 80, 80 + rng() * 60, 190 + rng() * 130 + (i % 2 ? 0 : 70 + rng() * 150)];
+    const turn = 90 - (a * 180) / Math.PI;
+    town.push(box(walls[i % 6], [bw, h, bd], [x, DROP + h / 2, z], [0, turn, 0], 2), box(['#c9553f', '#5b7fb5', '#7a8a9a'][i % 3], [bw + 6, 7, bd + 6], [x, DROP + h, z], [0, turn, 0], 1.5));
+    const [ux, uz] = [Math.sin(a), -Math.cos(a)]; // 建物の横の向き
+    for (let q = -1; q <= 1; q++) for (let y = h - 26; y > h - 130; y -= 32) shiny.push(box((i + q + y) % 3 ? '#7fb2d0' : '#ffe6a6', [bw / 5, 16, 3], [x - Math.cos(a) * (bd / 2 + 0.5) + ux * q * (bw / 3.4), DROP + y, z - Math.sin(a) * (bd / 2 + 0.5) + uz * q * (bw / 3.4)], [0, turn, 0]));
+  }
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200), soil('turf', { color: '#8fbf78' }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.position.set(cx, DROP, cz);
+  bunting(p, [l - 6, t - 34], [cx - 110, t - 34], 74, 22);
+  bunting(p, [cx + 110, t - 34], [r + 6, t - 34], 74, 22);
+  const { sky, hills } = heavens(group, cx, cz, rng);
+  hills.position.y = -60;
+  const houses = solid(merge(town), matte());
+  houses.castShadow = false;
+  group.add(solid(merge(p), matte()), rail, houses, new THREE.Mesh(merge(shiny), gloss({ roughness: 0.15 })), ground, hills, front);
+  return { group, front, sky, rail };
 }
 
 // 体育館の中。壁と天井で囲み、空は見えない
@@ -439,4 +542,4 @@ function indoors({ bounds: b }) {
 // 星の飾りを、ほかの部品とまとめられる形にする
 const starGeometryAt = (color, r, at) => part(starGeometry(r, 1), color, at);
 
-export const surroundings = (stage) => (stage.id === 'gym' ? indoors(stage) : outdoors(stage));
+export const surroundings = (stage) => (stage.id === 'gym' ? indoors(stage) : stage.id === 'rooftop' ? skyline(stage) : outdoors(stage));

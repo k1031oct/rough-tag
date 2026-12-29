@@ -56,6 +56,8 @@ export function sightClear(stage, a, b) {
 // 池を矩形で表す。k で小さめに取れる
 export const pondsOf = ({ zones }, k = 1) => (zones ?? []).filter((z) => z.kind === 'pond')
   .map(({ x, y, rx, ry }) => ({ kind: 'pond', x: x - rx * k, y: y - ry * k, w: rx * k * 2, h: ry * k * 2 }));
+// ホー先生が入らない水場。流れるプールも含む（AIのキャラは、流れには平気で入る）
+export const watersOf = (stage) => [...pondsOf(stage), ...(stage.zones ?? []).filter((z) => z.kind === 'stream')];
 export const inRect = (p, o, pad = 0) => p.x >= o.x - pad && p.x <= o.x + o.w + pad && p.y >= o.y - pad && p.y <= o.y + o.h + pad;
 
 // 障害物の上面の高さ。坂（rise）は場所によって変わる。背の高いものには乗れない

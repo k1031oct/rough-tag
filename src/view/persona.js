@@ -27,11 +27,11 @@ export const PERSONA = {
   dogu: {
     color: '#c9824f', rate: 1.45, flop: 0.8, loseMood: 'normal',
     walk(p, { s, swing }) {
-      blend(p, s, { lean: 0.42, bob: 1.2, roll: swing * 0.1, headX: -0.3, headZ: 0, armX: [-1 + swing * 0.8, -1 - swing * 0.8], armZ: 0.42, squash: 0.92 });
+      blend(p, s, { lean: 0.42, bob: 1.2, roll: swing * 0.1, headX: -0.3, headZ: 0, armX: [-1 + swing * 0.8, -1 - swing * 0.8], armZ: 0.42, squash: 0.97 });
     },
     idle(p, { t }) {
       const g = pulse(t, 5.6, 2.8);
-      blend(p, g, { lean: 0.24, squash: 0.9, headX: -0.08, armX: [-0.9, -0.9], armZ: -0.1 });
+      blend(p, g, { lean: 0.24, squash: 0.96, headX: -0.08, armX: [-0.9, -0.9], armZ: -0.1 });
       p.headY = sin(t * 2.7) * 0.85 * g;
     },
     held(p, { t }) {

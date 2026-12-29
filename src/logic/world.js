@@ -1,6 +1,6 @@
 // 1ラウンドの状態と進行。描画・入力・音には依存しない。
 // 表現層へは world.events（直前の step で起きたこと）と状態の読み取りだけで伝える。
-import { EMOTE_TIME, FOULS, NO_PERKS, ONI_FOULS, RUNNER_KIT, SPEC, TERRAIN, TUNE } from './config.js';
+import { EMOTE_TIME, FOULS, NO_PERKS, ONI_FOULS, RUNNER_KIT, SPEC, TUNE } from './config.js';
 import { CHARACTERS, CHARACTER_IDS } from './characters.js';
 import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
@@ -12,11 +12,10 @@ import { shielded, stepSeize } from './seize.js';
 import { sendOut, stepLobs, stepSideline } from './sideline.js';
 import { stepTrinkets } from './trinkets.js';
 import { creditTrickCatch, stepTricks } from './tricks.js';
-import { jump, ledgeAhead, stepStage, stepTerrain, surfaceAt } from './terrain.js';
+import { driftOf, footing, jump, ledgeAhead, stepStage, stepTerrain, surfaceAt } from './terrain.js';
 import { aiInput, createBrain } from './ai.js';
 
 export const STEP = 1 / 60;
-const FOOTING = { bush: TERRAIN.bushSpeed, pond: TERRAIN.pondSpeed, sandbox: TERRAIN.sandSpeed }; // 場所ごとの足の速さ
 // 入力。jump と press は押した瞬間だけ true（press はどのボタンでもよい。あがきに使う）
 // aim と skip は場外だけ：狙う向き { x, y } と、残り時間を見ずにラウンドを終える操作
 const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null, emote: false };
@@ -52,6 +51,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       z: surfaceAt(stage, x, y).z, vz: 0, air: false, climbing: false, // 足元の高さと、縦の動き
       top: 0, // 宙に浮いてからの最高点
       zone: null, // いまいる場所（stages.js の zones の kind）
+      carried: false, // 流れや突風に押されているか
       hiding: 0, // 茂みに隠れ続けている時間
       vel: { x: 0, y: 0 }, // 水たまりで残る勢い
       tossed: 0, slipGuard: 0, spun: 0, slippery: 0, // ギミック用の残り時間（terrain.js）
@@ -158,6 +158,7 @@ function tickTimers(a, dt) {
   if (a.gesture && (a.gesture.left -= dt) <= 0) a.gesture = null;
   if (a.lured && (a.lured.left -= dt) <= 0) a.lured = null;
   if (a.lock?.kind === 'fall' && a.zone === 'mat') a.lock.left -= dt; // マットの上では、倍の速さで起き上がる
+  if (a.lock?.kind === 'fall') a.lock.left -= dt * (a.perks.rise - 1);
   if (a.lock && (a.lock.left -= dt) <= 0) {
     a.lock = null;
     a.guard = TUNE.wakeGuard;
@@ -203,7 +204,7 @@ function act(world, a, input, dt) {
     a.moving = true;
     speed = (a.role === 'oni' ? TUNE.oniSpeed : world.mode === 'oni' ? TUNE.huntedSpeed : TUNE.runnerSpeed) * Math.min(1, Math.hypot(input.x, input.y));
     if (a.wobble > 0) speed *= 0.8;
-    speed *= FOOTING[a.zone] ?? 1;
+    speed *= footing(a);
     if (a.seizing) speed *= FOULS.seize.drag;
     else if (input.dash && !a.exhausted) {
       a.dashing = true;
@@ -220,8 +221,9 @@ function act(world, a, input, dt) {
   // 水たまりとワックスの床では急に止まれず、曲がれない
   const grip = (a.zone === 'puddle' || a.zone === 'wax') && !a.motion && !a.lock ? 1 - Math.exp(-3 * dt) : 1;
   a.vel = { x: a.vel.x + (dir.x * speed - a.vel.x) * grip, y: a.vel.y + (dir.y * speed - a.vel.y) * grip };
-  a.x += a.vel.x * dt;
-  a.y += a.vel.y * dt;
+  const flow = driftOf(world, a);
+  a.x += (a.vel.x + flow.x) * dt;
+  a.y += (a.vel.y + flow.y) * dt;
   const push = collide(world, a);
   stepMotion(world, a, push, dt);
   stepTerrain(world, a, dir, push, dt);

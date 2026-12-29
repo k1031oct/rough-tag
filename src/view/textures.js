@@ -140,6 +140,41 @@ const MARK = {
       c.stroke();
     }
   },
+  // 水玉：1枚に4×4個、互い違いに並べる
+  dots(c) {
+    c.fillStyle = 'rgba(60,35,45,0.34)';
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) wrapped(c, j * 64 + (i % 2) * 32, i * 32, 12, () => { c.beginPath(); c.arc(0, 0, 9, 0, 6.3); c.fill(); });
+  },
+  // 市松
+  check(c) {
+    c.fillStyle = 'rgba(60,35,45,0.3)';
+    for (let i = 0; i < 8; i++) for (let j = i % 2; j < 8; j += 2) c.fillRect(j * 32, i * 32, 32, 32);
+  },
+  // 星：大きさと傾きをばらけさせる
+  stars(c, rng) {
+    c.fillStyle = 'rgba(40,24,70,0.46)';
+    for (let i = 0; i < 16; i++) {
+      const [x, y] = [(i % 4) * 64 + 14 + rng() * 34, Math.floor(i / 4) * 64 + 14 + rng() * 34];
+      const [r, turn] = [9 + rng() * 9, rng() * 6.28];
+      wrapped(c, x, y, r, () => {
+        c.beginPath();
+        for (let k = 0; k < 10; k++) c.lineTo(Math.cos(turn + k * 0.6283) * r * (k % 2 ? 0.45 : 1), Math.sin(turn + k * 0.6283) * r * (k % 2 ? 0.45 : 1));
+        c.fill();
+      });
+    }
+  },
+  // うし柄：いくつかの丸がつながった、ふちのはっきりした大きな斑点
+  cow(c, rng) {
+    c.fillStyle = 'rgba(48,30,42,0.62)';
+    for (let i = 0; i < 7; i++) {
+      const spots = Array.from({ length: 4 }, () => [(rng() - 0.5) * 30, (rng() - 0.5) * 30, 13 + rng() * 9, 10 + rng() * 9]); // 端をまたぐ分も同じ形になるよう、先に決める
+      wrapped(c, rng() * N, rng() * N, 60, () => {
+        c.beginPath();
+        for (const [x, y, rx, ry] of spots) { c.moveTo(x + rx, y); c.ellipse(x, y, rx, ry, 0, 0, 6.3); }
+        c.fill();
+      });
+    }
+  },
   patches(c, rng) {
     scatter(c, rng, 5, 70, () => {
       const g = c.createRadialGradient(0, 0, 10, 0, 0, 58);
@@ -219,6 +254,23 @@ const DETAIL = {
       c.lineTo(0.8, 0);
       c.fill();
     });
+  },
+  // 打ちっぱなしの床：細かい粒と、ひび
+  concrete(c, rng) {
+    clumps(c, rng, 60, 'rgba(0,0,0,0.14)', 'rgba(255,255,255,0.16)', 44);
+    scatter(c, rng, 3800, 3, () => {
+      const s = 0.4 + rng() * 0.9;
+      c.fillStyle = rng() < 0.5 ? `rgba(0,0,0,${0.06 + rng() * 0.16})` : `rgba(255,255,255,${0.08 + rng() * 0.2})`;
+      c.fillRect(0, 0, s, s);
+    });
+  },
+  // すべり止めの付いた小さなタイル
+  tile(c, rng) {
+    for (let y = 0; y < N; y += 16) for (let x = 0; x < N; x += 16) {
+      c.fillStyle = `rgba(255,255,255,${0.06 + rng() * 0.2})`;
+      c.fillRect(x + 1, y + 1, 14, 14);
+    }
+    clumps(c, rng, 24, 'rgba(0,0,0,0.08)', 'rgba(255,255,255,0.1)', 40);
   },
   wood(c, rng) {
     clumps(c, rng, 26, 'rgba(0,0,0,0.08)', 'rgba(255,255,255,0.1)', 50);

@@ -24,6 +24,12 @@ export const TRACK = [
   { emote: 'cheer' },
   { skin: 'tanukeru/matsuri' },
   { skin: 'kuroe/matsuri' },
+  { skin: 'pyoko/hoshi' },
+  { skin: 'tanukeru/hoshi' },
+  { skin: 'puko/hoshi' },
+  { skin: 'hariki/hoshi' },
+  { skin: 'dogu/hoshi' },
+  { skin: 'kuroe/hoshi' },
 ];
 export const FULL = TRACK.length * SEASON.step;
 

@@ -17,19 +17,37 @@ export function surfaceAt(stage, x, y, z = Infinity) {
   return best;
 }
 
-export function zoneAt(stage, a) {
+function zoneOf(stage, a) {
   return (stage.zones ?? []).find((s) => {
     if (s.kind === 'canopy' ? a.z < G.leafy : s.kind !== 'bush' && (a.air || a.z >= 4)) return false; // 茂みのほかは、足が着いている者だけに働く
     return s.rx ? ((a.x - s.x) / s.rx) ** 2 + ((a.y - s.y) / s.ry) ** 2 <= 1 : within(s, a.x, a.y);
-  })?.kind ?? null;
+  });
+}
+export const zoneAt = (stage, a) => zoneOf(stage, a)?.kind ?? null;
+
+// 場所ごとの足の速さ。mire: 遅くなる度合いの倍率（スキル）
+const FOOTING = { bush: G.bushSpeed, pond: G.pondSpeed, sandbox: G.sandSpeed, stream: G.streamSpeed };
+export const footing = (a) => { const k = FOOTING[a.zone] ?? 1; return k + (1 - k) * (1 - a.perks.mire); };
+
+// 流れるプールや突風に押される速さ（毎秒）。つかみ合いの最中と、足止め中・すり抜け中・滑空中は押されない
+const ROOTED = new Set(['held', 'grab', 'seized', 'penalty', 'count']);
+const STILL = { x: 0, y: 0 };
+export function driftOf({ stage }, a) {
+  const speed = a.zone === 'stream' ? G.streamFlow : a.zone === 'gust' && stage.blowing ? G.gustFlow : 0;
+  if (!speed || ROOTED.has(a.lock?.kind) || a.motion?.kind === 'phase' || a.motion?.kind === 'dive') return STILL;
+  const flow = zoneOf(stage, a)?.flow ?? STILL;
+  return { x: flow.x * speed, y: flow.y * speed };
 }
 
-// ステージの仕掛けを進める：噴水
+// ステージの仕掛けを進める：噴水と突風
 export function stepStage(world) {
   const { stage, clock } = world;
   const was = Boolean(stage.gushing);
   stage.gushing = stage.obstacles.some((o) => o.jet) && clock % G.jetPeriod > G.jetPeriod - G.jetTime;
   if (stage.gushing && !was) world.events.push({ type: 'gush' });
+  const calm = !stage.blowing;
+  stage.blowing = (stage.zones ?? []).some((z) => z.kind === 'gust') && clock % G.gustPeriod > G.gustPeriod - G.gustTime;
+  if (stage.blowing && calm) world.events.push({ type: 'blow' });
 }
 
 // 茂みや木の葉の中にいるか
@@ -38,8 +56,8 @@ export const covered = (a) => a.zone === 'bush' || a.zone === 'canopy';
 export const concealed = (a) => covered(a) && a.hiding < G.hideTime;
 
 export function jump(world, a) {
-  if (a.air || a.stamina < G.jumpCost) return false;
-  a.stamina -= G.jumpCost;
+  if (a.air || a.stamina < G.jumpCost * a.perks.hop) return false;
+  a.stamina -= G.jumpCost * a.perks.hop;
   a.air = true;
   a.vz = G.jump;
   world.events.push({ type: 'jump', id: a.id });
@@ -63,6 +81,7 @@ export function walkable(stage, a, climb = false, to = null) {
   const obstacles = stage.obstacles.filter((o) => {
     if (o.spin || o.jet) return true; // 回る遊具と噴水には、自分からは乗らない
     const peak = peakOf(o);
+    if (o.slick && peak <= G.hop && a.z < peak - G.stepUp) return true; // 跳び乗れる高さでも、滑る坂は下から登れない
     return !(peak <= a.z + G.hop || o.tier || (climb && o.climb));
   });
   const ponds = pondsOf(stage, 0.75).filter((o) => ![a, to].some((p) => p && inRect(p, o, TUNE.radius)));
@@ -126,6 +145,9 @@ export function stepTerrain(world, a, dir, push, dt) {
 
   const was = a.zone;
   a.zone = zoneAt(world.stage, a);
+  const carried = driftOf(world, a) !== STILL;
+  if (carried && !a.carried) world.events.push({ type: 'drift', id: a.id, wet: a.zone === 'stream' });
+  a.carried = carried;
   a.hiding = covered(a) ? a.hiding + dt : Math.max(0, a.hiding - dt);
   if (covered(a) && !(was === 'bush' || was === 'canopy')) world.events.push({ type: 'rustle', id: a.id });
   if (held(a) || kind === 'phase' || kind === 'dive') return;
@@ -177,8 +199,8 @@ export function stepTerrain(world, a, dir, push, dt) {
 
   const sliding = kind === 'slide' || kind === 'slide2';
   if (a.zone === 'wax' && (sliding || kind === 'shoved')) a.motion.left += dt * 0.6;
-  if (a.zone === 'pond') {
-    if (was !== 'pond') world.events.push({ type: 'wade', id: a.id });
+  if (a.zone === 'pond' || a.zone === 'stream') {
+    if (was !== a.zone) world.events.push({ type: 'wade', id: a.id });
     if (sliding) a.motion.left -= dt; // 水の抵抗で、すぐ止まる
     if (a.tossed > 0) { // 突き落とされた
       a.tossed = 0;

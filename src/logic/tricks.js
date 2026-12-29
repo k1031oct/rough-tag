@@ -35,7 +35,7 @@ export function creditTrickCatch(world, oni, target) {
   if (oni.ride > 0 || target.snared > 0 || covered(target) || target.z > R.high) award(world, oni, 'catch');
 }
 
-const RIDES = { chute: 'chute', spring: 'spring', fling: 'fling' };
+const RIDES = { chute: 'chute', spring: 'spring', fling: 'fling', drift: 'drift' };
 const SNARES = new Set(['slip', 'dunk', 'drop', 'fling', 'spring']);
 
 export function stepTricks(world, dt) {

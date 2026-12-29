@@ -8,13 +8,13 @@ export const REWARD = {
   trick: 1, // ギミック技の1点ごと（技ごとの点と1ラウンドの上限は logic/config.js の TRICKS と TRICK_RULE）
 };
 
-// result: match.js の evaluate の戻り値 / gains: 装備したスキルの倍率 { clear, taunt, all }
-export function payout({ stars, won, score, taunts, tricks = 0 }, { clear = 1, taunt = 1, all = 1 } = {}) {
+// result: match.js の evaluate の戻り値 / gains: 装備したスキルの倍率 { clear, score, taunt, trick, all }
+export function payout({ stars, won, score, taunts, tricks = 0 }, { clear = 1, score: scoring = 1, taunt = 1, trick = 1, all = 1 } = {}) {
   const part = {
     clear: Math.round((REWARD.stars[stars - 1] + won * REWARD.round) * clear),
-    score: Math.floor(score / REWARD.scorePerPoint),
+    score: Math.round(Math.floor(score / REWARD.scorePerPoint) * scoring),
     taunt: Math.round(taunts * REWARD.taunt * taunt),
-    trick: tricks * REWARD.trick,
+    trick: Math.round(tricks * REWARD.trick * trick),
   };
   const sum = part.clear + part.score + part.taunt + part.trick;
   const total = Math.round(sum * all);

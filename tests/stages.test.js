@@ -1,4 +1,4 @@
-// 公園と体育館：配置の健全さ、固有のギミック、AIの経路探し
+// 校庭以外のステージ：配置の健全さ、固有のギミック、AIの経路探し
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorld, getPlayer, step, STEP } from '../src/logic/world.js';
@@ -70,6 +70,8 @@ test('公園と体育館：固有のギミックがそろい、隠れる・滑�
   const has = (id, k) => STAGES[id].zones.some((z) => z.kind === k) || STAGES[id].obstacles.some((o) => o.kind === k || o[k]);
   for (const k of ['pond', 'bench', 'climb', 'canopy', 'sandbox', 'jet']) assert.ok(has('park', k), k);
   for (const k of ['stage', 'seat', 'vault', 'mat', 'wax', 'spring']) assert.ok(has('gym', k), k);
+  for (const k of ['gust', 'vent', 'solar', 'tank']) assert.ok(has('rooftop', k), k);
+  for (const k of ['stream', 'float', 'tower', 'spring']) assert.ok(has('pool', k), k);
   for (const id of STAGE_IDS) {
     assert.ok(has(id, 'bush') || has(id, 'canopy'), `${id} 隠れる`);
     assert.ok(['puddle', 'wax', 'pond'].some((k) => has(id, k)), `${id} 滑らせる・落とす`);
@@ -213,6 +215,64 @@ test('踏切板：走り込むと、タッチの届かない高さで跳び箱�
   const b = arena(o);
   run(b.w, 0.6, east);
   assert.deepEqual([b.me.z, b.me.air], [0, false]);
+});
+
+/* ---- 屋上とプールのギミック ---- */
+
+test('流れるプール：立っているだけで流され、流れに乗ると速く、逆らうと遅い。浮き島の上では流されない', () => {
+  const zones = [{ kind: 'stream', x: 200, y: 340, w: 700, h: 120, flow: { x: 1, y: 0 } }];
+  const go = (input, more = {}) => { const { w, me } = arena({ zones, ...more }); run(w, 1, input); return me.x - 500; };
+  assert.ok(Math.abs(go(idle) - TERRAIN.streamFlow) < 5);
+  assert.ok(go(east) > TUNE.runnerSpeed * 1.2 && -go({ x: -1, y: 0 }) < TUNE.runnerSpeed * 0.5 && go({ x: -1, y: 0 }) < -20, '逆らっても進める');
+  assert.ok(Math.abs(go(idle, { obstacles: [low(480, 380, 200, 40, 8)] })) < 1);
+  const { w, me, ally } = arena({ zones: [{ kind: 'stream', x: 590, y: 340, w: 200, h: 120, flow: { x: 0, y: 1 } }] });
+  Object.assign(ally, { x: 550, y: 400 });
+  assert.ok(useFoul(w, me, 'punch'));
+  let dunk = false;
+  run(w, 0.3, idle, () => { dunk ||= w.events.some((e) => e.type === 'dunk' && e.id === ally.id); });
+  assert.ok(dunk, '突き落とすと、池と同じく起き上がりが遅れる');
+});
+
+test('流れるプール：足止め中とつかみ合いの最中は流されない。AIの鬼も入って追える', () => {
+  const zones = [{ kind: 'stream', x: 200, y: 340, w: 700, h: 120, flow: { x: 1, y: 0 } }];
+  for (const kind of ['penalty', 'held', 'grab', 'seized', 'count']) {
+    const { w, me } = arena({ zones });
+    step(w, idle);
+    const x = me.x;
+    me.lock = { kind, left: 0.5 };
+    w.referee.view = -Math.PI / 2;
+    run(w, 0.3);
+    assert.ok(Math.abs(me.x - x) < 0.01, kind);
+  }
+});
+
+test('突風：決まった間隔で吹き、吹いている間だけ、歩くより速く押される', () => {
+  const zones = [{ kind: 'gust', x: 100, y: 340, w: 800, h: 120, flow: { x: 1, y: 0 } }];
+  const { w, me } = arena({ zones });
+  w.clock = 0;
+  run(w, 1);
+  assert.deepEqual([w.stage.blowing, me.x], [false, 500]);
+  w.clock = TERRAIN.gustPeriod - TERRAIN.gustTime;
+  step(w, idle);
+  assert.ok(w.events.some((e) => e.type === 'blow'));
+  run(w, 0.5, { x: -1, y: 0 });
+  assert.ok(me.x > 500, '向かい風には歩いて逆らえない');
+  run(w, TERRAIN.gustTime);
+  const x = me.x;
+  run(w, 0.5);
+  assert.deepEqual([w.stage.blowing, me.x], [false, x]);
+  assert.equal(STAGES.rooftop.blowing, undefined, '元の定義は書き換えない');
+});
+
+test('流れと突風のギミック技：鬼が近いときに乗り、引き離すと点になる。鬼が遠ければ数えない', () => {
+  const zones = [{ kind: 'stream', x: 480, y: 340, w: 400, h: 120, flow: { x: 1, y: 0 } }];
+  for (const [gap, want] of [[90, 1], [320, 0]]) {
+    const { w, me, foe } = arena({ zones });
+    Object.assign(foe, { x: 500 - gap, y: 400 });
+    let n = 0;
+    run(w, 2.3, { x: 1, y: 0 }, () => { n += w.events.filter((e) => e.type === 'trick' && e.id === me.id && e.kind === 'drift').length; });
+    assert.equal(n, want, `鬼まで${gap}`);
+  }
 });
 
 /* ---- AIの経路探し ---- */

@@ -21,7 +21,7 @@ function inside(h, pts, p) {
   return false;
 }
 
-for (const [id, gushing] of [['schoolyard', false], ['park', false], ['park', true], ['gym', false]]) test(`描画する視界の形は、ロジックの判定範囲と一致する（${id}${gushing ? '・噴水' : ''}）`, () => {
+for (const [id, gushing] of [['schoolyard', false], ['park', false], ['park', true], ['gym', false], ['rooftop', false], ['pool', false]]) test(`描画する視界の形は、ロジックの判定範囲と一致する（${id}${gushing ? '・噴水' : ''}）`, () => {
   const w = createWorld({ seed: 1, stage: STAGES[id] });
   w.stage.gushing = gushing;
   const rng = createRng(42);
@@ -72,7 +72,7 @@ test('着せ替え：置き換え元の色が、実際にそのキャラで使�
 test('着せ替え：抽選は必ず実在する組み合わせで、壊れた保存値は既定に戻る', () => {
   const rng = createRng(4);
   const seen = new Set();
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 1200; i++) { // 組み合わせが56通りに増えたので、全部が出るだけ引く
     const look = randomLook('dogu', rng);
     assert.deepEqual(cleanLook('dogu', look), look);
     seen.add(`${look.skin}/${look.accessory}`);

@@ -265,6 +265,129 @@ const BUILD = {
     }
     return { matte: p };
   },
+
+  /* ---- 屋上 ---- */
+
+  // 階段の出口
+  stairhouse(o, w, d) {
+    const p = [box('#efe4cd', [w, 66, d], [0, 33, 0], undefined, 2), box('#b9573f', [w + 8, 6, d + 8], [0, 68, 0], undefined, 1.5), box('#cbbda2', [w + 2, 8, d + 2], [0, 4, 0])];
+    p.push(box('#3f7f8f', [34, 48, 2], [-14, 25, d / 2 + 0.6], undefined, 0.8), box('#a9dcf5', [18, 14, 1.4], [-14, 38, d / 2 + 1.6]), ball('#ffd04a', [2, 2, 2], [-2, 24, d / 2 + 2.6], undefined, 10));
+    p.push(box('#ffd04a', [22, 16, 1.4], [28, 40, d / 2 + 0.6], undefined, 0.8), box('#4b5872', [14, 2, 1], [28, 43, d / 2 + 1.6]), box('#4b5872', [10, 2, 1], [28, 37, d / 2 + 1.6]));
+    p.push(tube('#7a8aa5', 1.4, 1.4, 34, [w / 2 - 12, 88, 0]), ...[78, 88, 98].map((y) => box('#7a8aa5', [26 - (y - 78) * 0.5, 1.6, 1.6], [w / 2 - 12, y, 0]))); // アンテナ
+    return { matte: p };
+  },
+  // 貯水タンク：足場のはしごをよじ登って、丸い槽の上に立つ
+  tank(o, w, d) {
+    const r = w / 2 - 5;
+    const p = [];
+    for (const x of [-1, 1]) for (const z of [-1, 1]) p.push(tube('#4b5872', 2.4, 2.4, 14, [x * (r - 8), 7, z * (r - 8)]));
+    p.push(tube('#8fc4de', r, r, o.top - 14, [0, 12 + (o.top - 14) / 2, 0], undefined, undefined, 32), tube('#dff0f7', r + 2, r + 2, 3, [0, o.top - 1.5, 0], undefined, undefined, 32));
+    for (const y of [18, 32]) p.push(ring('#6fa9c8', r, 1.4, [0, y, 0], [90, 0, 0]));
+    for (const a of [0, 90, 180, 270]) for (const y of [8, 19, 30, 41]) {
+      const [s, c] = [Math.sin((a * Math.PI) / 180), Math.cos((a * Math.PI) / 180)];
+      p.push(box('#ffd04a', [16, 2.6, 3], [s * (r + 3), y, c * (r + 3)], [0, a, 0], 0.8));
+    }
+    return { gloss: p };
+  },
+  deck(o, w, d) {
+    const p = [box('#7a5034', [w - 4, o.top - 5, d - 4], [0, (o.top - 5) / 2, 0])];
+    for (let z = -d / 2 + 5; z < d / 2; z += 10) p.push(box((z / 10) & 1 ? '#c5794a' : '#d38a58', [w + 2, 4, 9], [0, o.top - 2, z], undefined, 0.8));
+    for (let x = -w / 2 + 6; x < w / 2; x += 13) p.push(box('#a8643c', [9, o.top - 6, 2], [x, (o.top - 6) / 2, d / 2 - 0.6]), box('#a8643c', [9, o.top - 6, 2], [x, (o.top - 6) / 2, -d / 2 + 0.6]));
+    return { matte: p };
+  },
+  // 太陽光パネル：つるつるの坂
+  solar(o, w, d) {
+    const p = [plank(o, w, d, '#e8edf4', 4), ...rails(o, w, d, '#aab6c6', 3)];
+    const tilt = (Math.atan2(o.rise.to - o.rise.from, w) * 180) / Math.PI;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      const x = -w / 2 + (w / 4) * (i + 0.5);
+      p.push(box((i + j) % 2 ? '#2f4f9a' : '#3a5fb0', [w / 4 - 3, 1.2, (d - 10) / 3 - 2], [x, topAt(o, o.x + w / 2 + x, o.y) + 0.3, ((j - 1) * (d - 10)) / 3], [0, 0, tilt]));
+    }
+    for (const s of [-1, 1]) p.push(tube('#4b5872', 2, 2, 20, [-w / 4, 10, s * (d / 2 - 4)]));
+    return { gloss: p };
+  },
+  // 屋上の回る換気扇。回転は createStage の update で付ける
+  vent(o, w) {
+    const r = w / 2;
+    const p = [tube('#7a8aa5', r - 7, r - 3, 14, [0, 7, 0])];
+    for (let i = 0; i < 14; i++) {
+      const a = (i * Math.PI) / 7;
+      p.push(ball(i % 2 ? '#e8edf4' : '#9fb0c4', [2.4, 15, 8], [Math.cos(a) * (r - 7), 28, Math.sin(a) * (r - 7)], [0, 90 - (i * 180) / 7 + 34, 0], 10));
+    }
+    p.push(tube('#c3cedb', r - 6, r - 1, 4, [0, 15, 0]), dome('#c3cedb', r - 5, [0, 39, 0], undefined, [1, 0.4, 1]), ball('#ef5b50', [4, 4, 4], [0, 48, 0], undefined, 12));
+    return { gloss: p };
+  },
+  // 室外機。上に配管が通り、先生の目より高い
+  aircon(o, w, d) {
+    const wide = w > d;
+    const p = [box('#eef2f5', [w, 44, d], [0, 24, 0], undefined, 3), box('#7a8aa5', [w - 6, 5, d - 6], [0, 2, 0]), box('#c3cedb', [w + 2, 5, d + 2], [0, 47, 0], undefined, 1.5)];
+    for (const k of [-1, 1]) for (const s of [-1, 1]) {
+      const at = wide ? [k * w * 0.23, 25, s * (d / 2 + 0.6)] : [s * (w / 2 + 0.6), 25, k * d * 0.23];
+      const rot = wide ? [90, 0, 0] : [0, 0, 90];
+      p.push(tube('#4b5872', 14, 14, 1.6, at, rot, undefined, 24), tube('#6f7f99', 4, 4, 2.6, at, rot, undefined, 12));
+      for (const q of [0, 45, 90, 135]) p.push(box('#93a2b8', wide ? [26, 1.6, 2.4] : [2.4, 26, 1.6], at, wide ? [0, 0, q] : [q, 0, 0]));
+    }
+    return { matte: p };
+  },
+  pipe(o, w, d) {
+    const p = [];
+    for (const z of [-1, 1]) p.push(tube(z > 0 ? '#ef8a4a' : '#7a9ab8', 4.4, 4.4, w, [0, o.top - 5, z * (d / 2 - 5)], [0, 0, 90]));
+    for (let x = -w / 2 + 8; x < w / 2; x += (w - 16) / 3) p.push(box('#4b5872', [5, o.top - 3, d], [x, (o.top - 3) / 2, 0], undefined, 1));
+    return { gloss: p };
+  },
+
+  /* ---- プール ---- */
+
+  // 水路に渡した浮き島
+  float(o, w, d) {
+    const p = [box('#ffd04a', [w, 6, d], [0, o.top - 3, 0], undefined, 2.6)];
+    const along = w > d;
+    for (const k of [-0.3, 0, 0.3]) p.push(box('#ff8a3c', along ? [5, 6.4, d - 1] : [w - 1, 6.4, 5], along ? [k * w, o.top - 2.9, 0] : [0, o.top - 2.9, k * d], undefined, 1.4));
+    return { gloss: p };
+  },
+  // ウォータースライダーのやぐら
+  tower(o, w, d) {
+    const p = [];
+    for (const x of [-1, 1]) for (const z of [-1, 1]) p.push(tube('#3b86cf', 3, 3, o.top, [x * (w / 2 - 4), o.top / 2, z * (d / 2 - 4)]), tube('#3b86cf', 1.6, 1.6, 30, [x * (w / 2 - 4), o.top + 15, z * (d / 2 - 4)]));
+    p.push(box('#ffd04a', [w, 4, d], [0, o.top - 2, 0], undefined, 1.4));
+    for (const y of [10, 22, 34]) p.push(box('#ffffff', [w - 6, 3, 3], [0, y, d / 2 - 3], undefined, 1), box('#ffffff', [w - 6, 3, 3], [0, y, -d / 2 + 3], undefined, 1), box('#ffffff', [3, 3, d - 6], [w / 2 - 3, y, 0], undefined, 1));
+    p.push(cone('#ef5b50', w * 0.78, 20, [0, o.top + 39, 0], [0, 45, 0], undefined, 4));
+    return { gloss: p };
+  },
+  // 監視台：はしごで登る高いいす
+  guard(o, w, d) {
+    const p = [];
+    for (const x of [-1, 1]) for (const z of [-1, 1]) p.push(box('#fffaf0', [4, o.top, 4], [x * (w / 2 - 3), o.top / 2, z * (d / 2 - 3)], undefined, 1));
+    p.push(box('#ef5b50', [w, 4, d], [0, o.top - 2, 0], undefined, 1.4));
+    for (const y of [11, 23, 35]) for (const s of [-1, 1]) p.push(box('#ffd04a', [w - 6, 3, 3], [0, y, s * (d / 2 - 3)], undefined, 1), box('#ffd04a', [3, 3, d - 6], [s * (w / 2 - 3), y, 0], undefined, 1));
+    p.push(box('#fffaf0', [w - 6, 22, 3], [0, o.top + 11, -d / 2 + 3], undefined, 1.4), ring('#ef5b50', 7, 2.4, [0, o.top + 11, -d / 2 + 5.4]));
+    return { matte: p };
+  },
+  shower(o, w, d) {
+    const p = [box('#5fa8b8', [w, 58, 6], [0, 29, -d / 2 + 3]), box('#fffaf0', [w + 6, 6, d + 6], [0, 62, 0], undefined, 2), box('#d7e6ea', [w, 4, d], [0, 2, 0], undefined, 1)];
+    for (let i = 0; i <= 3; i++) p.push(box(i % 3 ? '#e8f3f5' : '#4b8f9f', [4, 58, d], [-w / 2 + 2 + (i * (w - 4)) / 3, 30, 0], undefined, 1));
+    for (let i = 0; i < 3; i++) {
+      const x = -w / 2 + (w / 3) * (i + 0.5);
+      p.push(tube('#aab6c6', 1.4, 1.4, 12, [x, 50, -d / 2 + 10], [70, 0, 0]), cone('#c3cedb', 6, 6, [x, 46, -d / 2 + 16]), box(['#ff9db0', '#ffd04a', '#a8e0c4'][i], [w / 3 - 8, 26, 1.6], [x, 40, d / 2 - 3]));
+    }
+    return { matte: p };
+  },
+  // 着替えの小屋：しま模様の板壁
+  cabin(o, w, d) {
+    const p = [box('#fff6e4', [w, 48, d], [0, 24, 0], undefined, 1.5)];
+    const n = Math.round(w / 10);
+    for (let i = 0; i < n; i += 2) for (const s of [-1, 1]) p.push(box('#4f9be6', [w / n, 46, 1.2], [-w / 2 + (w / n) * (i + 0.5), 24, s * (d / 2 + 0.3)]));
+    for (const s of [1, -1]) p.push(box(s > 0 ? '#d9584a' : '#c94c40', [w + 10, 5, d / 2 + 10], [0, 54, s * (d / 4 + 1)], [s * 22, 0, 0], 1.6));
+    p.push(box('#8f5a38', [24, 36, 2], [-18, 18, d / 2 + 1.2], undefined, 0.8), box('#8f5a38', [24, 36, 2], [18, 18, d / 2 + 1.2], undefined, 0.8), ball('#ffd04a', [1.8, 1.8, 1.8], [-10, 18, d / 2 + 3], undefined, 8), ball('#ffd04a', [1.8, 1.8, 1.8], [26, 18, d / 2 + 3], undefined, 8));
+    return { matte: p };
+  },
+  // 積んだビート板
+  boards(o, w, d) {
+    const colors = ['#ff8a3c', '#4f9be6', '#ffd04a', '#5fc48a'];
+    const p = [];
+    for (let i = 0; i < 3; i++) for (let y = 0; y < 4; y++) p.push(box(colors[(i + y) % 4], [w / 3 - 3, o.top / 4 - 0.4, d - 2], [-w / 2 + (w / 3) * (i + 0.5) + ((y + i) % 2) * 1.6 - 0.8, (o.top / 4) * (y + 0.5), 0], [0, ((y * 7 + i * 5) % 5) - 2, 0], 1.6));
+    return { gloss: p };
+  },
 };
 
 function buildObstacle(o) {
@@ -278,8 +401,28 @@ function buildObstacle(o) {
   return { o, group, bounds, fade: 1 };
 }
 
+// 流れの向き（ロジックの平面）を、箱の長い辺の回転にする
+const yawOf = ({ x, y }) => -Math.atan2(y, x);
+
 // 地面に敷くもの
 const FLAT = {
+  // 流れるプール。水は createFlow で動かす。まわりに低いふちを付ける
+  stream(z) {
+    const p = [box('#3aa3d6', [z.w, 1, z.h], [0, 0.5, 0])];
+    for (const k of [-1, 1]) p.push(box('#f4f7f8', [z.w + 8, 3.4, 5], [0, 1.6, k * (z.h / 2 + 1.5)], undefined, 1.2), box('#f4f7f8', [5, 3.4, z.h + 8], [k * (z.w / 2 + 1.5), 1.6, 0], undefined, 1.2));
+    return { parts: p, extra: { roughness: 0.16 } };
+  },
+  // 突風の通り道。床の矢じりで向きが分かる
+  gust(z) {
+    const p = [];
+    const [long, wide] = z.flow.x ? [z.w, z.h] : [z.h, z.w];
+    for (let a = -long / 2 + 26; a < long / 2 - 10; a += 46) for (const s of [-1, 1]) {
+      const yaw = yawOf(z.flow);
+      const [u, v] = [a - 5, (s * wide) / 7];
+      p.push(box('#3f86c4', [wide * 0.36, 0.7, 6], [u * Math.cos(yaw) + v * Math.sin(yaw), 0.4, -u * Math.sin(yaw) + v * Math.cos(yaw)], [0, (yaw * 180) / Math.PI + s * 42, 0]));
+    }
+    return { parts: p, extra: { transparent: true, opacity: 0.62 } };
+  },
   sandbox(z) {
     const p = [box('#f3d894', [z.w - 6, 2, z.h - 6], [0, 0.2, 0], undefined, 0.8)];
     for (const k of [-1, 1]) p.push(box(k > 0 ? '#ef5b50' : '#4f9be6', [z.w, 5, 5], [0, 2.4, k * (z.h / 2 - 2.5)], undefined, 1.6), box('#f6bd41', [5, 5, z.h], [k * (z.w / 2 - 2.5), 2.4, 0], undefined, 1.6));
@@ -335,7 +478,31 @@ function buildZone(z) {
   if (FLAT[z.kind]) {
     const { parts, extra } = FLAT[z.kind](z);
     group.add(solid(merge(parts), matte(extra)));
-    return { z, group };
+    if (!z.flow) return { z, group };
+    const flow = createFlow(z);
+    group.add(flow.mesh);
+    return { z, group, flow };
+  }
+  if (z.look === 'sheets' || z.look === 'towels') { // 干した布。さおに掛けて2列に並べ、間に隠れる
+    const sheets = z.look === 'sheets';
+    const colors = sheets ? ['#ffffff', '#eef4fb', '#fdf3e4'] : ['#ff9db0', '#ffd96a', '#8fd6e8', '#a8e0b4'];
+    const [n, high] = [Math.max(2, Math.round(z.w / (sheets ? 29 : 17))), 66];
+    const p = [];
+    for (const side of [-1, 1]) {
+      const at = side * (z.h / 2 - 5);
+      p.push(tube('#aab6c6', 1.5, 1.5, z.w + 8, [0, high, at], [0, 0, 90], undefined, 8));
+      for (const k of [-1, 1]) p.push(tube('#7a8aa5', 1.8, 2.4, high + 2, [k * (z.w / 2 + 3), high / 2, at], undefined, undefined, 8));
+      for (let i = 0; i < n; i++) {
+        const [x, w, long] = [-z.w / 2 + (z.w / n) * (i + 0.5), z.w / n - 1.4, high - 6 - (i % 2) * 4];
+        p.push(box(colors[(i + (side > 0 ? 1 : 0)) % colors.length], [w, long, 1.8], [x, high - long / 2, at + (i % 2) * 1.6 - 0.8], [0, 0, 0], 0.8));
+        if (!sheets) p.push(box('#ffffff', [w, 4, 2.2], [x, high - long + 9, at + (i % 2) * 1.6 - 0.8]));
+        for (const k of [-1, 1]) p.push(box('#ef8a4a', [1.8, 5, 4], [x + k * w * 0.36, high - 1, at], undefined, 0.5));
+      }
+    }
+    const mesh = solid(merge(p), matte());
+    mesh.material.transparent = true;
+    group.add(mesh);
+    return { z, group, mesh, shake: 0 };
   }
   if (z.look === 'curtain') { // ステージの幕。ひだのある布で、中が隠れる
     const p = [];
@@ -362,6 +529,45 @@ function buildZone(z) {
   mesh.material.transparent = true;
   group.add(mesh);
   return { z, group, mesh, shake: 0 };
+}
+
+// 流れるプールの波と、突風の筋。flow の向きへ動き続け、端まで行くと戻る
+function createFlow(z) {
+  const wet = z.kind === 'stream';
+  const COUNT = wet ? Math.round((z.w * z.h) / 620) : 22;
+  const material = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: wet ? 0.5 : 0, depthWrite: false });
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, COUNT);
+  mesh.frustumCulled = false;
+  const rng = createRng(Math.round(z.x + z.y));
+  const seeds = Array.from({ length: COUNT }, () => [rng(), rng() - 0.5, rng(), rng()]);
+  const [long, wide] = z.flow.x ? [z.w, z.h] : [z.h, z.w];
+  const yaw = yawOf(z.flow);
+  const m = new THREE.Object3D();
+  m.rotation.y = yaw;
+  let power = 0;
+  return {
+    mesh,
+    // on: 吹いているか（水はいつも流れる）
+    update(dt, t, on) {
+      power += ((wet || on ? 1 : 0) - power) * Math.min(1, dt * 5);
+      if (!wet) material.opacity = power * 0.55;
+      mesh.visible = power > 0.02;
+      if (!mesh.visible) return;
+      const speed = wet ? TERRAIN.streamFlow : TERRAIN.gustFlow * 1.8;
+      seeds.forEach(([from, side, size, high], i) => {
+        const len = wet ? 9 + size * 15 : 34 + size * 46;
+        const k = (from + (t * speed * (0.85 + size * 0.3)) / long) % 1;
+        const u = -long / 2 + len / 2 + k * (long - len);
+        const v = side * (wide - 10) + (wet ? Math.sin(t * 1.6 + i) * 1.6 : 0);
+        m.position.set(u * Math.cos(yaw) + v * Math.sin(yaw), wet ? 1.3 : 7 + high * 52, -u * Math.sin(yaw) + v * Math.cos(yaw));
+        const fade = Math.sin(k * Math.PI) ** 0.5; // 端で急に消えないように
+        m.scale.set(len * fade, wet ? 0.4 : 0.9, (wet ? 1.6 : 0.9) * fade + 0.01);
+        m.updateMatrix();
+        mesh.setMatrixAt(i, m.matrix);
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
 }
 
 // 噴水の水。soon: もうすぐ上がる（ぽこぽこと小さく湧く）
@@ -397,7 +603,7 @@ function createJet(o) {
 }
 
 // 地面の細かい模様と、つや
-const FLOOR = { schoolyard: ['sand', 0.95], park: ['turf', 0.95], gym: ['wood', 0.34] };
+const FLOOR = { schoolyard: ['sand', 0.95], park: ['turf', 0.95], gym: ['wood', 0.34], rooftop: ['concrete', 0.92], pool: ['tile', 0.6] };
 
 export function createStage(stage) {
   const b = stage.bounds;
@@ -434,6 +640,7 @@ export function createStage(stage) {
       for (const j of jets) j.update(dt, time, world?.stage.gushing ?? time % 6 > 3.6, world ? world.clock % TERRAIN.jetPeriod > TERRAIN.jetPeriod - TERRAIN.jetTime - 1.2 : false);
       for (const { o, group: g } of obstacles) if (o.spin) g.rotation.y = -time * 3.2;
       for (const q of zones) {
+        q.flow?.update(dt, time, world ? world.stage.blowing : time % 5 > 2.6);
         if (!q.mesh) continue;
         // 自分が入っている茂みは透かす。だれかが動いていれば葉が揺れ、長居すると大きく揺れる
         const inside = actors.filter((a) => a.zone === 'bush' && a.x >= q.z.x && a.x <= q.z.x + q.z.w && a.y >= q.z.y && a.y <= q.z.y + q.z.h);

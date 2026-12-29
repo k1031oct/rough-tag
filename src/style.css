@@ -56,7 +56,23 @@ h3 { font-size: 14px; opacity: .75; }
 #dress { background: #2b7690; transform: rotate(-1deg); }
 #title #start { height: clamp(56px, 16vh, 120px); font-size: clamp(28px, 8.4vh, 62px); font-weight: 900; }
 #title #config { position: absolute; right: max(3vw, 14px); bottom: max(3vh, 10px); width: auto; padding: 0 20px; height: 44px; font-size: 15px; }
-@media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg { animation: none; } }
+/* タイトルのボタンは、水に浮かぶようにゆっくり漂う。漂うのは translate、傾きと浮き上がりは transform で、互いに邪魔しない
+   指しているものは止まって浮き上がり（押しやすさのため）、浮いた分だけ下へ当たりを広げて、縁でちらつかせない */
+#title :is(nav .go, #config, #plate) { position: relative; animation: float 5.2s ease-in-out infinite; box-shadow: 0 16px 12px -9px rgba(43, 20, 50, .5); }
+#title :is(#config, #plate) { position: absolute; }
+#toShop { animation-duration: 4.6s !important; animation-delay: -1.2s !important; }
+#toSeason { animation-duration: 5.4s !important; animation-delay: -3.1s !important; }
+#dress { animation-duration: 4.9s !important; animation-delay: -2.2s !important; }
+#config { animation-duration: 5.8s !important; animation-delay: -.8s !important; }
+#plate { animation-duration: 6.4s !important; animation-delay: -4s !important; transition: transform .16s ease-out; }
+@keyframes float { 0%, 100% { translate: 0 2px; } 50% { translate: 0 -3px; } }
+#title :is(nav .go, #config, #plate):is(:hover, :focus-visible) { box-shadow: 0 24px 16px -12px rgba(43, 20, 50, .42); }
+#title :is(nav .go, #config, #plate):hover { animation-play-state: paused; }
+#title :is(nav .go, #config):is(:hover, :focus-visible) { transform: translateY(-5px) scale(1.04) rotate(-1deg); }
+#title #plate:is(:hover, :focus-visible) { transform: translateY(-4px); }
+#title :is(nav .go, #config, #plate):hover::after { content: ''; position: absolute; inset: 0 0 -9px; }
+#title :is(nav .go, #config, #plate):active { transform: translateY(1px); box-shadow: 0 9px 7px -6px rgba(43, 20, 50, .55); }
+@media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg, #title :is(nav .go, #config, #plate) { animation: none !important; } }
 
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 4px; width: 100%; }
 .pick { background: #54456a; padding: 4px; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; }
@@ -99,7 +115,8 @@ h3 { font-size: 14px; opacity: .75; }
 .state { font-style: normal; font-weight: 700; white-space: nowrap; }
 .state.got { color: #8ff0ac; }
 .pick em { font-style: normal; font-size: 13px; }
-#shelves { grid-template-columns: repeat(3, 1fr); }
+#shelves { grid-template-columns: repeat(4, 1fr); }
+.good .swatch { width: 34px; height: 34px; align-self: center; justify-self: center; }
 .shelf { flex-direction: column; gap: 0; min-height: 62px; }
 .shelf b { font-size: 18px; }
 #goods { display: flex; flex-direction: column; gap: 8px; }
@@ -121,7 +138,6 @@ h3 { font-size: 14px; opacity: .75; }
 .step .face, .step span { height: var(--pic); }
 .step .face { width: var(--pic); }
 .step span { font-size: calc(var(--pic) / 2); line-height: var(--pic); }
-.step small { font-size: 12px; line-height: 1.2; min-height: 1.2em; }
 .step[data-status=later] :is(.face, span) { opacity: .5; }
 .step .bar { position: absolute; inset: auto 0 0; width: auto; height: 12px; background: var(--deep); }
 .step .bar i { display: block; height: 100%; background: #d8343f; }
@@ -194,8 +210,9 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 #mode .card:enabled:is(:hover, :focus-visible) { transform: scale(1.05); }
 #mode .card:disabled { grid-area: 2 / 1 / 3 / 4; justify-self: center; opacity: .82; background: #2b2233; color: #fff; flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 2px 12px; padding: 6px 18px 8px; }
 #mode .look { margin-bottom: 56px; }
-/* 下の帯に並ぶシーズンの10段階 */
-.strip#track { grid-template-columns: repeat(10, 1fr); --pic: min(8.6vh, 5.4vw); }
+/* 下の帯に並ぶシーズンの段階。全部を1列で見渡せるよう、名前は右の札にだけ出す */
+.strip#track { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); --pic: min(8.6vh, 5vw); }
+.strip .step em { min-height: 1.3em; white-space: nowrap; }
 #season .look { margin-bottom: 118px !important; }
 #season #facts { grid-template-columns: 1fr; }
 #season .art .face { width: clamp(70px, 20vh, 160px); }
@@ -209,7 +226,7 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 #shop .good b { font-size: clamp(12px, 1.2vw, 17px); }
 #shop .shelf { padding: 4px 2px; min-width: 0; }
 #shop .shelf em { font-size: 11px; }
-@media (prefers-reduced-motion: reduce) { .go, .card { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .go, .card, #title #plate { transition: none !important; } }
 
 /* 結果：左に成績、右に3Dのキャラのリアクションとひとこと */
 #final .list { gap: 6px; }
@@ -231,8 +248,8 @@ kbd { font: inherit; font-weight: 700; background: #fff; color: #2b2233; padding
 #final #earned { font-size: 14px; opacity: 1; }
 /* ステージ：左に見取り図を3枚重ね、右はその場所そのもの */
 #stages .card:is(:hover, :focus-visible) { rotate: -1deg; }
-#stages .card { flex: 1 1 0; min-height: 0; padding: 0 16px 0 0; display: grid; grid-template-columns: 42% 1fr; grid-template-rows: 2fr 3fr; gap: 4px 16px; overflow: hidden; }
-.stage canvas { grid-row: 1 / 3; width: 100%; height: 100%; min-height: 84px; object-fit: cover; display: block; }
+#stages .card { flex: 1 0 104px; min-height: 0; padding: 0 16px 0 0; display: grid; grid-template-columns: 42% 1fr; grid-template-rows: 2fr 3fr; gap: 4px 16px; overflow: hidden; }
+.stage canvas { grid-row: 1 / 3; width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; }
 .card.stage b { font-size: 26px; align-self: end; }
 .card { background: #fff6e4; color: #2b2233; padding: 14px 16px; text-align: left; display: flex; flex-direction: column; gap: 3px; }
 .card:hover:enabled { background: #ffeab8; }
@@ -311,7 +328,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .strip .who { min-height: 48px; font-size: 14px; }
   .strip .who .face, #chars .who .face { width: 52px; height: 52px; }
   .center:has(.strip) .look { margin-bottom: 52px; }
-  .strip#track { --pic: min(8vh, 5vw); }
+  .strip#track { --pic: min(8vh, 4.6vw); }
   #season .look { margin-bottom: 92px !important; }
   .hail p { font-size: 14px !important; }
 
@@ -338,7 +355,6 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   #facts dd { font-size: 16px; }
   #track { --pic: min(8.4vh, 7vw); gap: 4px 0; }
   .step { padding: 3px 2px 12px; gap: 0; }
-  .step small { font-size: 11px; }
   .step .bar { height: 8px; }
   #who .face { width: 44px; height: 44px; }
   .looks { gap: 4px; }
@@ -371,6 +387,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   #final dl { font-size: 13px; margin: 0; }
   #final dl div { padding: 2px 8px; }
   #final #stars { font-size: 34px; }
+  #stages .card { flex-basis: 76px; }
   .card.stage b { font-size: 18px; }
   .card.stage span { font-size: 11px; line-height: 1.35; }
   .modes .card { padding: 6px 16px; }
@@ -411,9 +428,10 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .what { font-size: 16px; }
   .state { font-size: 12px; }
   .pick em { font-size: 11px; }
-  #shelves { grid-template-columns: repeat(3, 1fr); }
+  #shelves { grid-template-columns: repeat(4, 1fr); }
+  .good .swatch { width: 22px; height: 22px; }
   .shelf { min-height: 44px; }
-  .shelf b { font-size: 14px; }
+  .shelf b { font-size: 12px; }
   #goods { gap: 4px; }
   #facts div { padding: 3px 8px; }
   #facts dt, #facts small { font-size: 10px; }
@@ -421,7 +439,6 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   #track { gap: 5px 0; }
   .step { padding: 3px 2px 10px; gap: 0; }
   #track { --pic: 44px; }
-  .step small { display: none; }
   .step .bar { height: 7px; }
   .who .face { width: 40px; height: 40px; }
   .looks { gap: 4px; }

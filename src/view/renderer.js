@@ -132,7 +132,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
   }
 
   // プレイヤーが装備しているエモートと、あおり1回のポイント
-  let mine = { taunt: 'tongue', express: 'wave', pay: 0 };
+  let mine = { taunt: 'tongue', express: 'wave', pay: 0, stunt: 1 }; // stunt: ギミック技1点あたりのポイント
   const say = (id, emote, left) => bubbles.set(id, { text: emoteOf(emote).line[LANG], left });
 
   const float = (str, a, color, lift) => floats.push({ str, id: a.id, color, lift, age: 0, life: 1.3 });
@@ -189,7 +189,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (e.type === 'shield') { actor(a.id).sly = SLY_TIME; SFX.shield(); float(T.shield, a, '#ffe14d', 24); }
       if (e.type === 'trick' && a.isPlayer) {
         if (e.paid) SFX.coin();
-        float(e.paid ? T.trick(T.tricks[e.kind], e.paid) : T.trickMax, a, e.paid ? '#ffe14d' : '#fff', 48);
+        float(e.paid ? T.trick(T.tricks[e.kind], Math.round(e.paid * mine.stunt)) : T.trickMax, a, e.paid ? '#ffe14d' : '#fff', 48);
       }
       if (e.type === 'unseen' && a.isPlayer) float(T.unseen, a, '#b8f5c0');
       if (e.type === 'emote') say(a.id, mine.express, 1.8);
@@ -210,6 +210,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       if (e.type === 'chute') SFX.chute(a.isPlayer);
       if (e.type === 'fling') { SFX.fling(); if (e.wet) effects.splash(a.x, a.y, 'water', 22); else effects.burst(a.x, a.y); }
       if (e.type === 'gush') SFX.gush();
+      if (e.type === 'blow') SFX.blow();
+      if (e.type === 'drift' && !e.wet) effects.dust(a.x, a.y, 5, 0.8, a.z);
       if (e.type === 'spring') { SFX.spring(a.isPlayer); effects.dust(a.x, a.y, 8, 1); }
       if (e.type === 'wade') { SFX.wade(a.isPlayer); effects.splash(a.x, a.y, 'water', 8); }
       if (e.type === 'dunk') { SFX.crash(); effects.splash(a.x, a.y, 'water', 24); float(T.dunk, a, '#a8e4ff'); }

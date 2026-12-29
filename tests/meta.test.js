@@ -9,7 +9,7 @@ import { canFoul, disable, useFoul } from '../src/logic/fouls.js';
 import { evaluate } from '../src/logic/match.js';
 import { SCHOOLYARD } from '../src/logic/stages.js';
 import { REWARD, payout } from '../src/meta/economy.js';
-import { EMOTES, SHELVES, SKILLS, SKILL_SLOTS, buy, cleanEquip, equip, equipped, gainsOf, keyOf, owns, perksOf } from '../src/meta/shop.js';
+import { EMOTES, SHELVES, SKILLS, SKILL_SLOTS, SKIN_GOODS, buy, cleanEquip, equip, equipped, gainsOf, keyOf, owns, perksOf } from '../src/meta/shop.js';
 import { FULL, SEASON, TRACK, advance, current, daysLeft, levelOf, rewardKey, seasonAt, xpFor } from '../src/meta/season.js';
 import { SKINS, skinOf, unlocked } from '../src/view/cosmetics.js';
 import { EMOTE_POSES } from '../src/view/emotes.js';
@@ -187,7 +187,7 @@ test('スキルとエモート：定義がそろっている（倍率の名前�
     assert.ok(s.price > 0 && s.name.ja && s.name.en && s.note.ja && s.note.en, s.id);
     assert.notEqual(Boolean(s.perks), Boolean(s.gains), s.id);
     for (const k of Object.keys(s.perks ?? {})) assert.ok(k in NO_PERKS, `${s.id}/${k}`);
-    for (const k of Object.keys(s.gains ?? {})) assert.ok(['clear', 'taunt', 'all'].includes(k), `${s.id}/${k}`);
+    for (const k of Object.keys(s.gains ?? {})) assert.ok(['clear', 'score', 'taunt', 'trick', 'all'].includes(k), `${s.id}/${k}`);
   }
   assert.ok(SKILLS.some((s) => s.perks) && SKILLS.some((s) => s.gains), '両方の系統がある');
   assert.deepEqual(Object.keys(EMOTE_POSES).sort(), EMOTES.map((e) => e.id).sort());
@@ -212,6 +212,10 @@ test('ポイント：クリア報酬・スコア換算・あおりの合計に�
   assert.equal(payout(e, { clear: 1.5 }).total, 293);
   assert.equal(payout(e, { taunt: 1.5 }).total, 243);
   assert.deepEqual([payout(e, { all: 1.25 }).total, payout(e, { all: 1.25 }).bonus], [279, 56]);
+  const f = { ...e, tricks: 30 };
+  assert.equal(payout(f, { trick: 1.5 }).trick, 45);
+  assert.equal(payout(f, { score: 1.5 }).score, 65); // 43 × 1.5 = 64.5 の四捨五入
+  assert.deepEqual([payout(f, { taunt: 1.25, trick: 1.25 }).taunt, payout(f, { taunt: 1.25, trick: 1.25 }).trick], [50, 38]);
   assert.ok(payout({ stars: 1, won: 0, score: 0, taunts: 0 }).total === REWARD.stars[0], '負けても0にはならない');
   const round = { outcome: 'escaped', caught: 0, runners: 5, survived: 90, timeLeft: 0, fouls: 0, unseenFouls: 0, penalties: 0 };
   const [a, b] = [0, 5].map((taunts) => evaluate({ mode: 'run', results: [{ ...round, taunts }, round, round] }));
@@ -325,9 +329,9 @@ test('シーズン：次のシーズンは0から。持ち物は残り、同じ�
   assert.equal(levelOf(FULL * 9), TRACK.length);
 });
 
-test('シーズン報酬：スキンは全キャラに1つずつあり、手に入れるまで選べない。売り物とは重ならない', () => {
+test('シーズン報酬：スキンは全キャラに2つずつあり、手に入れるまで選べない。売り物とは重ならない', () => {
   const skins = TRACK.filter((r) => r.skin).map((r) => r.skin);
-  assert.deepEqual(skins.map((k) => k.split('/')[0]).sort(), [...CHARACTER_IDS].sort());
+  assert.deepEqual(skins.map((k) => k.split('/')[0]).sort(), [...CHARACTER_IDS, ...CHARACTER_IDS].sort());
   const locked = CHARACTER_IDS.flatMap((id) => SKINS[id].filter((s) => s.season).map((s) => `${id}/${s.id}`));
   assert.deepEqual([...skins].sort(), locked.sort());
   for (const k of skins) {
@@ -349,4 +353,42 @@ test('課金なし：ポイントを増やすのはプレイの結果とシー�
 test('あおりの時間は、AIの鬼が歩いて来られる距離とつり合う（端なら逃げ切れ、近すぎるとつかまる）', () => {
   assert.ok(T.range - TUNE.oniSpeed * T.time > TUNE.tagRange, '射程の端なら、歩きの鬼には間に合わない');
   assert.ok(T.range * 0.8 - TUNE.oniSpeed * TUNE.dashMul * T.time < TUNE.tagRange, '近くでは、走ってくる鬼につかまる');
+});
+
+test('売っているスキン：各キャラに2つ。買うとそのキャラだけが着替え、アクセサリーと装備はそのまま', () => {
+  const forSale = CHARACTER_IDS.flatMap((id) => SKINS[id].filter((s) => s.shop).map((s) => `${id}/${s.id}`));
+  assert.deepEqual(SKIN_GOODS.map((o) => o.id).sort(), forSale.sort(), '着せ替えの定義と品ぞろえが一致する');
+  for (const id of CHARACTER_IDS) assert.equal(SKIN_GOODS.filter((o) => o.id.startsWith(`${id}/`)).length, 2, id);
+  for (const { id, price } of SKIN_GOODS) {
+    assert.ok(price > 0 && !TRACK.some((r) => r.skin === id), 'シーズン報酬とは重ならない');
+    const [who, skin] = id.split('/');
+    const s = { ...fresh(price), looks: { [who]: { skin: 'normal', accessory: 'cap' }, other: { skin: 'x' } } };
+    assert.ok(!unlocked(who, skinOf(who, { skin }), s.owned) && !owns(s, 'skin', id) && equip(s, 'skin', id) === null);
+    const got = { ...s, ...buy(s, 'skin', id) };
+    assert.deepEqual([got.points, got.owned], [0, { [`skin/${id}`]: true }]);
+    assert.ok(unlocked(who, skinOf(who, { skin }), got.owned) && !equipped(got, 'skin', id));
+    const on = { ...got, ...equip(got, 'skin', id) };
+    assert.deepEqual(on.looks, { [who]: { skin, accessory: 'cap' }, other: { skin: 'x' } });
+    assert.ok(equipped(on, 'skin', id));
+    assert.deepEqual([on.equip, cleanEquip(on)], [s.equip, s.equip], 'スキルとエモートの枠は使わない');
+  }
+});
+
+test('スキル：身軽・じたばた・受け身・長ぐつは、プレイヤーだけの倍率として効く', () => {
+  const jumpCost = (perks) => { const { w, me } = arena({ perks, gap: 300 }); step(w, { ...idle, jump: true }); return 100 - me.stamina; };
+  assert.ok(jumpCost({ hop: 0.5 }) < jumpCost() - 3);
+  const free = (perks) => { // 掴まれて、毎秒5回の連打で抜けるまで
+    const { w, me, foe } = arena({ perks, gap: 30 });
+    w.noTagBack = 9; w.lastOniId = me.id;
+    foe.face = { x: -1, y: 0 };
+    assert.ok(useFoul(w, foe, 'seize'));
+    let t = 0;
+    for (; me.lock?.kind === 'seized' && t < 5; t += STEP) step(w, { ...idle, press: Math.round(t / STEP) % 12 === 0 });
+    return t;
+  };
+  assert.ok(free({ mash: 1.5 }) < free() - 0.1);
+  const down = (perks) => { const { w, me } = arena({ perks, gap: 300 }); disable(w, me, 'fall', 1.3); let t = 0; for (; me.lock; t += STEP) step(w, idle); return t; };
+  assert.ok(Math.abs(down({ rise: 1.3 }) - 1) < 0.04 && Math.abs(down() - 1.3) < 0.04);
+  const wade = (perks) => { const { w, me } = arena({ perks, gap: 300, zones: [{ kind: 'pond', x: 500, y: 400, rx: 300, ry: 100 }] }); step(w, idle); const x = me.x; run(w, 0.5, { x: 1, y: 0 }); return (me.x - x) / 0.5 / TUNE.runnerSpeed; };
+  assert.ok(Math.abs(wade() - 0.55) < 0.02 && Math.abs(wade({ mire: 0.5 }) - 0.775) < 0.02);
 });

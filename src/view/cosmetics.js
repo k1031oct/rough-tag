@@ -16,6 +16,9 @@ const kuroe = (body, belly, tuft, wing) => ({ '#223c78': body, '#4a5887': belly,
 
 // season: シーズン報酬で手に入れるまで選べない（meta/season.js の TRACK）
 const matsuri = (swatch, colors, extra) => skin('matsuri', 'おまつり', 'Festival', swatch, colors, { season: true, ...extra });
+const hoshi = (swatch, colors, extra) => skin('hoshi', 'ほしぞら', 'Starry Night', swatch, colors, { season: true, mark: 'stars', ...extra });
+// ショップで買うまで選べない（値段は meta/shop.js の SKIN_GOODS）
+const goods = (id, ja, en, swatch, colors, extra) => skin(id, ja, en, swatch, colors, { shop: true, ...extra });
 
 export const SKINS = {
   pyoko: [
@@ -25,6 +28,9 @@ export const SKINS = {
     skin('cocoa', 'ココア', 'Cocoa', '#a9744f', pyoko('#a9744f', '#e3c3a0', '#8b5a3b', '#f0a48f'), { mark: 'spots' }),
     skin('sky', 'そらしま', 'Sky Stripe', '#9ccdf4', pyoko('#9ccdf4', '#e2f2fd', '#7db9ea', '#f5a3b4'), { mark: 'stripes' }),
     matsuri('#ffdf6e', pyoko('#ffdf6e', '#fff3c4', '#f7c94a', '#f5836b'), { mark: 'stripes' }),
+    goods('ushi', 'うし柄', 'Moo Cow', '#f4f1f2', pyoko('#ffffff', '#ffe3e6', '#6d5a66', '#f5a3b4'), { mark: 'cow' }),
+    goods('melon', 'メロンソーダ', 'Melon Soda', '#c2e67c', pyoko('#c2e67c', '#f1fbd6', '#93cc58', '#f58aa0'), { mark: 'dots' }),
+    hoshi('#a9b0f0', pyoko('#a9b0f0', '#e8eafc', '#8890e0', '#ffd76e')),
   ],
   dogu: [
     skin('normal', 'いつもの', 'Classic', '#8f5533'),
@@ -32,6 +38,9 @@ export const SKINS = {
     skin('sand', '砂山', 'Sandhill', '#d9b071', dogu('#d9b071', '#e8c892', '#f7e6c4')),
     skin('clay', '赤土', 'Clay', '#b4553c', dogu('#b4553c', '#c76e52', '#e9b08f'), { mark: 'stripes' }),
     matsuri('#4f66b0', dogu('#4f66b0', '#6e84c8', '#c9d4f2'), { mark: 'speckle' }),
+    goods('moss', 'こけ', 'Moss', '#7f9f55', dogu('#7f9f55', '#9cb873', '#dbe6b4'), { mark: 'cow' }),
+    goods('plum', 'うめ', 'Plum', '#c0688a', dogu('#c0688a', '#d58aa5', '#f6d3dd'), { mark: 'dots' }),
+    hoshi('#7d66b4', dogu('#7d66b4', '#9c88cc', '#dcd0f2')),
   ],
   tanukeru: [
     skin('normal', 'いつもの', 'Classic', '#e0a233'),
@@ -39,6 +48,9 @@ export const SKINS = {
     skin('maple', 'もみじ', 'Maple', '#dc6d3a', tanukeru('#dc6d3a', '#6b2a20'), { mark: 'stripes' }),
     skin('matcha', '抹茶', 'Matcha', '#a5b85a', tanukeru('#a5b85a', '#4d5a2a'), { mark: 'speckle' }),
     matsuri('#d8475a', tanukeru('#d8475a', '#54182a'), { mark: 'spots' }),
+    goods('ramune', 'ラムネ', 'Ramune', '#86cfe2', tanukeru('#86cfe2', '#2f6480'), { mark: 'dots' }),
+    goods('momo', 'もも', 'Peach', '#f5a8ae', tanukeru('#f5a8ae', '#98495e'), { mark: 'check' }),
+    hoshi('#6a86d6', tanukeru('#6a86d6', '#28336e')),
   ],
   hariki: [
     skin('normal', 'いつもの', 'Classic', '#8c6040'),
@@ -46,6 +58,9 @@ export const SKINS = {
     skin('ocean', 'うみ', 'Ocean', '#2f78c4', hariki('#1f569c', '#4391db', '#e4eefb', '#f3f8ff', '#a9c6ea'), { face: { brow: '#1f569c' } }),
     skin('cactus', 'サボテン', 'Cactus', '#3f9a56', hariki('#2a7440', '#56b06c', '#eaf4cc', '#f6fbe2', '#b9d38c'), { face: { brow: '#2a7440' } }),
     matsuri('#f2b61c', hariki('#d9930a', '#f7c93f', '#fff4d0', '#fffaea', '#f3c78a'), { face: { brow: '#a86a00' } }),
+    goods('lava', 'ようがん', 'Lava', '#e2562c', hariki('#43333c', '#e2562c', '#f6cfa8', '#fbe3c6', '#d98a5c'), { face: { brow: '#43333c' }, mark: 'cow' }),
+    goods('cotton', 'わたあめ', 'Cotton Candy', '#f2a0cc', hariki('#f2a0cc', '#93cdf2', '#fff1f8', '#fffafd', '#f7bfdc'), { face: { brow: '#c2608f' }, mark: 'dots' }),
+    hoshi('#7e60c4', hariki('#563a96', '#8e70d2', '#f1eafe', '#faf7ff', '#bda8ea'), { face: { brow: '#563a96' } }),
   ],
   puko: [
     skin('normal', 'いつもの', 'Classic', '#4b3673'),
@@ -53,6 +68,9 @@ export const SKINS = {
     skin('azuki', 'あずき', 'Azuki', '#7b3140', puko('#7b3140', '#a65b68', '#5a212e')),
     skin('teal', 'ふかうみ', 'Deep Sea', '#1f5f6e', puko('#1f5f6e', '#4b8f9c', '#15454f'), { mark: 'stripes' }),
     matsuri('#c9447f', puko('#c9447f', '#ef9cc0', '#8f2a58'), { mark: 'spots' }),
+    goods('mikan', 'みかん', 'Mandarin', '#dc7a2c', puko('#dc7a2c', '#f6bd84', '#98501a'), { mark: 'dots' }),
+    goods('wakaba', 'わかば', 'New Leaf', '#4f9a58', puko('#4f9a58', '#a2d3a0', '#2f6638'), { mark: 'check' }),
+    hoshi('#35589e', puko('#35589e', '#8ba6de', '#1f3566')),
   ],
   kuroe: [
     skin('normal', 'いつもの', 'Classic', '#223c78'),
@@ -60,13 +78,16 @@ export const SKINS = {
     skin('forest', '森', 'Forest', '#1f5a41', kuroe('#1f5a41', '#3f8263', '#2d6d51', '#4d9572')),
     skin('violet', 'すみれ', 'Violet', '#4b3a94', kuroe('#4b3a94', '#7462bd', '#5c4aa8', '#8573cc')),
     matsuri('#e6e9f4', kuroe('#e6e9f4', '#ffffff', '#c4cbe0', '#f5f7ff')),
+    goods('peacock', 'くじゃく', 'Peacock', '#1b8a90', kuroe('#1b8a90', '#7cc46a', '#2f62b4', '#46b0a0'), { mark: 'dots' }),
+    goods('flamingo', 'フラミンゴ', 'Flamingo', '#ec7f9e', kuroe('#ec7f9e', '#fbc4d2', '#d05a80', '#f7a8bd'), { mark: 'stripes' }),
+    hoshi('#1a2148', kuroe('#1a2148', '#e8c95e', '#e8c95e', '#3c4684'), { mark: 'plain' }),
   ],
 };
 
 // 頭のどこに付けるか（頭の中心が原点、+Z が正面）。top: 頭のてっぺん, clip: こめかみの上, eyes: 目の前 [間隔, 高さ, 奥行き]
 const MOUNT = {
   pyoko: { top: [0, 14.6, 4], clip: [12.6, 10.6, 8.4], eyes: [8.8, -0.4, 17] },
-  dogu: { top: [0, 20.8, 0], clip: [13.4, 9.6, 9.6], eyes: [8.8, -0.4, 17] },
+  dogu: { top: [0, 22.4, 0], clip: [13.4, 9.6, 9.6], eyes: [8.8, -0.4, 17] },
   tanukeru: { top: [0, 16.8, 3], clip: [12, 13.4, 7.6], eyes: [8.8, -0.4, 19] },
   hariki: { top: [0, 19, 5], clip: [11.6, 14, 9], eyes: [8.8, -0.4, 17] },
   puko: { top: [0, 16, 3], clip: [12, 13.2, 7.6], eyes: [8.8, -0.4, 17] },
@@ -136,7 +157,7 @@ export const trinketParts = (id) => (id === HANKY
   ? [box('#ffffff', [17, 2.4, 17], [0, 1.4, 0], [0, 12, 0], 1), box('#7fb8ef', [17.2, 2.6, 3], [0, 1.5, 3], [0, 12, 0], 1), box('#ffffff', [12, 2.4, 12], [1, 3.6, -1], [0, 40, 0], 1)]
   : accessoryOf({ accessory: id }).parts({ top: [0, 1, 0], clip: [0, 6, -3], eyes: [8.8, 7, 0] }));
 // 選べるか。owned は保存データの持ち物
-export const unlocked = (id, s, owned) => !s.season || owned[`skin/${id}/${s.id}`] === true;
+export const unlocked = (id, s, owned) => !(s.season || s.shop) || owned[`skin/${id}/${s.id}`] === true;
 // 保存された値がなくなった項目を指していても、既定の見た目に直す
 export const cleanLook = (id, look) => ({ skin: skinOf(id, look).id, accessory: accessoryOf(look).id });
 

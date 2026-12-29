@@ -57,6 +57,7 @@ export const SFX = {
   jump: (me) => tone('sine', 280, 560, 0.14, me ? 0.12 : 0.02),
   chute: (me) => tone('sine', 900, 260, 0.4, me ? 0.1 : 0.03),
   rustle: (me) => { tone('sawtooth', 2400, 1500, 0.07, me ? 0.03 : 0.01); tone('sawtooth', 2000, 1200, 0.07, me ? 0.03 : 0.01, 0.09); },
+  blow: () => { tone('sine', 240, 620, 0.9, 0.05); tone('sawtooth', 1500, 2300, 0.8, 0.012, 0.1); },
   gush: () => tone('sawtooth', 300, 1400, 0.5, 0.03),
   spring: (me) => { tone('triangle', 160, 900, 0.2, me ? 0.2 : 0.04); tone('sine', 500, 1400, 0.25, me ? 0.1 : 0.02, 0.08); },
   wade: (me) => tone('sine', 420, 180, 0.18, me ? 0.12 : 0.02),
