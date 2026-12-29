@@ -29,8 +29,20 @@ h3 { font-size: 14px; opacity: .75; }
 .go.main { background: var(--grain) #d3303b; color: #fff; }
 .go.main:hover { background-color: #e5424d; }
 .go:active { filter: brightness(.85); }
-.go { transition: transform .12s cubic-bezier(.3, 1.8, .5, 1); }
-.go:hover:enabled, .go:focus-visible { transform: scale(1.04) rotate(-1deg); }
+/* 紙の札は、上の縁を留めてある。指すと下の縁が手前に反り、その分だけ影が離れて薄くなる。押すと下の面に付く
+   --up: 風でそよぐ分（タイトル） / --hov: 指したときの分 / --tilt: 貼ったときの傾き。0で平ら、1で反った状態 */
+:is(.go, #plate, .modes .card, #stages .card) {
+  --k: calc(var(--up, 0) + var(--hov, 0));
+  --lift: inset 0 calc(var(--k) * -9px) calc(max(0, var(--k)) * 10px) calc(max(0, var(--k)) * -7px) rgba(80, 50, 20, .34), 0 calc(2px + var(--k) * 5px) calc(3px + max(0, var(--k)) * 5px) rgba(43, 20, 50, calc(.3 - var(--k) * .1)), 0 calc(14px + var(--k) * 13px) calc(14px + max(0, var(--k)) * 9px) -8px rgba(43, 20, 50, calc(.45 - var(--k) * .12));
+  transform-origin: 50% 0;
+  transform: perspective(620px) rotateX(calc(var(--k) * var(--bow, 12deg))) rotate(var(--tilt, 0deg));
+  border-radius: 0 0 50% 50% / 0 0 calc(max(0, var(--k)) * 5px) calc(max(0, var(--k)) * 5px);
+  transition: --hov .3s cubic-bezier(.3, 1.9, .5, 1);
+}
+:is(.go:enabled, #plate, .modes .card:enabled, #stages .card):is(:hover, :focus-visible) { --hov: 1; }
+:is(.go:enabled, #plate, .modes .card:enabled, #stages .card):active { --hov: -.12; transition-duration: .07s; }
+/* 貼る：上の縁が先に付き、下の縁が遅れて寝て、小さくはね返る */
+@keyframes paste { from { --up: 4.4; opacity: 0; } 30% { opacity: 1; } 62% { --up: 0; } 78% { --up: .5; } to { --up: 0; } }
 .row { display: flex; flex-direction: row-reverse; gap: 12px; justify-content: center; width: 100%; }
 
 /* 全画面共通：左に面を1枚置き、右の「場所」にキャラを大きく立たせる */
@@ -60,30 +72,29 @@ h3 { font-size: 14px; opacity: .75; }
 #title .go { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 #title nav .go:not(.main) { height: clamp(54px, 13vh, 96px); }
 #title .go i { font-style: normal; font-size: clamp(18px, 5vh, 36px); line-height: 1; }
-#start { transform: rotate(-2.5deg); }
-#toShop { transform: rotate(-2deg); }
-#toSeason { transform: rotate(1.5deg); }
-#dress { transform: rotate(-1deg); }
+#start { --tilt: -2.5deg; --bow: 8deg; }
+#toShop { --tilt: -2deg; }
+#toSeason { --tilt: 1.5deg; }
+#dress { --tilt: -1deg; }
 #title #start { height: clamp(56px, 16vh, 120px); font-size: clamp(28px, 8.4vh, 62px); font-weight: 900; }
 #title :is(#config, #leave) { position: absolute; right: max(3vw, 14px); bottom: max(3vh, 10px); width: auto; padding: 0 20px; height: 44px; font-size: 15px; }
-/* タイトルのボタンは、水に浮かぶようにゆっくり漂う。漂うのは translate、傾きと浮き上がりは transform で、互いに邪魔しない
-   指しているものは止まって浮き上がり（押しやすさのため）、浮いた分だけ下へ当たりを広げて、縁でちらつかせない */
-#title :is(nav .go, #config, #leave, #plate) { position: relative; animation: float 5.2s ease-in-out infinite; box-shadow: var(--ring, 0 0 transparent), 0 16px 12px -9px rgba(43, 20, 50, .5); }
+/* タイトルのボタンは、水に浮かぶようにゆっくり漂う。漂うのは translate、反りと傾きは transform で、互いに邪魔しない
+   ときどき風が通り、下の縁が不ぞろいに反る（breeze）。指しているものは止まって反り返り、浮いた分だけ下へ当たりを広げて、縁でちらつかせない */
+#title :is(nav .go, #config, #leave, #plate) { position: relative; animation: float 5.2s ease-in-out infinite; box-shadow: var(--ring, 0 0 transparent), var(--lift); }
+.bendy #title :is(nav .go, #config, #leave, #plate) { animation: float var(--slow, 5.2s) ease-in-out var(--off, 0s) infinite, paste .42s ease-in calc(var(--turn, 0) * 45ms) backwards, breeze calc(var(--slow, 5.2s) * 1.7) linear calc(.6s + var(--turn, 0) * .5s) infinite; }
+#title .catch { transform-origin: 0 0; }
+@keyframes breeze { 0%, 34%, 100% { --up: 0; } 5% { --up: .5; animation-timing-function: ease-out; } 9% { --up: .28; } 14% { --up: .85; animation-timing-function: ease-in-out; } 19% { --up: .4; } 23% { --up: .56; } 28% { --up: -.05; } 31% { --up: .1; } }
 #title :is(#config, #leave, #plate) { position: absolute; }
 #title #leave { right: calc(max(3vw, 14px) + 118px); padding: 0 14px; }
-#toShop { animation-duration: 4.6s !important; animation-delay: -1.2s !important; }
-#toSeason { animation-duration: 5.4s !important; animation-delay: -3.1s !important; }
-#dress { animation-duration: 4.9s !important; animation-delay: -2.2s !important; }
-#config { animation-duration: 5.8s !important; animation-delay: -.8s !important; }
-#leave { animation-duration: 5s !important; animation-delay: -2.7s !important; }
-#plate { animation-duration: 6.4s !important; animation-delay: -4s !important; transition: transform .16s ease-out; }
+#toShop { --slow: 4.6s; --off: -1.2s; --turn: 1; }
+#toSeason { --slow: 5.4s; --off: -3.1s; --turn: 2; }
+#dress { --slow: 4.9s; --off: -2.2s; --turn: 3; }
+#config { --slow: 5.8s; --off: -.8s; --turn: 5; }
+#leave { --slow: 5s; --off: -2.7s; --turn: 4; }
+#plate { --slow: 6.4s; --off: -4s; --turn: 2.5; --bow: 7deg; }
 @keyframes float { 0%, 100% { translate: 0 2px; } 50% { translate: 0 -3px; } }
-#title :is(nav .go, #config, #leave, #plate):is(:hover, :focus-visible) { box-shadow: var(--ring, 0 0 transparent), 0 24px 16px -12px rgba(43, 20, 50, .42); }
 #title :is(nav .go, #config, #leave, #plate):hover { animation-play-state: paused; }
-#title :is(nav .go, #config, #leave):is(:hover, :focus-visible) { transform: translateY(-5px) scale(1.04) rotate(-1deg); }
-#title #plate:is(:hover, :focus-visible) { transform: translateY(-4px); }
 #title :is(nav .go, #config, #leave, #plate):hover::after { content: ''; position: absolute; inset: 0 0 -9px; }
-#title :is(nav .go, #config, #leave, #plate):active { transform: translateY(1px); box-shadow: 0 9px 7px -6px rgba(43, 20, 50, .55); }
 @media (prefers-reduced-motion: reduce) { .ch, .sly #logo svg, #title :is(nav .go, #config, #leave, #plate) { animation: none !important; } }
 
 .picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 4px; width: 100%; }
@@ -112,8 +123,22 @@ h3 { font-size: 14px; opacity: .75; }
 .list > .leaf { flex: 0 1 auto; min-height: 0; overflow: auto; margin: -7px; padding: 7px; background: var(--grain) var(--paper); }
 .leaf > * { flex: none; }
 .leaf > p { font-size: 14px; opacity: .85; }
-/* めくれていく古い紙の写し（view/paper.js） */
-.flying { position: absolute !important; z-index: 4; grid-area: auto !important; margin: 0 !important; max-height: none !important; max-width: none !important; pointer-events: none; overflow: hidden !important; will-change: transform; box-shadow: 0 6px 18px rgba(43, 20, 50, .35); }
+/* 動いている紙の写し（view/paper.js）。.bit は紙を分けた帯、.back は裏（表の字がうっすら透ける）、.dim は陰、.cast は下の面に落ちる影 */
+.flying { position: fixed; inset: 0; z-index: 5; overflow: hidden; pointer-events: none; }
+.paper { position: absolute; text-align: left; }
+.bit, .cast { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+.bit.back { background: var(--grain) var(--paper, #fff8ea); box-shadow: inset 0 0 0 1px rgba(96, 70, 40, .3); }
+.bit.dim { background: #3a2030; opacity: 0; }
+.cast { background: #2b1432; opacity: 0; }
+.cast.near { filter: blur(4px); }
+.cast.far { filter: blur(20px); }
+.shell { display: contents !important; }
+.shell::before, .shell::after { content: none !important; }
+.copy { position: absolute !important; margin: 0 !important; max-width: none !important; max-height: none !important; min-height: 0 !important; rotate: none !important; transform: none !important; animation: none !important; transition: none !important; box-shadow: none !important; outline: 1px solid rgba(96, 70, 40, .18); outline-offset: -1px; }
+.still .copy { outline: none; }
+.copy.leaf { overflow: hidden !important; }
+.flying .copy * { animation: none !important; transition: none !important; }
+.fresh #stars .on { color: inherit; } /* 通知表が届いてから、星が押される */
 .list h2 { font-size: 26px; }
 .look { grid-area: 2 / 2 / 4 / 3; pointer-events: none; position: relative; }
 .list:nth-last-child(2) { grid-row: 2 / 4; }
@@ -220,11 +245,10 @@ kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padd
 .hail p { font-size: 17px !important; opacity: 1 !important; font-weight: 700; }
 /* モード：キャラをはさんで、左右に1枚ずつ */
 #mode .list { grid-area: 2 / 1 / 4 / 4; margin: 0; padding: 0 24px 22px; max-height: none; align-self: stretch; background: none; box-shadow: none; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, .92fr) minmax(0, 1fr); gap: 16px 0; }
-#mode .card:enabled { align-self: center; height: min(100%, 48vh); transition: transform .14s cubic-bezier(.3, 1.8, .5, 1); }
+#mode .card:enabled { align-self: center; height: min(100%, 48vh); --bow: 7deg; }
 #mode [data-mode=run] { grid-area: 1 / 1; background-color: #ffdf47; rotate: -3deg; }
 #mode [data-mode=oni] { grid-area: 1 / 3; background-color: #d3303b; color: #fff; rotate: 3deg; }
 #mode [data-mode=oni] em { color: #ffe14d; }
-#mode .card:enabled:is(:hover, :focus-visible) { transform: scale(1.05); }
 #mode .card:disabled { grid-area: 2 / 1 / 3 / 4; justify-self: center; background-color: #ebe0cc; flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 2px 12px; padding: 6px 18px 8px; }
 #mode .look { margin-bottom: 56px; }
 /* 下の帯に並ぶシーズンの段階。全部を1列で見渡せるよう、名前は右の札にだけ出す */
@@ -243,7 +267,7 @@ kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padd
 #shop .good b { font-size: clamp(12px, 1.2vw, 17px); }
 #shop .shelf { padding: 4px 2px; min-width: 0; }
 #shop .shelf em { font-size: 11px; }
-@media (prefers-reduced-motion: reduce) { .go, .card, #title #plate { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .go, .card, #title #plate { transition: none !important; } .strip, #pause > *, #bye > *, .say { animation: none !important; } }
 
 /* 結果：左に成績、右に3Dのキャラのリアクションとひとこと */
 #final .list { gap: 6px; }
@@ -252,11 +276,12 @@ kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padd
 #final .detail { grid-area: 1 / 3 / 4 / 4; align-self: center; }
 .center .say { top: 2%; left: 68%; right: auto; max-width: none; white-space: nowrap; rotate: 2deg; }
 #final #earned b { font-size: clamp(26px, 3.4vw, 46px); font-weight: 900; display: block; }
-#stars .on { animation: stamp .42s cubic-bezier(.2, 1.7, .5, 1) backwards; }
-#stars :nth-child(2) { animation-delay: .22s; }
-#stars :nth-child(3) { animation-delay: .44s; }
+/* 星のはんこ：勢いよく下りて、紙に当たってつぶれ、にじんで落ち着く。通知表が届いてから押す */
+#stars .on { animation: stamp .36s .42s backwards; }
+#stars :nth-child(2) { animation-delay: .62s; }
+#stars :nth-child(3) { animation-delay: .82s; }
 #stars span { display: inline-block; }
-@keyframes stamp { from { transform: scale(3) rotate(40deg); opacity: 0; } }
+@keyframes stamp { from { transform: scale(2.1) rotate(16deg); opacity: 0; animation-timing-function: cubic-bezier(.6, 0, 1, .6); } 40% { transform: scale(.9, .84) rotate(-3deg); opacity: 1; filter: brightness(.62); } 62% { transform: scale(1.05) rotate(1deg); filter: brightness(.86); } to { transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { #stars .on { animation: none; } }
 #final #stars { font-size: clamp(38px, 7.6vw, 108px); opacity: 1; letter-spacing: 0; white-space: nowrap; }
 #final dl { width: 100%; margin: 2px 0 6px; }
@@ -264,7 +289,6 @@ kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padd
 #final #home { font-size: 17px; height: 48px; }
 #final #earned { font-size: 14px; opacity: 1; }
 /* ステージ：左に見取り図を3枚重ね、右はその場所そのもの */
-#stages .card:is(:hover, :focus-visible) { rotate: -1deg; }
 #stages .card { flex: 1 0 104px; min-height: 0; padding: 0 16px 0 0; display: grid; grid-template-columns: 42% 1fr; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); gap: 4px 16px; overflow: hidden; }
 .stage canvas { grid-row: 1 / 3; width: 100%; height: 100%; min-height: 0; object-fit: contain; display: block; }
 .card.stage b { font-size: 26px; align-self: end; }
@@ -310,6 +334,14 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 
 #pause { background: rgba(43, 34, 51, .45); }
 #pause > * { rotate: -2deg; }
+.bendy :is(#pause, #bye) > * { animation: paste .36s ease-in backwards; }
+:is(#pause, #bye) > :nth-child(2) { animation-delay: 40ms !important; }
+:is(#pause, #bye) > :nth-child(3) { animation-delay: 80ms !important; }
+/* 下の帯：下からすべり込み、上の縁が遅れて寝る。吹き出し：上の縁から垂れて、揺れて止まる */
+.strip { transform-origin: 50% 100%; animation: tuck .4s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes tuck { from { transform: perspective(900px) translateY(105%) rotateX(38deg); } 60% { transform: perspective(900px) translateY(0) rotateX(9deg); } 80% { transform: perspective(900px) rotateX(-2deg); } to { transform: perspective(900px); } }
+.say { transform-origin: 50% 0; animation: hang .5s .3s ease-out backwards; }
+@keyframes hang { from { transform: perspective(600px) rotateX(-70deg); opacity: 0; } 40% { transform: perspective(600px) rotateX(22deg); opacity: 1; } 68% { transform: perspective(600px) rotateX(-9deg); } 86% { transform: perspective(600px) rotateX(4deg); } to { transform: perspective(600px); } }
 #pause h2 { padding: 8px 40px 12px; font-size: clamp(34px, 11vmin, 84px); }
 #pause .go { width: 340px; height: 72px; font-size: 26px; font-weight: 900; }
 /* 終了画面：一時停止と同じ形 */
@@ -365,16 +397,21 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 #season .list { background: repeating-linear-gradient(transparent 0 27px, rgba(60, 110, 70, .13) 27px 28px), var(--grain) var(--paper); }
 #season .list > .leaf { background: none; }
 #season .list h2 { border-bottom: 3px double rgba(43, 34, 51, .55); padding-bottom: 4px; }
-#season :is(.list, .detail)::before, #title #toSeason::before { content: ''; position: absolute; z-index: 1; top: -8px; left: 50%; width: 19px; height: 19px; margin-left: -10px; rotate: none; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #ffb9b0 0 12%, #e2414b 30%, #a3202c 78%); box-shadow: 2px 5px 4px rgba(43, 20, 50, .45); }
-#season .detail::before { background: radial-gradient(circle at 36% 30%, #cfe4ff 0 12%, #4a84d6 30%, #27539a 78%); }
+#season .detail::before { display: none; }
+#season .list::before, #title #toSeason::before { content: ''; position: absolute; z-index: 1; top: -8px; left: 50%; width: 19px; height: 19px; margin-left: -10px; rotate: none; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #ffb9b0 0 12%, #e2414b 30%, #a3202c 78%); box-shadow: 2px 5px 4px rgba(43, 20, 50, .45); }
+/* 右の札は、大きな付箋。上の帯が、のりの付いた所 */
+#season .detail { --paper: #ffe1d6; background: linear-gradient(rgba(160, 70, 50, .13), rgba(160, 70, 50, .05) 26px, transparent 27px), var(--grain) var(--paper); }
 #track .step { box-shadow: var(--ring, 0 0 transparent), inset -2px 0 rgba(43, 34, 51, .12); background-color: #fffdf2; }
 #track .step[data-status=have] { background-color: #dff0d2; }
 #track .step[aria-pressed=true] { background-color: var(--mark); box-shadow: var(--ring, 0 0 transparent), inset 0 6px #d3303b; }
 /* 更衣室：方眼の記録カードを、水色のテープで。下の帯は名札 */
 #custom .list, #custom .list > .leaf, #custom .detail, #char .detail { background: linear-gradient(rgba(60, 130, 165, .13) 1px, transparent 1px) 0 0 / 100% 16px, linear-gradient(90deg, rgba(60, 130, 165, .13) 1px, transparent 1px) 0 0 / 16px 100%, var(--grain) var(--paper); }
 #custom .list > .leaf { background: none; }
-#custom .leaf.flying { background: var(--grain) var(--paper); }
+#custom .list > .leaf.copy { background: var(--grain) var(--paper); }
 #custom .list::before { display: none; }
+/* 綴じた冊子なので、中身が短いページでも紙の大きさは変えない */
+:is(#shop, #custom) .list { align-self: stretch; }
+:is(#shop, #custom) .list > .leaf { flex: 1 1 auto; }
 #custom .detail::before, #char .detail::before { background: var(--tape), rgba(150, 205, 226, .88); }
 .strip .who { background-color: #fff; box-shadow: var(--ring, 0 0 transparent), inset 0 8px var(--own), 0 2px 3px rgba(43, 20, 50, .3); padding-top: 8px; }
 .strip .who[aria-pressed=true] { background-color: var(--mark); box-shadow: var(--ring, 0 0 transparent), inset 0 8px var(--own), inset 0 -7px #d3303b, 0 5px 6px rgba(43, 20, 50, .4); }
@@ -384,7 +421,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 #stage .sheet header { background: var(--grain) #8f5a38; }
 #stage .sheet header h2 { background: var(--grain) var(--paper); color: var(--ink); padding: 4px 16px 6px; rotate: -1deg; }
 #stage .list, #stage .leaf { background: var(--grain) #c99a63; }
-#stages .card { box-shadow: var(--ring, 0 0 transparent), 0 3px 5px rgba(43, 20, 50, .4); background-color: #fffdf6; padding: 6px 16px 6px 6px; position: relative; }
+#stages .card { --bow: 9deg; box-shadow: var(--ring, 0 0 transparent), var(--lift); background-color: #fffdf6; padding: 6px 16px 6px 6px; position: relative; }
 #stages .card::before { content: ''; position: absolute; right: 9px; top: 8px; width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #cfe4ff 0 12%, #4a84d6 30%, #27539a 78%); box-shadow: 1px 3px 3px rgba(43, 20, 50, .4); }
 /* ラウンドの合間：小さな黒板と、連絡プリント。反則はノートの切れ端 */
 .center :is(#roundNo, #marks), #pause h2 { background: var(--grain) #2c5646; color: #f4fbef; box-shadow: inset 0 -5px #b98a55, var(--lift); padding-bottom: 11px; }
@@ -467,7 +504,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   #title #plate::before { width: 46px; height: 11px; top: -7px; }
   #title #start::before { width: 46px; height: 12px; right: -14px; }
   #title .catch::before { width: 30px; height: 11px; margin-left: -14px; }
-  #season .detail::before, #season .list::before, #title #toSeason::before { width: 14px; height: 14px; margin-left: -7px; }
+  #season .list::before, #title #toSeason::before { width: 14px; height: 14px; margin-left: -7px; }
   .side { padding-left: 32px; background-size: 100% 48px, 0 0, auto, auto; background-position: -8px 0, 0 0, 0 0, 0 0; }
   .tabs { gap: 3px; }
   .tabs .pick { padding: 2px 0; font-size: 11px; white-space: nowrap; }
