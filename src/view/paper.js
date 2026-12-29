@@ -14,6 +14,15 @@ export function motion(kind, way) {
   return { origin: '50% 100%', time: 280, frames: [{ transform: 'translate(0, 0) rotate(0deg)', opacity: 1 }, { opacity: 1, offset: 0.55 }, { transform: `translate(${way * 36}px, 62%) rotate(${way * 9}deg)`, opacity: 0 }] };
 }
 
+// 紙の写し。絵（canvas）は複製に引き継がれないので、描き直す
+export function copyOf(e) {
+  const copy = e.cloneNode(true);
+  const all = (x) => [...(x.matches?.('canvas') ? [x] : []), ...x.querySelectorAll('canvas')];
+  const drawn = all(copy);
+  all(e).forEach((c, i) => { if (c.width && c.height) drawn[i].getContext('2d').drawImage(c, 0, 0); });
+  return copy;
+}
+
 export function createPapers(calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches) {
   const written = new Map(); // 紙ごとに、いま書いてある物と並び順
   const clear = () => { for (const e of document.querySelectorAll('.flying')) e.remove(); };
@@ -26,13 +35,11 @@ export function createPapers(calm = () => matchMedia('(prefers-reduced-motion: r
       written.set(e, { key, order });
       if (!was || was.key === key || !e.offsetParent || calm()) return;
       for (const old of host.querySelectorAll(':scope > .flying')) if (old.from === e) old.remove(); // 続けて押したら、前の写しは捨てる
-      const copy = e.cloneNode(true);
+      const copy = copyOf(e);
       copy.from = e;
       copy.classList.add('flying');
       copy.inert = true;
       copy.ariaHidden = 'true';
-      const drawn = copy.querySelectorAll('canvas'); // 絵は写しに引き継がれないので、描き直す
-      e.querySelectorAll('canvas').forEach((c, i) => { if (c.width && c.height) drawn[i].getContext('2d').drawImage(c, 0, 0); });
       const { origin, time, frames } = motion(kind, way || Math.sign(order - was.order) || 1);
       let [x, y] = [e.offsetLeft, e.offsetTop];
       for (let p = e.offsetParent; p && p !== host && host.contains(p); p = p.offsetParent) [x, y] = [x + p.offsetLeft - p.scrollLeft, y + p.offsetTop - p.scrollTop];
