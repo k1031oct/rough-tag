@@ -249,7 +249,7 @@ test('装備：スキルは2つまでで付け外しでき、エモートは種�
   assert.equal(equip(s, 'express', 'butt'), null, 'あおりは、エモートの枠に入らない');
 });
 
-test('保存データ：壊れた装備は直し、以前の保存からも始められる', async () => {
+test('保存データ：壊れた装備は直し、以前の保存は残高だけ0に戻して引き継ぐ', async () => {
   const none = { skills: [], taunt: 'tongue', express: 'wave' };
   for (const bad of [undefined, null, 7, { skills: 'x', taunt: 'gone' }, { skills: ['breath', 'constructor'], taunt: 'nap', express: 'butt' }]) {
     assert.deepEqual(cleanEquip({ owned: {}, equip: bad }), none);
@@ -264,12 +264,19 @@ test('保存データ：壊れた装備は直し、以前の保存からも始�
   };
   try {
     const old = await open(JSON.stringify({ points: 1234, best: { 'run/pyoko': { points: 500, stars: 2 } }, looks: { pyoko: { skin: 'mint' } } }), 'old');
-    assert.deepEqual([old.save.points, old.save.owned, old.save.equip, old.save.season], [1234, {}, none, null], '残高は引き継ぐ');
+    assert.deepEqual([old.save.points, old.save.owned, old.save.equip, old.save.season], [0, {}, none, null], '旧換算の残高は0に戻す');
+    assert.deepEqual([old.save.best['run/pyoko'].points, old.save.looks.pyoko.skin], [500, 'mint'], '記録と見た目は残る');
     assert.equal(old.record('run', 'pyoko', { score: 400, stars: 3, won: 1 }, { points: 1300 }), false);
     assert.equal(old.record('run', 'pyoko', { score: 600, stars: 3, won: 1 }, { points: 1400, owned: { 'skill/legs': true } }), true);
     const again = await open(box['rough-tag/v1'], 'again');
-    assert.deepEqual([again.save.points, again.save.best['run/pyoko'].points, again.save.owned], [1400, 600, { 'skill/legs': true }]);
-    const broken = await open(JSON.stringify({ points: -5, owned: 3, equip: [], season: { no: 'x', xp: null } }), 'broken');
+    assert.deepEqual([again.save.points, again.save.best['run/pyoko'].points, again.save.owned], [1400, 600, { 'skill/legs': true }], '移行は1回だけ');
+    // 番号が付く前の版でショップを使った保存：旧換算の残高が混ざっているので0にし、持ち物とシーズンは残す
+    const mixed = await open(JSON.stringify({ points: 5000, owned: { 'skill/legs': true }, equip: { ...none, skills: ['legs'] }, season: { no: 1, xp: 60 } }), 'mixed');
+    assert.deepEqual([mixed.save.points, mixed.save.owned, mixed.save.equip.skills, mixed.save.season], [0, { 'skill/legs': true }, ['legs'], { no: 1, xp: 60 }]);
+    mixed.remember({ volume: 1 });
+    mixed.remember({ points: 80 });
+    assert.equal((await open(box['rough-tag/v1'], 'mixed2')).save.points, 80, '直したあとに稼いだ分は消えない');
+    const broken = await open(JSON.stringify({ format: 2, points: -5, owned: 3, equip: [], season: { no: 'x', xp: null } }), 'broken');
     assert.deepEqual([broken.save.points, broken.save.owned, broken.save.equip, broken.save.season], [0, {}, none, null]);
     assert.equal((await open('{', 'junk')).save.points, 0);
   } finally {

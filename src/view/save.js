@@ -2,18 +2,21 @@
 import { cleanEquip } from '../meta/shop.js';
 
 const KEY = 'rough-tag/v1';
+// 保存の形式。2: ポイントが今の換算（meta/economy.js）になった。
+// 番号のない保存は、スコアがそのまま貯まっていた頃の残高を含むので、読むときに残高だけ0に直す（REPORT.md の Q30）
+const FORMAT = 2;
 // points: 使えるポイントの残高 / best: 最高スコア（points はスコアの値。以前の保存と形をそろえている）
 // owned: 手に入れた物 { 'skill/…' | 'emote/…' | 'skin/キャラ/スキン': true } / season: { no, xp }
-const EMPTY = { points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, lang: null };
+const EMPTY = { format: FORMAT, points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, lang: null };
 
 function load() {
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) ?? {};
     const obj = (v) => (v && typeof v === 'object' ? v : {});
     const data = {
-      ...EMPTY, ...d,
+      ...EMPTY, ...d, format: FORMAT,
       volume: [0, 1, 2, 3].includes(d.volume) ? d.volume : EMPTY.volume,
-      points: Number.isFinite(d.points) ? Math.max(0, Math.floor(d.points)) : 0,
+      points: d.format >= FORMAT && Number.isFinite(d.points) ? Math.max(0, Math.floor(d.points)) : 0,
       owned: { ...obj(d.owned) },
       season: Number.isInteger(d.season?.no) && Number.isFinite(d.season.xp) && d.season.xp >= 0 ? { no: d.season.no, xp: d.season.xp } : null,
       best: { ...obj(d.best) }, cleared: { ...obj(d.cleared) }, lastCommon: { ...obj(d.lastCommon) }, looks: { ...obj(d.looks) },
