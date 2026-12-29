@@ -97,6 +97,14 @@ test('見取り図：場内がすべて写り、流れと風の矢印はどの�
   }
 });
 
+test('見取り図：札の枠がどんな形でも、図の全体を見せる（枠に合わせて切らない）', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const rules = [...css.matchAll(/([^{}]*\.stage canvas[^{}]*)\{([^}]*)\}/g)].map((m) => m[2]);
+  assert.ok(rules.some((r) => /object-fit:\s*contain/.test(r)));
+  assert.ok(!rules.some((r) => /object-fit:\s*(cover|fill|none)/.test(r)));
+  assert.match(css, /#stages \.card \{[^}]*grid-template-rows: minmax\(0, 2fr\) minmax\(0, 3fr\)/); // 説明文が長くても、枠が札の外へのびない
+});
+
 test('AIの色違い：約半分は「いつもの」色で出てくる', () => {
   const rng = createRng(9);
   const n = Array.from({ length: 1000 }, () => randomLook('puko', rng).skin).filter((s) => s === 'normal').length;
