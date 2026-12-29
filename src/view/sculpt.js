@@ -251,36 +251,47 @@ function lash(color, r, line, width, flick = 0, s = 1.17) {
 
 const WHITE = '#fffdf8';
 export const INK = new THREE.Color('#1d1626');
-// 片目ぶんの部品。r: 半径 / skin: まぶたの色 / iris: 虹彩の色（なければ黒目だけ） / k: 右目=1、左目=-1（光はどちらも左上に入れる）
-// look: { up, low: まぶたの高さ [高さ, 傾き, 丸み], shut: 閉じた目の線, gaze: 視線, pupil: 黒目の大きさ, dot: 全部が黒目, swirl: ぐるぐる }
-export function eyeParts({ r, skin, line = INK, lash: rim = INK, iris = null, lashWidth = 0.9 }, look, k) {
+const SOOT = new THREE.Color('#3b2730'); // ふだんの目の縁
+// 片目ぶんの部品。rimless: ふだんの目に、白目のふちの線を付けない（眼鏡に埋まるため） / r: 半径 / skin: まぶたの色 / iris: 虹彩の色（なければ黒目だけ） / k: 右目=1、左目=-1（光はどちらも左上に入れる）
+// look: { up, low: まぶたの高さ [高さ, 傾き, 丸み], shut: 閉じた目の線, gaze: 視線, pupil: 黒目の大きさ, dot: 全部が黒目, swirl: ぐるぐる,
+//         glow: 瞳の下側の照り返し, spark: 映り込む光の大きさ, soft: 縁の線を細く、やわらかい色に, lashes: 閉じた目の、目じりのまつげの本数 }
+export function eyeParts({ r, skin, line = INK, lash: rim = INK, iris = null, lashWidth = 0.9, rimless = false }, look, k) {
   const [coat, shiny] = [[], []];
+  if (look.soft) rim = SOOT;
   if (look.shut) {
     coat.push(lid(skin, r, look.shut, 1), lid(skin, r, look.shut, -1));
     coat.push(lash(line, r, look.shut, lashWidth * 1.15));
+    for (let i = 0; i < (look.lashes ?? 0); i++) {
+      const x = 0.86 - i * 0.26;
+      const y = edge(look.shut, x);
+      coat.push(sweep(line, [ball1(x, y, 1.17, r), ball1(x, y, 1.17, r).add(new THREE.Vector3(r[0] * (0.2 - i * 0.05), -r[1] * (0.1 + i * 0.07), 0.1))], lashWidth * 0.62, { n: 4, sides: 5, flat: 0.7, out: new THREE.Vector3(0, 0, 1), shape: POINT }));
+    }
     return { coat, shiny };
   }
   const [gx, gy] = look.gaze ?? [0, 0];
   const ratio = r[0] / r[1];
   const p = look.pupil ?? 0.5;
   const at = [gx, gy];
-  if (look.dot) shiny.push(disc(r, [0, 0], [1, 1], 1, [[0, '#4a3350'], [0.5, INK], [0.8, INK], [1, '#120c18']]));
-  else shiny.push(disc(r, [0, 0], [1, 1], 1, [[0, WHITE], [0.5, WHITE], [0.86, '#f1e8ea'], [1, '#b9a9b4']], 20));
+  if (look.dot) shiny.push(disc(r, [0, 0], [1, 1], 1, [[0, '#4a3350'], [0.5, INK], [0.8, INK], [1, '#120c18']], look.glow ? 32 : 18));
+  if (look.dot && look.glow) shiny.push(disc(r, [0, -0.5], [0.56, 0.36], 1.015, [[0, new THREE.Color(iris).lerp(INK, 0.35)], [0.5, new THREE.Color(iris).lerp(INK, 0.65)], [1, INK]]));
+  else shiny.push(disc(r, [0, 0], [1, 1], 1, [[0, WHITE], [0.5, WHITE], [0.86, '#f1e8ea'], [1, '#b9a9b4']], look.glow ? 28 : 20));
   if (look.swirl) {
     const turns = Array.from({ length: 22 }, (_, i) => { const a = i * 0.62; return ball1((cos(a) * i * 0.036 * p) / 0.5, (sin(a) * i * 0.036 * p) / 0.5, 1.03, r); });
     coat.push(sweep(INK, turns, 0.42, { n: 40, sides: 5, flat: 0.6, out: new THREE.Vector3(0, 0, 1) }));
   } else if (!look.dot) {
-    if (iris) shiny.push(disc(r, at, [p, p * ratio], 1.03, [[0, iris], [0.62, iris], [0.86, new THREE.Color(iris).multiplyScalar(0.6)], [1, INK]]));
-    const q = iris ? p * 0.62 : p;
-    shiny.push(disc(r, at, [q, q * ratio], 1.055, [[0, INK], [1, INK]], 14));
+    if (iris) shiny.push(disc(r, at, [p, p * ratio], 1.03, [[0, iris], [0.62, iris], [0.86, new THREE.Color(iris).multiplyScalar(0.6)], [1, INK]], look.glow ? 28 : 18));
+    const q = iris ? p * (look.glow ? 0.66 : 0.62) : p;
+    shiny.push(disc(r, at, [q, q * ratio], look.glow ? 1.06 : 1.055, look.glow ? [[0, INK], [0.4, INK], [0.75, INK], [1, INK]] : [[0, INK], [1, INK]], look.glow ? 24 : 14));
+    if (iris && look.glow) shiny.push(disc(r, [gx, gy - p * 0.58 * ratio], [p * 0.58, p * 0.33 * ratio], 1.072, [[0, new THREE.Color(iris).lerp(new THREE.Color('#fff2d0'), 0.62)], [0.35, new THREE.Color(iris).lerp(new THREE.Color('#fff2d0'), 0.46)], [0.7, new THREE.Color(iris).lerp(new THREE.Color('#fff2d0'), 0.2)], [1, iris]]));
   }
   if (!look.swirl) { // 映り込む光
     const q = look.dot ? 0.62 : p;
-    const s = look.dot ? 1.03 : 1.075;
-    shiny.push(disc(r, [gx - k * q * 0.42, gy + q * 0.44], [q * 0.36, q * 0.4 * ratio], s, [[0, '#ffffff'], [1, '#ffffff']], 10));
-    shiny.push(disc(r, [gx + k * q * 0.4, gy - q * 0.42], [q * 0.17, q * 0.18 * ratio], s, [[0, '#ffffff'], [1, '#e8dcf2']], 8));
+    const big = look.spark ?? 1;
+    const s = look.dot ? 1.03 : look.glow ? 1.09 : 1.075;
+    shiny.push(disc(r, [gx - k * q * (look.soft ? 0.3 : 0.42), gy + q * (look.soft ? 0.36 : 0.44)], [q * 0.36 * big, q * 0.4 * big * ratio], s, [[0, '#ffffff'], [1, '#ffffff']], look.glow ? 18 : 10));
+    shiny.push(disc(r, [gx + k * q * 0.4, gy - q * 0.42], [q * 0.17 * big, q * 0.18 * big * ratio], s, [[0, '#ffffff'], [1, '#e8dcf2']], look.glow ? 12 : 8));
   }
-  if (!look.dot) coat.push(sweep(rim, Array.from({ length: 13 }, (_, i) => new THREE.Vector3(cos((i * PI) / 6) * r[0] * 1.01, sin((i * PI) / 6) * r[1] * 1.01, r[2] * 0.1)), 0.42, { n: 26, sides: 5, out: new THREE.Vector3(0, 0, 1), shape: () => 1 })); // 白目のふち
+  if (!look.dot && !(rimless && look.soft)) coat.push(sweep(rim, Array.from({ length: 13 }, (_, i) => new THREE.Vector3(cos((i * PI) / 6) * r[0] * (look.soft ? 0.985 : 1.01), sin((i * PI) / 6) * r[1] * (look.soft ? 0.985 : 1.01), r[2] * (look.soft ? 0.22 : 0.1))), look.soft ? 0.32 : 0.42, { n: 26, sides: 5, out: new THREE.Vector3(0, 0, 1), shape: () => 1 })); // 白目のふち
   if (look.up) coat.push(lid(skin, r, look.up, 1), lash(rim, r, look.up, lashWidth * (look.heavy ?? 1), look.flick ?? 0));
   if (look.low) coat.push(lid(skin, r, look.low, -1));
   return { coat, shiny };
