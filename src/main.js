@@ -314,7 +314,8 @@ const summary = (r) => [
   r.mode === 'oni' ? `${T.caughtN} ${r.caught} / ${r.runners}` : `${T.rank} ${T.rankOf(r.rank, r.runners)}`,
   `${T.survived} ${T.sec(Math.floor(r.survived))}`,
   `${T.fouls} ${r.fouls}`, `${T.unseenFouls} ${r.unseenFouls}`, `${T.penalties} ${r.penalties}`,
-].filter((s, i) => !(r.mode === 'oni' && i === 1));
+  r.tricks > 0 ? `${T.pays.trick} +${r.tricks}` : null,
+].filter((s, i) => s && !(r.mode === 'oni' && i === 1));
 
 const keyName = (keys) => keys.map((k) => T.mouse[k] ?? k).join(' / ');
 
@@ -490,9 +491,9 @@ function syncControls() {
   if (!touch) return;
   const slots = slotsOf(me);
   foulButtons.forEach((b, i) => { b.hidden = i >= slots.length - 1; });
-  for (const [i, slot] of [...slots, 'taunt'].entries()) {
+  for (const [i, slot] of [...slots, 'taunt', 'seize'].entries()) {
     const f = foulState(world, me, slot);
-    const b = slot === 'special' || slot === 'taunt' ? $(`.act.${slot}`) : foulButtons[i];
+    const b = i >= slots.length - 1 ? $(`.act.${slot}`) : foulButtons[i];
     const name = foulName(f.kind);
     if (b.textContent !== name) b.textContent = name;
     b.classList.toggle('wait', !f.ready);

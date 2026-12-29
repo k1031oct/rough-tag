@@ -183,6 +183,13 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
         }
         if (Math.random() < 0.35 && !a.isPlayer) bubbles.set(a.id, { text: T.lines[a.id], left: 1.6 });
       }
+      if (e.type === 'seize') { if (!a.isPlayer) bubbles.set(a.id, { text: T.struggling, left: 1.2 }); float(T.seized, a, '#ffc93d'); }
+      if (e.type === 'unhand') { SFX.wriggle(); bubbles.delete(a.id); float(T.wriggled, a, '#8ff0ac', 24); }
+      if (e.type === 'shield') { actor(a.id).sly = SLY_TIME; SFX.shield(); float(T.shield, a, '#ffe14d', 24); }
+      if (e.type === 'trick' && a.isPlayer) {
+        if (e.paid) SFX.coin();
+        float(e.paid ? T.trick(T.tricks[e.kind], e.paid) : T.trickMax, a, e.paid ? '#ffe14d' : '#fff', 48);
+      }
       if (e.type === 'unseen' && a.isPlayer) float(T.unseen, a, '#b8f5c0');
       if (e.type === 'emote') say(a.id, mine.express, 1.8);
       if (e.type === 'taunt') {
@@ -247,8 +254,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (end === 'win') return 'happy';
     if (end === 'lose' || a.role === 'out') return PERSONA[a.id].loseMood;
     if (ch.sly > 0) return 'foul';
-    if (a.lock?.kind === 'grab') return 'foul';
-    if (a.lock?.kind === 'held') return 'scared';
+    if (a.lock?.kind === 'grab' || a.seizing) return 'foul';
+    if (a.lock?.kind === 'held' || a.lock?.kind === 'seized') return 'scared';
     if (world.referee.markedId === a.id) return 'scared';
     return a !== oni && !oni.lock && Math.hypot(a.x - oni.x, a.y - oni.y) < FEAR && !concealed(a) ? 'scared' : 'normal';
   }
@@ -262,7 +269,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     }
     let seat = 0;
     for (const a of world.actors) {
-      const lock = a.lock?.kind ?? null;
+      const lock = a.lock?.kind === 'seized' ? 'held' : a.lock?.kind ?? (a.seizing ? 'grab' : null); // 掴みの姿は、タッチのときと同じ
       const g = lock === 'penalty' ? null : a.gesture;
       const out = a.role === 'out';
       // つかまったキャラは、奥の柵の外に並んで座る

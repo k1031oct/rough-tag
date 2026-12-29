@@ -55,5 +55,5 @@ export function evaluate(match) {
     : caught * SCORE.catchPoints + won * SCORE.sweepPoints + sum('timeLeft') * SCORE.perSecond;
   const score = Math.max(0, Math.round(base + t.fouls * SCORE.foulPoints + t.unseenFouls * SCORE.unseenPoints
     - t.penalties * SCORE.penaltyPoints + stars * SCORE.starPoints));
-  return { ...t, won, caught, value, stars, score, taunts: match.results.reduce((n, r) => n + (r.taunts ?? 0), 0) };
+  return { ...t, won, caught, value, stars, score, taunts: match.results.reduce((n, r) => n + (r.taunts ?? 0), 0), tricks: match.results.reduce((n, r) => n + (r.tricks ?? 0), 0) };
 }

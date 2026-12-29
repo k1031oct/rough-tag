@@ -2,16 +2,18 @@
 import { FOULS, SPEC, STRUGGLE } from '../logic/config.js';
 import { canSee } from '../logic/referee.js';
 import { concealed, covered } from '../logic/terrain.js';
-import { slotKind, canFoul, tauntTarget } from '../logic/fouls.js';
+import { slotKind, canFoul, seizeTarget, tauntTarget } from '../logic/fouls.js';
+import { holderOf } from '../logic/seize.js';
 import { LANG, T, foulName } from './strings.js';
 
 const FONT = "'Trebuchet MS','Hiragino Maru Gothic ProN','BIZ UDPGothic','Yu Gothic UI',Meiryo,sans-serif";
 const INK = '#2b2233';
 
-// 犯則のキー：共通犯則（左クリック・右クリック・Q）と固有（E）、あおり（F）。[マウス併用, キーボードだけ]
+// 犯則のキー：共通犯則（左クリック・右クリック・Q）と固有（E）、あおり（F）、掴む（G）。[マウス併用, キーボードだけ]
 export const KEYS = [['L', 'Z'], ['R', 'X'], ['Q']];
 export const SPECIAL_KEY = ['E'];
 export const TAUNT_KEY = ['F'];
+export const SEIZE_KEY = ['G'];
 
 // ボタンの並び：共通犯則（最大3つ）と固有犯則
 export const slotsOf = (me) => [...(me.loadout[me.role] ?? []), 'special'];
@@ -21,7 +23,7 @@ export function foulState(world, me, slot) {
   const kind = slotKind(me, slot);
   return {
     kind,
-    wait: kind === 'slide2' ? 0 : (me.cooldown[slot] ?? 0) / FOULS[kind].cooldown,
+    wait: kind === 'slide2' || kind === 'hurl' ? 0 : (me.cooldown[slot] ?? 0) / FOULS[kind].cooldown,
     tired: me.stamina < FOULS[kind].stamina,
     ready: canFoul(world, me, slot),
   };
@@ -115,13 +117,23 @@ export function createHud(canvas) {
     text(T.struggleHow[touch ? 'touch' : 'keys'], W / 2, y + 48, 16, '#fff');
   }
 
+  // 掴まれている：連打すると早く抜けられる
+  function mash(left) {
+    const w = 260;
+    const [x, y] = [W / 2 - w / 2, H * 0.34];
+    block(x - 5, y - 5, w + 10, 26, INK);
+    block(x, y, w * Math.max(0, Math.min(1, left / FOULS.seize.hold)), 16, '#ff9c5a');
+    text(T.mash, W / 2, y - 30, 30, '#ffe14d');
+    text(T.mashHow[touch ? 'touch' : 'keys'], W / 2, y + 42, 16, '#fff');
+  }
+
   function chip(x, keys, world, me, slot, w = 172, hot = false) {
     const f = foulState(world, me, slot);
     const y = H - 40;
     c.globalAlpha = f.ready ? 1 : 0.62;
     block(x, y, w, 30, INK);
     if (f.wait > 0) block(x, y + 26, w * (1 - f.wait), 4, '#ffe14d');
-    block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : slot === 'taunt' ? '#7a45b0' : '#d8343f');
+    block(x, y, 26, 26, slot === 'special' ? '#2f6fb0' : slot === 'taunt' ? '#7a45b0' : slot === 'seize' ? '#c26a1c' : '#d8343f');
     if (keys.length > 1) mouse(x + 13, y + 13, keys[0]);
     else text(keys[0], x + 13, y + 14, 13, '#fff', 'center', null);
     text(foulName(f.kind), x + 33, y + 14, 13, f.tired ? '#ff9c8f' : hot && f.ready ? '#ffe14d' : '#fff', 'left', null);
@@ -143,7 +155,7 @@ export function createHud(canvas) {
       else x += x > cx ? -60 : 60;
     }
     // タッチのスティックとボタンに重ならないよう、下の両端では上へ逃がす
-    if (touch && (x < 170 / unit || x > W - 260 / unit)) y = Math.min(y, H - 200 / unit);
+    if (touch && (x < 170 / unit || x > W - 260 / unit)) y = Math.min(y, H - 240 / unit);
     arrows.push({ x, y });
     const size = hot ? 19 + Math.sin(performance.now() / 70) * 3 : 14;
     c.save();
@@ -248,9 +260,10 @@ export function createHud(canvas) {
       text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 58, 15, '#fff');
       if (!touch) {
         const slots = slotsOf(me);
-        const left = W / 2 - (slots.length * 178 + 106) / 2 + 3;
+        const left = W / 2 - (slots.length * 178 + 212) / 2 + 3;
         slots.forEach((slot, i) => chip(left + i * 178, slot === 'special' ? SPECIAL_KEY : KEYS[i], world, me, slot));
         chip(left + slots.length * 178, TAUNT_KEY, world, me, 'taunt', 100, tauntTarget(world, me) !== null); // 相手に届く距離なら黄色
+        chip(left + slots.length * 178 + 106, SEIZE_KEY, world, me, 'seize', 100, me.seizing !== null || seizeTarget(world, me) !== null);
       }
       const marked = world.referee.markedId === me.id;
       if (marked || watched) {
@@ -260,6 +273,8 @@ export function createHud(canvas) {
       if (me.zone === 'sandbox' && me.role !== 'oni') text(T.sandPower, W / 2, H - 62, 16, '#ffe9a8');
       if (covered(me)) text(concealed(me) ? T.hidden : T.rustling, W / 2, H - 62, 16, concealed(me) ? '#b8f5c0' : '#ffc93d');
       if (world.grab?.preyId === me.id && world.phase === 'play') struggle(world.grab);
+      const holder = me.lock?.kind === 'seized' && holderOf(world, me);
+      if (holder && world.phase === 'play') mash(holder.seizing.left);
       if (world.phase === 'countdown') {
         const oni = world.actors.find((a) => a.role === 'oni');
         text(oni.isPlayer ? T.oni : T.itIs(T.names[oni.id]), W / 2, H * 0.27, 30, '#fff');

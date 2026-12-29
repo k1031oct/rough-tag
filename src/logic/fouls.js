@@ -3,6 +3,8 @@ import { CHARACTERS } from './characters.js';
 import { FOULS, TERRAIN, TUNE } from './config.js';
 import { angleDiff, clamp, dist, norm, pathClear, resolveCollision, sightClear, wallClear } from './geometry.js';
 import { addInfamy, witness } from './referee.js';
+import { canHurl, hurl, takeHold } from './seize.js';
+import { award } from './tricks.js';
 
 export const getOni = (world) => world.actors.find((a) => a.role === 'oni');
 // 地中にいる間は、触れることも触れられることもない
@@ -29,9 +31,10 @@ function nearest(a, list, range, reach) {
   return best;
 }
 
-// slot: 'special'（キャラ固有）、'taunt'（あおり。だれでもいつでも）、共通犯則の種類のどれか。使えないものは null
+// slot: 'special'（キャラ固有）、'taunt'（あおり）と 'seize'（掴む。掴んでいる間は投げる）はだれでもいつでも、共通犯則の種類のどれか。使えないものは null
 export function slotKind(a, slot) {
   if (slot === 'taunt') return slot;
+  if (slot === 'seize') return a.seizing ? 'hurl' : slot;
   if (slot !== 'special') return a.loadout[a.role]?.includes(slot) ? slot : null;
   const kind = CHARACTERS[a.id].signature;
   return kind === 'double' && a.again > 0 ? 'slide2' : kind;
@@ -40,7 +43,9 @@ export function slotKind(a, slot) {
 export function canFoul(world, a, slot) {
   const kind = slotKind(a, slot);
   if (!kind || world.phase !== 'play' || a.role === 'out' || a.lock || a.motion) return false;
+  if (a.seizing && kind !== 'hurl') return false; // 両手がふさがっている
   const f = FOULS[kind];
+  if (kind === 'hurl') return a.stamina >= f.stamina && canHurl(a);
   if (a.stamina < f.stamina || (kind !== 'slide2' && a.cooldown[slot] > 0)) return false;
   if (kind === 'kick') return kickable(world, a) !== null;
   if (kind === 'trap') return world.traps.filter((t) => t.owner === a.id).length < f.max;
@@ -52,7 +57,7 @@ export function useFoul(world, a, slot) {
   const kind = slotKind(a, slot);
   a.stamina -= FOULS[kind].stamina;
   if (kind === 'slide2') a.again = 0;
-  else a.cooldown[slot] = FOULS[kind].cooldown;
+  else if (kind !== 'hurl') a.cooldown[slot] = FOULS[kind].cooldown;
   const foul = { kind: kind === 'double' ? 'slide' : kind, by: a.id, hit: false, seen: false, done: false, credited: false };
   a.gesture = { kind: foul.kind, left: TUNE.gestureTime };
   world.events.push({ type: 'foul', kind: foul.kind, id: a.id });
@@ -79,10 +84,11 @@ function credit(world, foul) {
   if (!foul.hit || !foul.done || foul.seen || foul.credited) return;
   foul.credited = true;
   tally(world, foul, 'unseenFouls');
+  if (foul.trick) award(world, world.actors.find((a) => a.id === foul.by), foul.trick);
   world.events.push({ type: 'unseen', id: foul.by });
 }
 
-function finishFoul(world, foul) {
+export function finishFoul(world, foul) {
   foul.done = true;
   credit(world, foul);
 }
@@ -122,7 +128,7 @@ function kickable(world, a) {
   return null;
 }
 
-const facing = (a, o) => Math.abs(angleDiff(Math.atan2(o.y - a.y, o.x - a.x), Math.atan2(a.face.y, a.face.x)));
+export const facing = (a, o) => Math.abs(angleDiff(Math.atan2(o.y - a.y, o.x - a.x), Math.atan2(a.face.y, a.face.x)));
 
 // パンチの相手：正面にいる一番近い者。正面に誰もいなければ、射程内の鬼へ振り向いて殴る
 export function punchTarget(world, a) {
@@ -133,9 +139,15 @@ export function punchTarget(world, a) {
 }
 
 // 味方に当てられた逃走者は、次のラウンドで仕返しに来る。仕返しを果たせば気が済む
-function resent(a, target) {
+export function resent(a, target) {
   if (target.role === a.role) target.nextGrudge = a.id;
   if (a.grudge === target.id) a.grudge = null;
+}
+
+// 掴む相手：正面にいる一番近い者。手すきの相手だけ（掴んでいる最中の者どうしの取り合いはしない）
+export function seizeTarget(world, a) {
+  const f = FOULS.seize;
+  return nearest(a, anyoneBut(world, a).filter((o) => vulnerable(o) && !o.seizing && facing(a, o) <= f.halfAngle && wallClear(world.stage, a, o)), f.range, TERRAIN.lowReach);
 }
 
 // あおる相手：近くにいて、こちらが見えている一番近い敵。高さは問わない（遊具の上からでもよい）
@@ -144,6 +156,18 @@ export function tauntTarget(world, a) {
 }
 
 const START = {
+  seize(world, a, foul) {
+    const target = seizeTarget(world, a);
+    if (target) {
+      a.face = toward(a, target);
+      takeHold(world, a, target, foul); // 見られるかどうかは、離すまで seize.js が見続ける
+      witness(world, a, foul);
+      return;
+    }
+    a.lock = { kind: 'stiff', left: FOULS.seize.missStiff };
+    instant(world, a, foul);
+  },
+  hurl,
   taunt(world, a, foul) {
     const target = tauntTarget(world, a);
     if (target) a.face = toward(a, target);
@@ -157,6 +181,7 @@ const START = {
     if (target && vulnerable(target)) {
       disable(world, target, 'stun', f.stun);
       // 殴った向きへ突き飛ばす。味方を鬼の側へ飛ばせば「身代わり」になる
+      target.toss = { by: a.id, foul, left: 1.2 }; // だれが突っ込ませたか（tricks.js）
       target.tossed = 1.2; // この間に高所から落ちる・水たまりや回る遊具に突っ込むと、痛手が増える
       target.motion = { kind: 'shoved', foul: null, dir: { ...a.face }, left: f.knockTime, speed: f.knock };
       resent(a, target);
@@ -178,6 +203,7 @@ const START = {
     const near = nearest(a, enemiesOf(world, a), range);
     if (near) a.face = toward(a, near);
     a.gesture.face = { ...a.face };
+    if (rich) foul.trick = 'sandbox';
     for (const o of enemiesOf(world, a)) {
       if (dist(a, o) > range || facing(a, o) > f.halfAngle || intangible(o) || !level(a, o) || !wallClear(world.stage, a, o)) continue;
       o.blind = f.blind * (rich ? TERRAIN.sandBlind : 1);
@@ -261,6 +287,7 @@ export function stepMotion(world, a, push, dt) {
   m.left -= dt;
   const f = FOULS[m.kind];
   const crashed = push.x * m.dir.x + push.y * m.dir.y < -0.5;
+  if ((m.kind === 'slide' || m.kind === 'slide2') && (a.zone === 'wax' || a.zone === 'puddle')) m.foul.trick = 'wax';
   const strike = (lockKind, time, list = enemiesOf(world, a), reach = undefined) => {
     const t = nearest(a, list.filter(vulnerable), f.range, reach);
     if (!t) return false;

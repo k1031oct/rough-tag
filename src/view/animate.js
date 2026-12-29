@@ -7,7 +7,7 @@ const { sin, cos, abs, min, max, PI, atan2, exp } = Math;
 const ease = (from, to, rate, dt) => from + (to - from) * (1 - exp(-rate * dt));
 const turn = (from, to, rate, dt) => from + atan2(sin(to - from), cos(to - from)) * (1 - exp(-rate * dt));
 
-const QUICK = new Set(['slide', 'slide2', 'punch', 'reach', 'roll', 'dive', 'rocket', 'sand', 'kick']);
+const QUICK = new Set(['slide', 'slide2', 'punch', 'reach', 'roll', 'dive', 'rocket', 'sand', 'kick', 'hurl']);
 
 // 半透明にする（壁すり抜け中）。戻すときは元の不透明に直す
 function ghost(ch, on) {
@@ -118,6 +118,10 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     Object.assign(p, { lift: 3, roll: sin(t * 26) * 0.2, lean: sin(t * 19) * 0.12, headZ: sin(t * 23) * 0.22, armX: [-1.6 + sin(t * 31) * 0.9, -1.6 - sin(t * 31) * 0.9], armZ: 0.9, legX: [sin(t * 34) * 0.8, -sin(t * 34) * 0.8], squash: 1 + sin(t * 28) * 0.06 });
   } else if (act === 'grab') { // 両手でがっちりつかむ
     Object.assign(p, { lean: 0.32, roll: sin(t * 26) * 0.06, headX: -0.2, armX: [-1.5, -1.5], armZ: 0.05 });
+  } else if (act === 'hurl') { // 振りかぶって放り投げる
+    Object.assign(p, { lean: 0.6, headX: -0.35, armX: [-2.7, -2.7], armZ: 0.2, legX: [0.7, -0.5], squash: 1.08 });
+  } else if (act === 'seize') { // 両手を伸ばして飛びつく
+    Object.assign(p, { lean: 0.42, headX: -0.25, armX: [-1.6, -1.6], armZ: 0.3 });
   } else if (act === 'shoved' || act === 'flung') {
     Object.assign(p, { lean: -0.35, armX: [-2.2 + sin(t * 30) * 0.4, -2.2 - sin(t * 30) * 0.4], armZ: 0.9, legX: [sin(t * 40), -sin(t * 40)], headX: 0.3 });
   } else if (act === 'sand' || act === 'kick') { // 片足をけり上げる

@@ -385,7 +385,7 @@ test('操作：タッチのダッシュボタンは、長押しで走り、ち�
 test('操作：マウスだけでもキーボードだけでも、同じ犯則とカメラを操作できる', () => {
   const f = fakeInput();
   try {
-    for (const [button, code, act] of [[0, 'KeyZ', 'foul0'], [2, 'KeyX', 'foul1']]) {
+    for (const [button, code, act] of [[0, 'KeyZ', 'foul0'], [2, 'KeyX', 'foul1'], [1, 'KeyG', 'seize']]) {
       f.mouse('mousedown', button);
       assert.equal(f.input.read().act, act);
       f.key('keydown', code);

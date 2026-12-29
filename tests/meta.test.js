@@ -208,7 +208,7 @@ test('スキルとエモート：定義がそろっている（倍率の名前�
 test('ポイント：クリア報酬・スコア換算・あおりの合計に、スキルの倍率がかかる', () => {
   const e = { stars: 3, won: 2, score: 437, taunts: 4 };
   const plain = payout(e);
-  assert.deepEqual(plain, { clear: 140, score: 43, taunt: 40, bonus: 0, total: 223 });
+  assert.deepEqual(plain, { clear: 140, score: 43, taunt: 40, trick: 0, bonus: 0, total: 223 });
   assert.equal(payout(e, { clear: 1.5 }).total, 293);
   assert.equal(payout(e, { taunt: 1.5 }).total, 243);
   assert.deepEqual([payout(e, { all: 1.25 }).total, payout(e, { all: 1.25 }).bonus], [279, 56]);

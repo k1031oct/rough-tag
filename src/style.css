@@ -180,6 +180,7 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
 .act.foul2 { right: 10px; bottom: 102px; }
 .act.special { right: 178px; bottom: 12px; background-color: rgba(47, 111, 176, .88); }
 .act.taunt { right: 162px; bottom: 88px; background-color: rgba(122, 69, 176, .88); }
+.act.seize { right: 94px; bottom: 164px; background-color: rgba(194, 106, 28, .9); }
 .act.emote { right: 18px; bottom: 178px; width: 52px; height: 52px; font-size: 22px; background-color: rgba(43, 34, 51, .7); }
 .act.wait { opacity: .4; background-image: linear-gradient(rgba(20, 14, 26, .75) var(--wait, 0%), transparent 0); }
 @media (max-width: 700px) {

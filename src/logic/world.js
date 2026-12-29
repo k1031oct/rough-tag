@@ -1,6 +1,6 @@
 // 1ラウンドの状態と進行。描画・入力・音には依存しない。
 // 表現層へは world.events（直前の step で起きたこと）と状態の読み取りだけで伝える。
-import { EMOTE_TIME, NO_PERKS, ONI_FOULS, RUNNER_KIT, SPEC, TERRAIN, TUNE } from './config.js';
+import { EMOTE_TIME, FOULS, NO_PERKS, ONI_FOULS, RUNNER_KIT, SPEC, TERRAIN, TUNE } from './config.js';
 import { CHARACTERS, CHARACTER_IDS } from './characters.js';
 import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
@@ -8,6 +8,8 @@ import { dist, norm } from './geometry.js';
 import { createReferee, stepInfamy, stepReferee } from './referee.js';
 import { collide, disable, getOni, level, stepMotion, stepThings, taggable, useFoul } from './fouls.js';
 import { grab, stepGrab } from './grab.js';
+import { shielded, stepSeize } from './seize.js';
+import { creditTrickCatch, stepTricks } from './tricks.js';
 import { jump, ledgeAhead, stepStage, stepTerrain, surfaceAt } from './terrain.js';
 import { aiInput, createBrain } from './ai.js';
 
@@ -59,6 +61,9 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       infamyHold: 0,
       lock: null, // 行動不能 { kind: stun|fall|stiff|penalty|count, left }
       guard: 0,
+      seizing: null, // 掴んでいる相手（seize.js）
+      toss: null, // 殴られた・投げられた勢いの残り { by, foul, left }
+      ride: 0, snared: 0, perched: 0, trial: null, trickWait: {}, // ギミック技の判定用（tricks.js）
       motion: null, // 犯則による移動 { kind, dir, left, speed, foul }
       gesture: null, // 犯則のしぐさ { kind, left }（表示用）
       again: 0, // 二段スライディングの2回目を出せる残り時間
@@ -69,7 +74,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
       cooldown: {}, // 犯則ごとの待ち時間 { special, punch, … }
       caughtAt: null, // 最初に捕まった時刻
       brain: isPlayer ? null : createBrain(CHARACTERS[id]),
-      stats: { fouls: 0, unseenFouls: 0, penalties: 0, taunts: 0 },
+      stats: { fouls: 0, unseenFouls: 0, penalties: 0, taunts: 0, tricks: 0 },
     };
   });
   // 始まりは互いに向き合う（プレイヤーの視界に鬼が入るように）
@@ -91,7 +96,9 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
     result: null,
     events: [],
   };
-  world.capture = (oni, target) => grab(world, oni, target, capture);
+  world.capture = (oni, target) => {
+    if (!world.grab) grab(world, oni, shielded(world, oni, target), capture);
+  };
   return world;
 }
 
@@ -121,8 +128,10 @@ export function step(world, playerInput = IDLE, dt = STEP) {
   }
   if (world.phase !== 'play') return;
   stepThings(world, dt);
+  stepSeize(world, playerInput.press, dt);
   stepGrab(world, playerInput.press, dt);
   if (world.phase === 'play' && !world.grab) tag(world);
+  if (world.phase === 'play') stepTricks(world, dt);
   if (world.phase === 'play' && world.timeLeft <= 0) finish(world, world.mode === 'oni' ? 'timeup' : 'escaped');
 }
 
@@ -151,7 +160,7 @@ function act(world, a, input, dt) {
   if (!a.lock && !waiting) {
     if (!a.motion && (dir.x || dir.y)) a.face = dir;
     if (input.foul) useFoul(world, a, input.foul);
-    if (!a.lock && !a.motion) {
+    if (!a.lock && !a.motion && !a.seizing) {
       // ダッシュで低い障害物に突っ込むと、自動で跳び越える
       const vault = (input.dash || input.vault) && !a.air && !a.exhausted && (dir.x || dir.y) && ledgeAhead(world.stage, a, dir);
       if (input.jump || vault) jump(world, a);
@@ -159,7 +168,7 @@ function act(world, a, input, dt) {
     if (world.phase === 'over') return;
   }
   if (a.lock || waiting) dir = { x: 0, y: 0 };
-  if (dir.x || dir.y || a.lock || a.motion || a.air) a.emote = 0;
+  if (dir.x || dir.y || a.lock || a.motion || a.air || a.seizing) a.emote = 0;
   else if (input.emote) {
     a.emote = EMOTE_TIME;
     world.events.push({ type: 'emote', id: a.id });
@@ -179,7 +188,8 @@ function act(world, a, input, dt) {
     speed = (a.role === 'oni' ? TUNE.oniSpeed : world.mode === 'oni' ? TUNE.huntedSpeed : TUNE.runnerSpeed) * Math.min(1, Math.hypot(input.x, input.y));
     if (a.wobble > 0) speed *= 0.8;
     speed *= FOOTING[a.zone] ?? 1;
-    if (input.dash && !a.exhausted) {
+    if (a.seizing) speed *= FOULS.seize.drag;
+    else if (input.dash && !a.exhausted) {
       a.dashing = true;
       speed *= TUNE.dashMul;
     }
@@ -187,7 +197,7 @@ function act(world, a, input, dt) {
   if (a.dashing) {
     a.stamina = Math.max(0, a.stamina - SPEC.dashCost * a.perks.dash * dt);
     if (a.stamina === 0) a.exhausted = true;
-  } else if (!a.motion) {
+  } else if (!a.motion && !a.seizing) { // 掴んでいる間は息が整わない
     a.stamina = Math.min(SPEC.staminaMax, a.stamina + (a.moving ? TUNE.staminaRegenMove : TUNE.staminaRegenIdle) * a.perks.regen * dt);
     if (a.stamina >= TUNE.exhaustedUntil) a.exhausted = false;
   }
@@ -204,7 +214,7 @@ function act(world, a, input, dt) {
 // タッチは正規行為なので悪名は付かない。
 function tag(world) {
   const oni = getOni(world);
-  if (oni.lock || oni.motion?.kind === 'burrow') return;
+  if (oni.lock || oni.seizing || oni.motion?.kind === 'burrow') return; // 掴んでいる間は手がふさがっていて、だれも捕まえられない
   const hit = taggable(world)
     .map((a) => ({ a, d: dist(a, oni) }))
     .filter(({ a, d }) => d <= TUNE.tagRange && level(a, oni))
@@ -214,6 +224,7 @@ function tag(world) {
 
 // 捕獲の確定
 function capture(world, oni, a) {
+  creditTrickCatch(world, oni, a);
   a.caughtAt ??= SPEC.roundTime - world.timeLeft;
   world.events.push({ type: 'tag', id: a.id, by: oni.id });
   if (a.id === world.playerId) {

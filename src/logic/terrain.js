@@ -76,7 +76,7 @@ function hurl(world, a, kind, dir, left, speed) {
   a.face = { ...dir };
 }
 const floor = (a, more) => { a.lock = { kind: 'fall', left: Math.max(0, a.lock?.left ?? 0) + more }; };
-const held = (a) => a.lock?.kind === 'held' || a.lock?.kind === 'grab';
+const held = (a) => ['held', 'grab', 'seized'].includes(a.lock?.kind);
 
 // 横の移動と衝突のあとに呼ぶ。dir は進もうとした向き、push は resolveCollision の結果
 export function stepTerrain(world, a, dir, push, dt) {

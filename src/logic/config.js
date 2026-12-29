@@ -40,6 +40,12 @@ export const FOULS = {
   wriggle: { side: 'runner', stamina: 20, infamy: 15 /* 仮 */, unscored: true },
   // あおり：0.7秒その場を動けない。鬼（鬼なら逃走者）の近くでやり切り、見られなければポイント。星には数えない
   taunt: { side: 'any', stamina: 10, infamy: 15, time: 0.7, cooldown: 4, range: 150, max: 5 /* 1ラウンドでポイントになる回数 */, speed: 0, unscored: true /* 仮 */ },
+  // 掴む（seize.js）。当てるまでが seize、掴んだまま押すと hurl（投げ）、鬼の手を相手で受けると shield（盾）。すべて仮
+  // hold / holdOni: 掴んでいられる時間（相手が逃走者／鬼） mash: 連打1回で縮む時間 windup: 掴んでから投げられるまで
+  // drag: 引きずる間の足の速さの倍率 gap: 掴んだ相手との距離 swing: 相手を振り回す速さ（毎秒ラジアン）
+  seize: { side: 'any', stamina: 20, infamy: 20, missStiff: 0.4, cooldown: 5, range: 42, halfAngle: 1.05, hold: 1.8, holdOni: 1, playerPace: 0.8, mash: 0.12, windup: 0.25, breakStiff: 0.5, slippery: 0.8, drag: 0.55, gap: 26, swing: 9, shieldAngle: 1.4, unscored: true },
+  hurl: { side: 'any', stamina: 10, infamy: 25, stun: 1.2, time: 0.4, speed: 330 },
+  shield: { side: 'any', stamina: 10, infamy: 15, unscored: true },
   dive: { side: 'any', stamina: 25, infamy: 35, stun: 1, cooldown: 4, range: 36, time: 0.5, speed: 400, aim: 210, missStiff: 0.3 /* 仮 */ },
 };
 // 逃げる側がいつも持っている共通犯則（ボタンの並び順）
@@ -95,6 +101,28 @@ export const TERRAIN = {
   sandSpeed: 0.8, sandReach: 1.35, sandBlind: 1.5, // 砂場での足の速さと、砂かけの射程・時間の倍率
   springHop: 370, springSpeed: 270, springTime: 0.5, // 踏切板
   hideTime: 4, // 茂みに隠れて鬼をまける時間。過ぎると葉が揺れて居場所がばれる
+};
+
+// ギミック技の点（そのままポイントになる。仮の値）。判定は tricks.js
+export const TRICKS = {
+  hide: 8, // 茂み・木の葉・幕：追われて隠れ、やりすごす
+  perch: 6, // ジャングルジム・木・観覧席：タッチの届かない高さで、下の鬼をやりすごす
+  chute: 8, // 滑り台で鬼を引き離す
+  spring: 8, // 踏切板（跳び箱）で鬼を引き離す
+  fling: 8, // 回る遊具・噴水にわざと弾かれて、鬼を引き離す
+  toss: 12, // 殴る・投げるで、相手をギミックに突っ込ませる（見られたら0）
+  sandbox: 6, // 砂場から砂かけを当てる（見られたら0）
+  wax: 8, // 滑る床・水たまりで伸ばしたスライディングを当てる（見られたら0）
+  catch: 10, // 鬼：ギミックを使った捕獲
+};
+export const TRICK_RULE = {
+  max: 40, // 1ラウンドでポイントになる合計
+  cooldown: 12, // 同じ技をくり返しても、この間は数えない
+  near: 170, clear: 2, gap: 140, // 鬼がこの距離にいるときに乗り、この秒数のあと、これだけ離れていれば「引き離した」
+  hideNear: 220, hide: 2.5, // 鬼がこの距離にいるときに隠れ、この秒数見つからずにいれば「やりすごした」
+  perchNear: 110, perch: 1.5,
+  recent: 3.5, // 捕獲の前、この秒数以内にギミックが働いていれば「ギミックを使った捕獲」（あがきの1.3秒を含む）
+  high: 24, // 高い所での捕獲とみなす高さ
 };
 
 // 捕まる直前の「あがき」（仮の値）。at / zone は制限時間に対する割合

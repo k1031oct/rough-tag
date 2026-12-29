@@ -43,6 +43,9 @@ export const SFX = {
   roll: () => tone('sawtooth', 240, 480, 0.4, 0.06),
   cloud: () => tone('sine', 190, 80, 0.4, 0.2),
   taunt: () => [620, 520, 620, 520].forEach((f, i) => tone('square', f, f * 1.15, 0.09, 0.07, i * 0.11)),
+  seize: () => tone('square', 240, 170, 0.14, 0.12),
+  hurl: () => { tone('sawtooth', 220, 760, 0.22, 0.1); tone('triangle', 500, 160, 0.3, 0.16, 0.12); },
+  shield: () => { tone('square', 340, 680, 0.1, 0.1); tone('triangle', 200, 90, 0.2, 0.2, 0.08); },
   coin: () => { tone('square', 988, 988, 0.07, 0.07); tone('square', 1319, 1319, 0.22, 0.07, 0.07); },
   dive: () => tone('sawtooth', 1500, 500, 0.3, 0.06),
   // others: 自分以外は小さく鳴らす

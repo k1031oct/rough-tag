@@ -4,6 +4,7 @@ import { clamp, dist, norm, pathClear, sightClear, steerPoint } from './geometry
 import { concealed, walkable } from './terrain.js';
 import { canFoul, getOni, level, punchTarget, slotKind, taggable } from './fouls.js';
 import { canSee } from './referee.js';
+import { heldBy } from './seize.js';
 
 const THINK = 0.18;
 const ON_TOP = 40; // これより高ければ、遊具の上にいる
@@ -28,7 +29,7 @@ export function aiInput(world, a, dt) {
     const dir = norm(oni.x - a.x, oni.y - a.y);
     return (b.input = { x: open ? dir.x : -dir.x, y: open ? dir.y : -dir.y, dash: false, foul: null });
   }
-  b.input = a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
+  b.input = a.seizing ? drag(world, a) : a.role === 'oni' ? chase(world, a, b) : run(world, a, b);
   b.input.vault = true; // 低い障害物は、歩いていても跳び越える
   if (b.input.dash && wetAhead(world, a, b.input) && world.rng() > 0.1) b.input.dash = false; // 水たまりの前では、たいてい走るのをやめる
   return b.input;
@@ -39,7 +40,7 @@ export function aiInput(world, a, dt) {
 function decideFoul(world, a, b, input, rules, ctx) {
   const will = b.aggression * (canSee(world, a) ? 1 - b.caution : 1);
   if (will <= 0) return;
-  const slots = [...a.loadout[a.role], 'special'];
+  const slots = [...a.loadout[a.role], 'special', 'seize'];
   const from = Math.floor(world.rng() * slots.length);
   for (let i = 0; i < slots.length; i++) {
     const slot = slots[(from + i) % slots.length];
@@ -56,6 +57,7 @@ const ONI_RULES = {
   trap: ({ d }) => d < 260 && { p: 0.1 },
   phase: ({ d, to, clear }) => !clear && d < 200 && { p: 0.5, dir: to },
   lure: ({ d }) => d > 170 && d < 280 && { p: 0.25 },
+  seize: ({ d, clear, to }) => clear && d < FOULS.seize.range && { p: 0.35, dir: to }, // 投げて倒せば、あがかれずに捕まえられる
   reach: ({ d, clear }) => clear && d < FOULS.reach.range - 6 && { p: 0.7 },
   burrow: ({ d }) => d > 70 && d < 200 && { p: 0.15 },
   double: ({ d, to, clear }) => clear && d < 170 && { p: 0.35, dir: to },
@@ -109,6 +111,10 @@ const RUNNER_RULES = {
     return away && d < 120 && { p: 0.5 }; // 逃げる向きに滑って距離をかせぐ
   },
   sand: ({ d, clear, blind }) => clear && !blind && d < FOULS.sand.range - 15 && { p: 0.5 },
+  seize: ({ d, to, open, ally, allyTo, allyD }) => {
+    if (ally && allyD < FOULS.seize.range && d < 170) return { p: ally.isPlayer ? 0.08 : 0.25, dir: allyTo }; // 味方を掴んで盾にする
+    return open && d < FOULS.seize.range && { p: 0.25, dir: to };
+  },
   kick: ({ d, clear }) => clear && d > 45 && d < 230 && { p: 0.5 },
   burrow: ({ d }) => d < 80 && { p: 0.7 },
   decoy: ({ d }) => d < 190 && { p: 0.3 },
@@ -118,6 +124,20 @@ const RUNNER_RULES = {
 };
 RUNNER_RULES.double = RUNNER_RULES.slide;
 RUNNER_RULES.slide2 = RUNNER_RULES.slide;
+
+// 掴んでいる間：鬼は投げて倒す。逃走者は、味方なら鬼の方へ向けて盾にし、近づかれたら投げつける。鬼なら遠くへ投げる
+function drag(world, a) {
+  const held = heldBy(world, a);
+  const oni = getOni(world);
+  let dir = { ...a.face };
+  let ready = true;
+  if (a.role === 'runner' && held !== oni) {
+    const to = norm(oni.x - a.x, oni.y - a.y);
+    dir = to.x || to.y ? to : dir;
+    ready = dist(a, oni) < 120 || a.seizing.left < 0.4;
+  }
+  return { x: dir.x * 0.3, y: dir.y * 0.3, dash: false, foul: ready ? 'seize' : null };
+}
 
 // 滑り台の入口（高い側の、少し内側）
 function gate(o) {
@@ -205,6 +225,7 @@ function run(world, a, b) {
       away: pathClear(world.stage, a, { x: a.x + dir.x * 170, y: a.y + dir.y * 170 }, TUNE.radius),
       ally,
       allyTo: ally ? norm(hit.x - a.x, hit.y - a.y) : null,
+      allyD: ally ? dist(a, hit) : Infinity,
     });
   }
   return input;

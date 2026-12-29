@@ -3,11 +3,11 @@
 const KEYS = {
   KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special', KeyF: 'taunt', KeyR: 'emote',
+  ShiftLeft: 'dash', ShiftRight: 'dash', Space: 'jump', KeyQ: 'foul2', KeyE: 'special', KeyF: 'taunt', KeyG: 'seize', KeyR: 'emote',
   // マウスを使わないとき（右手は矢印キー）
   KeyZ: 'foul0', KeyX: 'foul1', KeyC: 'lookL', KeyV: 'lookR',
 };
-const BUTTONS = { 0: 'foul0', 2: 'foul1' }; // マウスの左と右
+const BUTTONS = { 0: 'foul0', 1: 'seize', 2: 'foul1' }; // マウスの左・ホイール・右
 
 const TAP = 200; // タッチのダッシュボタンをこの時間（ミリ秒）より早く離すと、ジャンプになる
 const LOOK_SPEED = 2.4; // C / V で回る速さ（毎秒ラジアン）
@@ -137,7 +137,7 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
     drag.angle = 0;
     endStick();
   }
-  const ACTS = ['special', 'foul0', 'foul1', 'foul2', 'taunt'];
+  const ACTS = ['special', 'foul0', 'foul1', 'foul2', 'seize', 'taunt'];
   return {
     enable(on) {
       enabled = on;
