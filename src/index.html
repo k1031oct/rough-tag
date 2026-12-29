@@ -50,9 +50,11 @@
   <div class="sheet">
     <header></header>
     <div class="list">
-      <div id="shelves" class="picks"></div>
-      <p id="shelfNote"></p>
-      <div id="goods"></div>
+      <div id="shelves" class="picks tabs"></div>
+      <div class="leaf">
+        <p id="shelfNote"></p>
+        <div id="goods"></div>
+      </div>
     </div>
     <div class="detail">
       <div class="art" aria-hidden="true"></div>
@@ -69,9 +71,11 @@
   <div class="sheet">
     <header></header>
     <div class="list">
-      <h2 id="seasonNo"></h2>
-      <dl id="facts"></dl>
-      <p data-t="seasonNote"></p>
+      <div class="leaf">
+        <h2 id="seasonNo"></h2>
+        <dl id="facts"></dl>
+        <p data-t="seasonNote"></p>
+      </div>
     </div>
     <div class="detail">
       <div class="art" aria-hidden="true"></div>
@@ -89,10 +93,11 @@
   <div class="sheet">
     <header></header>
     <div class="list">
-      <h3 data-t="skin"></h3>
-      <div id="skins" class="looks"></div>
-      <h3 data-t="accessory"></h3>
-      <div id="accessories" class="looks"></div>
+      <div id="racks" class="picks tabs"></div>
+      <div class="leaf">
+        <div id="skins" class="looks"></div>
+        <div id="accessories" class="looks"></div>
+      </div>
     </div>
     <div class="detail">
       <div class="top"><b class="what"></b><em class="state"></em></div>
@@ -113,7 +118,8 @@
     <h3 data-t="language"></h3>
     <div id="langs" class="picks"></div>
     <h3 data-t="howTo"></h3>
-    <div id="guides" class="picks"></div>
+    <div id="guides" class="picks tabs"></div>
+    <div id="guide" class="leaf">
     <div id="guideKeys"><div class="keys">
       <table>
         <tr><th></th><th data-t="withMouse"></th><th data-t="keysOnly"></th></tr>
@@ -148,6 +154,7 @@
       </table>
     </div>
     <ul id="guideRules" class="rules"><li data-t="rule1"></li><li data-t="rule2"></li><li data-t="rule3"></li><li data-t="rule4"></li><li data-t="rule5"></li><li data-t="rule6"></li><li data-t="rule7"></li><li data-t="rule8"></li><li data-t="rule9"></li><li data-t="rule10"></li></ul>
+    </div>
     <button class="go main back" data-t="done"></button>
   </div>
 </section>
@@ -167,7 +174,7 @@
 <section id="stage" class="screen page">
   <div class="sheet">
     <header><button class="go back" data-t="back"></button><h2 data-t="chooseStage"></h2></header>
-    <div id="stages" class="list"></div>
+    <div class="list"><div id="stages" class="leaf"></div></div>
     <div class="look"></div>
   </div>
 </section>
@@ -191,7 +198,7 @@
 <section id="ready" class="screen page center">
   <div class="sheet">
     <header><button class="go back" data-t="quit"></button><h2 id="roundNo"></h2><span id="marks"></span></header>
-    <div class="list">
+    <div class="list"><div class="leaf">
       <div id="last"><h2 id="outcome"></h2><p id="lastStats"></p></div>
       <p id="oniNews"><span id="oniFace"></span><b id="oniName"></b></p>
       <p id="grudge"></p>
@@ -199,7 +206,7 @@
         <h3 id="pickHead"></h3>
         <div id="fouls"></div>
       </div>
-    </div>
+    </div></div>
     <div class="detail">
       <p id="lookHint"></p>
       <button id="go" class="go main" data-t="startRound"></button>
@@ -223,9 +230,11 @@
 <section id="final" class="screen page center">
   <div class="sheet">
     <div class="list">
-      <h2 id="finalOutcome"></h2>
-      <p id="stars" role="img"></p>
-      <dl id="stats"></dl>
+      <div class="leaf">
+        <h2 id="finalOutcome"></h2>
+        <p id="stars" role="img"></p>
+        <dl id="stats"></dl>
+      </div>
     </div>
     <div class="detail">
       <p id="earned"></p>
