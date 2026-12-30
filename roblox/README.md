@@ -1,6 +1,7 @@
 # ROUGH Tag（Roblox 版）
 
-段階1「土台」。校庭1つで、90秒のラウンドが回り続ける。進み具合・未検証事項・質問は [REPORT.md](REPORT.md)。
+ブラウザ版（この上の階層）を Roblox に移植したもの。ルール・数値・キャラ・5ステージ・画面は元に合わせ、進行だけを「止まらずに回り続けるサーバー」に変えてある。
+元との違い・未検証事項・質問は [REPORT.md](REPORT.md)。
 
 ## 遊ぶ（Roblox Studio）
 
@@ -15,25 +16,43 @@ rojo serve                           # または、開いている Studio へ変
 
 複数人の動きは、Studio の「テスト」にあるローカルサーバー（2人以上）で確かめられる。
 
-| 操作 | PC | タッチ | コントローラー |
-|---|---|---|---|
-| 移動・カメラ・ジャンプ | Roblox の標準 | 同じ | 同じ |
-| 走る（押し続ける） | Shift | 「走る」ボタン | L2／LT |
+| 操作 | マウスとキーボード | キーボードだけ | コントローラー | タッチ |
+|---|---|---|---|---|
+| 移動 / カメラ | WASD / マウス | 矢印 / C・V | 左 / 右スティック | 左をなぞる / 右をなぞる |
+| ダッシュ / ジャンプ | Shift / Space | 同じ | LT / A | ボタン / そのボタンをちょん押し |
+| 犯則 | 左・右クリック、Q | Z・X・Q | X・B・Y | ボタン |
+| 固有犯則 / あおり / 掴む | E / F / G | 同じ | RB / LB / RT | ボタン |
+| エモート / 一時停止 | R / P | 同じ | View / Roblox のメニュー | ボタン |
+
+Esc は Roblox のメニューなので、一時停止は P、メニューで戻るのは BackSpace にした。
 
 ## 中身
 
-- `src/shared/` 試合の進行（`Match`）、AI（`Brain`）、ホー先生（`Owl`）、校庭の配置（`Stage`）、数値（`Config`）。Roblox の機能を使わないので、Studio の外でも試験できる
-- `src/server/` 校庭と体を組み立て、`Match` を進める。捕獲・時間・視界はすべてここで決まる
-- `src/client/` 「走る」の入力と表示だけ
+- `src/shared/Logic/` 試合のルール、犯則、AI、ホー先生、ステージ（元の `src/logic`）。同じ種と入力なら元と同じ結果になる
+- `src/shared/Meta/` ショップ、シーズン、ポイント、文言（元の `src/meta` と `strings.js`）
+- `src/shared/Game/Session.luau` サーバーの進行。席、入退室、ラウンドの循環、成績、買い物の確認
+- `src/shared/Net/` 送る形（`Codec`）と、端末側の先読み・補間（`Mirror`）
+- `src/shared/View/` 見た目、カメラ、HUD、メニュー、音（元の `src/view`）
+- `src/server/Main.server.luau`、`src/client/` それぞれの入口と、端末の操作
+- `src/player/` Roblox の標準の操作とカメラを止める、空のモジュール
 
-体の移動だけは Roblox の標準どおり本人の端末が計算し、サーバーが速さと範囲を確かめて、おかしければ戻す（REPORT.md の R1）。
+端末がサーバーに送るのは、押している操作と、メニューでの頼みごとだけ。移動・捕獲・視界・悪名・ポイントはすべてサーバーが決める。
+
+## 音
+
+元のゲームは音をその場で合成していた。Roblox ではできないので、最初から入っている短い音の高さを変えて代わりに鳴らしている。
+元と同じ音は `sounds/` の4本に書き出してある。Roblox にアップロードし、番号を `src/shared/View/SoundFiles.luau` に書くと、そちらが鳴る。
+作り直すときは `node tools/render-sounds.mjs`（playwright と ffmpeg を使う）。
 
 ## 試験
 
-道具の版は `rokit.toml` にある。
+道具の版は `rokit.toml` にある。`stylua` を自分でビルドするときは `--features luau` を付ける。
 
 ```
-lune run tests/run      # 試合・AI・視界・校庭の配置
-rojo build -o build/RoughTag.rbxlx && lune run tests/smoke   # サーバーと端末のスクリプトを代用品の上で動かす
+sh tests/all.sh                      # サーバーの進行、通信、メニュー、入口どうしの接続（約20秒）
+mkdir -p build                       # 元のゲームと1歩ずつ比べる
+node tests/parity/trace.mjs 1 40 > build/trace.txt && lune run tests/parity/compare build/trace.txt
 selene src && stylua --check src tests
 ```
+
+`tests/preview/` は、3Dの場面と画面の部品を Studio の外へ書き出す道具（見た目の確認用）。
