@@ -51,6 +51,37 @@ test('見回す：マウス・右スティック・タッチのどれも、上�
   near(input.look(DT).up, 0); // 一時停止をはさんでも残らない
 }));
 
+test('カメラの感度：5段階で、3がふつう。左右と上下、マウスとスティックに同じ倍率で効く', () => withInput(async (input, fire) => {
+  const { SENSE } = await import('../src/view/input.js');
+  assert.equal(SENSE.length, 5);
+  assert.equal(SENSE[2], 1);
+  assert.ok(SENSE.every((v, i) => v > (SENSE[i - 1] ?? 0)));
+  input.enable(true);
+  const mouse = (sense) => { fire('mousemove', { movementX: 30, movementY: -20 }); return input.look(DT, sense); };
+  const stick = (sense) => { input.pad({ move: { x: 0, y: 0 }, turn: { x: 1, y: -1 }, dash: false }, []); const r = input.look(DT, sense); input.pad({ move: { x: 0, y: 0 }, turn: { x: 0, y: 0 }, dash: false }, []); return r; };
+  for (const move of [mouse, stick]) {
+    const base = move();
+    assert.ok(base.side > 0 && base.up > 0);
+    for (const k of SENSE) { const r = move(k); near(r.side, base.side * k); near(r.up, base.up * k); }
+  }
+}));
+
+test('カメラの感度：前の保存や壊れた値では「ふつう」になり、選んだ段階は残る', async () => {
+  const old = globalThis.localStorage;
+  try {
+    for (const [i, [was, want]] of [[undefined, 2], [0, 0], [4, 4], [9, 2], ['x', 2]].entries()) {
+      let kept = JSON.stringify({ format: 2, points: 5, sense: was });
+      Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: () => kept, setItem: (_, v) => { kept = v; } } });
+      const { save, remember } = await import(`../src/view/save.js?sense-${i}`);
+      assert.deepEqual([save.sense, save.points], [want, 5]);
+      remember({ sense: 1 });
+      assert.equal(JSON.parse(kept).sense, 1);
+    }
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: old });
+  }
+});
+
 test('カメラの上下：何もしなければ前と同じ画角。回すと映す角度が変わり、範囲の端で止まり、向きは変わらない', () => {
   const eye = createCamera(STAGES.schoolyard.bounds);
   const me = { x: 480, y: 300 };

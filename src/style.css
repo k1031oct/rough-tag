@@ -50,6 +50,9 @@ h3 { font-size: 14px; opacity: .75; }
 .side h2 { font-size: clamp(20px, 3vw, 40px); white-space: nowrap; }
 .side h3 { margin-top: 6px; }
 #volumes { grid-template-columns: repeat(4, 1fr); }
+#senses { grid-template-columns: repeat(5, 1fr); }
+/* 高さ720ほどの画面でも、せっていを送らずに見渡せるように詰める */
+@media (min-height: 461px) and (max-height: 800px) { #settings .side { gap: 5px; padding-block: 12px; } #settings .pick { min-height: 38px; } }
 #guide { background: var(--grain) var(--paper); color: var(--ink); overflow: visible; }
 #guide p { font-size: 13px; opacity: .8; }
 /* タイトル：3Dの校庭を画面いっぱいに見せ、ロゴと導線だけを重ねる */

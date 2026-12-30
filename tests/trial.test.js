@@ -98,6 +98,7 @@ test('体験版：音量と言語だけは残り、開き直すと戻る。壊�
   await open(first, ({ save, remember, record }) => {
     assert.deepEqual([save.volume, save.lang], [3, null]);
     remember({ lastChar: 'dogu' });
+    remember({ sense: 4 });
     record('run', 'dogu', { score: 10, stars: 2, won: 1 }, { points: 5 });
     remember({ volume: 0 });
     remember({ lang: 'en' });

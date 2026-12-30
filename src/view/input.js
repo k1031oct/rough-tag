@@ -16,6 +16,9 @@ const LOOK_TILT = 1.5; // 右スティックで上下に見回す速さ（毎秒
 const LOOK_MOUSE = 0.0026; // マウスを1画素動かして回る角度（ラジアン）
 const LOOK_DRAG = 4.5; // 画面の幅いっぱいになぞって回る角度（ラジアン）
 
+// せっていの「カメラの感度」（1〜5段階）の倍率。3がふつう。左右にも上下にも、どの操作にも同じだけ掛ける
+export const SENSE = [0.4, 0.7, 1, 1.5, 2.2];
+
 // onRelease: 遊んでいる最中に、利用者がマウスの固定を解いた（Esc）
 export function createInput(touchRoot, view, onRelease = () => {}) {
   const held = new Set();
@@ -160,13 +163,13 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
       for (const k of acts) pressed.add(k);
       Object.assign(pad, move, { turn: turn.x, tilt: -turn.y, dash: dash && (pad.dash || acts.includes('dash')) }); // キーと同じで、遊び始めてから押した分だけ効く
     },
-    // この1コマで回す角度。side: 正の値で右 / up: 正の値で上
-    look(dt) {
+    // この1コマで回す角度。side: 正の値で右 / up: 正の値で上。sense: 感度の倍率
+    look(dt, sense = 1) {
       const keys = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0);
       const side = Math.max(-1, Math.min(1, keys + pad.turn)) * LOOK_SPEED * dt + drag.side;
       const up = pad.tilt * LOOK_TILT * dt + drag.up;
       drag.side = drag.up = 0;
-      return { side, up };
+      return { side: side * sense, up: up * sense };
     },
     // 1ステップ分の入力。押した瞬間の操作は1度だけ渡す。
     read() {
