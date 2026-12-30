@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local Badges = require(script.Parent.Badges)
 local Hud = require(script.Parent.Hud)
@@ -14,6 +15,7 @@ local player = Players.LocalPlayer
 local state = ReplicatedStorage:WaitForChild("MatchState")
 local feed = state:WaitForChild("Feed")
 local wantsRun = state:WaitForChild("WantsRun")
+local awake = state:WaitForChild("Awake")
 local bodies = workspace:WaitForChild("Bodies")
 
 ContextActionService:BindAction("Run", function(_, inputState)
@@ -22,6 +24,24 @@ ContextActionService:BindAction("Run", function(_, inputState)
 end, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonL2)
 ContextActionService:SetTitle("Run", "走る")
 ContextActionService:SetPosition("Run", UDim2.new(1, -170, 1, -80))
+
+-- AI が代わりに動かしているあいだに何か操作したら、サーバーへ知らせて体を返してもらう
+local lastAwake = 0
+local function wakeUp()
+	local mine = player.Character
+	if mine and mine:GetAttribute("Autopilot") and os.clock() - lastAwake > 0.3 then
+		lastAwake = os.clock()
+		awake:FireServer()
+	end
+end
+UserInputService.InputBegan:Connect(wakeUp)
+UserInputService.InputChanged:Connect(function(input)
+	local kind = input.UserInputType
+	local stick = input.KeyCode == Enum.KeyCode.Thumbstick1 or input.KeyCode == Enum.KeyCode.Thumbstick2
+	if kind == Enum.UserInputType.Touch or (stick and input.Position.Magnitude > 0.3) then
+		wakeUp()
+	end
+end)
 
 -- 体の作り直しはサーバーが受け持つので、標準の「リセット」は使わせない
 task.spawn(function()
@@ -62,6 +82,9 @@ end
 
 RunService.RenderStepped:Connect(function(dt)
 	aimCamera()
+	if #UserInputService:GetKeysPressed() > 0 then
+		wakeUp() -- 代わる前から押し続けているキー
+	end
 	badges:update(player.Character)
 	owlView:update(state, dt)
 	hud:update(state, player.Character, bodies)

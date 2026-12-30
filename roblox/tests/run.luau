@@ -197,6 +197,60 @@ test("スタミナ：5秒で切れ、15まで戻ると、また走れる", funct
 	equal(match:speedOf(slot), Config.Move.run, "戻ったあと")
 end)
 
+-- 人が鬼の試合。user 1 が鬼の席にいる
+local function humanOni()
+	local match, bodies = playing(), farApart()
+	local oni = match:oni()
+	oni.userId, oni.name = 1, "人"
+	match:step(0, bodies)
+	return match, bodies, oni
+end
+
+test("代行：鬼の人が10秒動かないと AI が代わり、操作すると戻る", function()
+	local match, bodies, oni = humanOni()
+	match:step(9.9, bodies)
+	equal(oni.autopilot, false, "9.9秒")
+	equal(find(match:step(0.2, bodies), "autopilot").id, oni.id, "10.1秒")
+	equal(oni.autopilot, true)
+	bodies[oni.id].moving = true
+	match:step(1, bodies)
+	equal(oni.autopilot, true, "AI が動かしても、代行は続く")
+	match:setWantsRun(1, true)
+	equal(oni.autopilot, false, "走るボタンで戻る")
+	equal(oni.wantsRun, true, "そのまま走れる")
+	assert(find(match:step(0.1, bodies), "autopilot"), "知らせがない")
+end)
+
+test("代行：動いている鬼と、止まっている逃げる側と、AI には働かない", function()
+	local match, bodies, oni = humanOni()
+	local still = match.slots[oni.id % 6 + 1]
+	still.userId = 2
+	bodies[oni.id].moving = true
+	for _ = 1, 30 do
+		equal(find(match:step(1, bodies), "autopilot"), nil)
+	end
+	oni.userId = nil
+	bodies[oni.id].moving = false
+	for _ = 1, 30 do
+		equal(find(match:step(1, bodies), "autopilot"), nil)
+	end
+end)
+
+test("代行：だれかを捕まえるか、ラウンドが終わると、体を返す", function()
+	local match, bodies, oni = humanOni()
+	match:step(10.1, bodies)
+	equal(oni.autopilot, true)
+	bodies[oni.id % 6 + 1] = table.clone(bodies[oni.id])
+	assert(find(match:step(0.1, bodies), "tag"), "捕まえていない")
+	equal(oni.autopilot, false, "捕まえたあと")
+
+	match, bodies, oni = humanOni()
+	match:step(10.1, bodies)
+	match:step(90, bodies)
+	equal(match.phase, "result")
+	equal(oni.autopilot, false, "ラウンドのあと")
+end)
+
 test("参加：人は逃げているAIの席に入り、抜けるとAIに戻る", function()
 	local match = playing()
 	match:step(0, {})

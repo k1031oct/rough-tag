@@ -142,7 +142,10 @@ function Hud:update(state, mine, bodies)
 
 	if mine and mine.Parent then
 		local oni = mine:GetAttribute("Role") == "oni"
-		if mine:GetAttribute("Seen") then
+		if mine:GetAttribute("Autopilot") then
+			self.role.Text = "AIが代わり中 ／ 何か押すと戻る"
+			self.role.TextColor3 = ONI
+		elseif mine:GetAttribute("Seen") then
 			self.role.Text = if oni then "おに ／ 見られている" else "にげる ／ 見られている"
 			self.role.TextColor3 = SEEN
 		else

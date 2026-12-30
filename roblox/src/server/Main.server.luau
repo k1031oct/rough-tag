@@ -1,5 +1,5 @@
 -- サーバーの本体。試合（Match）を進め、結果を体と属性に反映する。
--- 端末から受け取るのは「走りたいか」だけ。捕獲・時間・視界はすべてここで決まる。
+-- 端末から受け取るのは「走りたいか」と「操作を再開した」だけ。捕獲・時間・視界はすべてここで決まる。
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -36,6 +36,9 @@ feed.Parent = state
 local wantsRun = Instance.new("RemoteEvent")
 wantsRun.Name = "WantsRun"
 wantsRun.Parent = state
+local awake = Instance.new("RemoteEvent") -- AI が代わっているあいだに、本人が何か操作した
+awake.Name = "Awake"
+awake.Parent = state
 
 local random = Random.new()
 local match = Match.new(Stage, function()
@@ -70,6 +73,25 @@ local function moveBody(id, cframe)
 	end
 end
 
+-- 体を動かす者を決める。人の席は本人の端末、AI の席と、AI が代わっている席はサーバー
+local function assignDriver(id)
+	local slot, root = match.slots[id], models[id].PrimaryPart
+	local player = slot.userId and Players:GetPlayerByUserId(slot.userId)
+	if player and player.Character ~= models[id] then
+		player.Character = models[id]
+	end
+	if player and not slot.autopilot then
+		root:SetNetworkOwner(player)
+		local at = root.CFrame.Position
+		guards[id] = MoveGuard.reset({ x = at.X, y = at.Y, z = at.Z })
+		minds[id] = nil
+	else
+		root:SetNetworkOwner(nil)
+		guards[id] = nil
+		minds[id] = { memory = {}, wait = random:NextNumber() * Config.Brain.think, stuck = 0 }
+	end
+end
+
 -- 席の体を作り直す。人と AI が入れ替わるときは、同じ場所で引き継ぐ
 local function seatBody(id, cframe)
 	local slot = match.slots[id]
@@ -93,17 +115,7 @@ local function seatBody(id, cframe)
 	model.Parent = bodiesFolder
 	models[id] = model
 
-	local player = slot.userId and Players:GetPlayerByUserId(slot.userId)
-	if player then
-		player.Character = model
-		model.PrimaryPart:SetNetworkOwner(player)
-		guards[id] = MoveGuard.reset({ x = cframe.X, y = cframe.Y, z = cframe.Z })
-		minds[id] = nil
-	else
-		model.PrimaryPart:SetNetworkOwner(nil)
-		guards[id] = nil
-		minds[id] = { memory = {}, wait = random:NextNumber() * Config.Brain.think, stuck = 0 }
-	end
+	assignDriver(id)
 end
 
 local handlers = {}
@@ -124,6 +136,11 @@ function handlers.roundStart(event)
 		end
 	end
 	feed:FireAllClients("roundStart", nameOf(match.slots[event.oni]))
+end
+
+function handlers.autopilot(event)
+	models[event.id]:FindFirstChildOfClass("Humanoid"):Move(Vector3.zero)
+	assignDriver(event.id)
 end
 
 function handlers.go()
@@ -203,6 +220,7 @@ local function publish(bodies)
 		humanoid.WalkSpeed = match:speedOf(slot)
 		humanoid.JumpHeight = if slot.frozen > 0 then 0 else Config.Move.jumpHeight
 		model:SetAttribute("Role", slot.role)
+		model:SetAttribute("Autopilot", slot.autopilot)
 		model:SetAttribute("Frozen", slot.frozen > 0)
 		model:SetAttribute("Stamina", math.round(slot.stamina))
 		model:SetAttribute("Exhausted", slot.exhausted)
@@ -240,6 +258,10 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 wantsRun.OnServerEvent:Connect(function(player, value)
 	match:setWantsRun(player.UserId, value == true)
+end)
+
+awake.OnServerEvent:Connect(function(player)
+	match:wake(player.UserId)
 end)
 
 RunService.Heartbeat:Connect(step)

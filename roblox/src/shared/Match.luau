@@ -31,6 +31,8 @@ function Match.new(stage, random)
 			exhausted = false,
 			wantsRun = false,
 			running = false,
+			idle = 0, -- 鬼の人が動いていない時間
+			autopilot = false, -- 人の席を、AI が代わりに動かしている
 			catches = 0,
 			caught = 0,
 		}
@@ -66,6 +68,7 @@ function Match:join(userId, name)
 		return false
 	end
 	seat.userId, seat.name = userId, name
+	seat.idle, seat.autopilot = 0, false
 	seat.wantsRun = false
 	seat.stamina, seat.exhausted = Config.Move.staminaMax, false
 	seat.catches, seat.caught = 0, 0
@@ -86,6 +89,7 @@ function Match:leave(userId)
 	for _, slot in self.slots do
 		if slot.userId == userId then
 			slot.userId, slot.name = nil, nil
+			slot.idle, slot.autopilot = 0, false
 			slot.wantsRun = false
 			slot.catches, slot.caught = 0, 0
 			local nextUp = table.remove(self.waiting, 1)
@@ -99,7 +103,28 @@ function Match:leave(userId)
 	end
 end
 
+function Match:setAutopilot(slot, on)
+	slot.idle = 0
+	if slot.autopilot ~= on then
+		slot.autopilot = on
+		slot.wantsRun = false
+		self:emit({ type = "autopilot", id = slot.id })
+	end
+end
+
+-- 本人が何か操作した
+function Match:wake(userId)
+	for _, slot in self.slots do
+		if slot.userId == userId then
+			self:setAutopilot(slot, false)
+		end
+	end
+end
+
 function Match:setWantsRun(userId, wantsRun)
+	if wantsRun then
+		self:wake(userId)
+	end
 	for _, slot in self.slots do
 		if slot.userId == userId then
 			slot.wantsRun = wantsRun
@@ -134,6 +159,7 @@ function Match:startRound()
 		slot.frozen = if slot.role == "oni" then Config.Round.countdown else 0
 		slot.stamina, slot.exhausted = Config.Move.staminaMax, false
 		slot.catches, slot.caught = 0, 0
+		slot.idle = 0
 		spawns[slot.id] = if slot.role == "oni" then self.stage.spawns[1] else table.remove(places)
 	end
 	self:emit({ type = "roundStart", round = self.round, oni = starter, spawns = spawns })
@@ -205,8 +231,16 @@ function Match:step(dt, bodies)
 			oni.catches += 1
 			target.caught += 1
 			target.frozen = Config.Tag.freeze
+			target.idle = 0
 			self.noTagBack = { id = oni.id, left = Config.Tag.noTagBack }
 			self:emit({ type = "tag", by = oni.id, id = target.id })
+			self:setAutopilot(oni, false) -- 逃げる側に戻ったら、体を返す
+		elseif oni.userId and not oni.autopilot and oni.frozen <= 0 then
+			local body = bodies[oni.id]
+			oni.idle = if body and body.moving then 0 else oni.idle + dt
+			if oni.idle >= Config.Tag.idle then
+				self:setAutopilot(oni, true)
+			end
 		end
 	elseif self.left <= 0 then
 		if self.phase == "countdown" then
@@ -217,6 +251,7 @@ function Match:step(dt, bodies)
 			self.phase = "result"
 			self.left += Config.Round.result
 			self:emit({ type = "roundEnd", round = self.round, oni = self:oni().id })
+			self:setAutopilot(self:oni(), false)
 		else
 			self:startRound()
 		end

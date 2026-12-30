@@ -72,6 +72,7 @@ end, function() end)
 
 local heartbeat, render, added, removing = signal(), signal(), signal(), signal()
 local people, actions = {}, {}
+local pressedAny = signal()
 local clock = 0
 local gui = roblox.Instance.new("Folder")
 
@@ -94,6 +95,13 @@ local services = {
 		end,
 		SetTitle = function() end,
 		SetPosition = function() end,
+	},
+	UserInputService = {
+		InputBegan = pressedAny,
+		InputChanged = signal(),
+		GetKeysPressed = function()
+			return {}
+		end,
 	},
 	StarterGui = { SetCore = function() end },
 }
@@ -187,7 +195,7 @@ local function physics(dt)
 	for _, model in bodies:GetChildren() do
 		local id, root = model:GetAttribute("Slot"), model.PrimaryPart
 		local speed = model:FindFirstChildOfClass("Humanoid").WalkSpeed
-		local dir = if model:GetAttribute("Human") then steer[id] else moves[id]
+		local dir = if owners[id] ~= "server" then steer[id] else moves[id]
 		local v = (dir or Vector3.zero) * speed
 		local at = root.CFrame.Position
 		local next = { x = at.X + v.X * dt, z = at.Z + v.Z * dt }
@@ -268,6 +276,30 @@ print("ok   移動の確認：瞬間移動は、サーバーが元の場所へ�
 play(110)
 assert(rounds >= 1 and tags >= 1, `ラウンド {rounds}、捕獲 {tags}`)
 print(`ok   循環：{state:GetAttribute("Round")}ラウンド目に入り、捕獲は{tags}回`)
+
+-- 何も押さずにいる。鬼になって10秒たつと、AI が代わる
+local function autopilot()
+	return human.Character:GetAttribute("Autopilot") == true
+end
+local waited = 0
+while not autopilot() do
+	play(0.5)
+	waited += 0.5
+	assert(waited < 600, "代行が始まらない")
+end
+assert(human.Character:GetAttribute("Role") == "oni", "鬼でないのに代行")
+assert(owners[mySlot] == "server", "代行中の持ち主")
+local idleSpot = human.Character.PrimaryPart.CFrame.Position
+play(2)
+assert(autopilot(), "代行がすぐ終わった")
+assert((human.Character.PrimaryPart.CFrame.Position - idleSpot).Magnitude > 5, "AI が動かしていない")
+pressedAny.fire()
+play(0.1)
+assert(not autopilot() and owners[mySlot] == human, "操作しても戻らない")
+local kept = human.Character
+play(1)
+assert(human.Character == kept, "体が作り直された")
+print("ok   代行：動かない鬼を AI が代わり、何か押すと本人に戻る")
 
 local spot = human.Character.PrimaryPart.CFrame.Position
 leave(1)
