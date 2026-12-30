@@ -66,45 +66,31 @@ local function createProps(parent: Instance)
 	function make.ball()
 		local r = TUNE.propRadius
 		local g = Scene.group()
-		Scene.attach(
-			g,
-			{
-				ball("#ff7a3d", { r, r, r }),
-				ring("#ffffff", r, 1.2),
-				ring("#ffffff", r, 1.2, nil, { 0, 60, 0 }),
-				ring("#ffffff", r, 1.2, nil, { 0, 120, 0 }),
-			},
-			folder,
-			SHINE
-		)
+		Scene.attach(g, {
+			ball("#ff7a3d", { r, r, r }),
+			ring("#ffffff", r, 1.2),
+			ring("#ffffff", r, 1.2, nil, { 0, 60, 0 }),
+			ring("#ffffff", r, 1.2, nil, { 0, 120, 0 }),
+		}, folder, SHINE)
 		return g
 	end
 	-- 地中のドグ：盛り土の先に、ヘルメットとランプだけがのぞく
 	function make.mound()
 		local g = Scene.group()
 		g.heap = Scene.group(g)
-		Scene.attach(
-			g.heap,
-			{
-				ball("#9a6a3c", { 21, 11, 21 }),
-				ball("#b9834e", { 8, 7, 8 }, { 11, 5, 7 }),
-				ball("#7d5530", { 7, 6, 7 }, { -12, 4, 5 }),
-				ball("#b9834e", { 6, 6, 6 }, { -3, 8, -10 }),
-			},
-			folder
-		)
+		Scene.attach(g.heap, {
+			ball("#9a6a3c", { 21, 11, 21 }),
+			ball("#b9834e", { 8, 7, 8 }, { 11, 5, 7 }),
+			ball("#7d5530", { 7, 6, 7 }, { -12, 4, 5 }),
+			ball("#b9834e", { 6, 6, 6 }, { -3, 8, -10 }),
+		}, folder)
 		g.hat = Scene.group(g)
-		Scene.attach(
-			g.hat,
-			{
-				dome("#ffc21f", 15, { 0, 7, 0 }, { 4, 0, 0 }, { 1, 0.9, 1 }),
-				band("#e09a10", 15.4, 2, { 0, 7.4, 0 }, { 94, 0, 0 }),
-				tube("#5b5568", 5, 6, 6, { 0, 13, 13 }, { 74, 0, 0 }),
-				ball("#fffbd6", { 5, 5, 2.8 }, { 0, 14, 16.4 }, { -16, 0, 0 }),
-			},
-			folder,
-			SHINE
-		)
+		Scene.attach(g.hat, {
+			dome("#ffc21f", 15, { 0, 7, 0 }, { 4, 0, 0 }, { 1, 0.9, 1 }),
+			band("#e09a10", 15.4, 2, { 0, 7.4, 0 }, { 94, 0, 0 }),
+			tube("#5b5568", 5, 6, 6, { 0, 13, 13 }, { 74, 0, 0 }),
+			ball("#fffbd6", { 5, 5, 2.8 }, { 0, 14, 16.4 }, { -16, 0, 0 }),
+		}, folder, SHINE)
 		Scene.attach(
 			g.hat,
 			{ Shapes.cone("#fff3a0", 30, 74, { 0, 1.4, 44 }, { -90, 0, 0 }, { 1, 1, 0.01 }) },
@@ -115,15 +101,10 @@ local function createProps(parent: Instance)
 	end
 	function make.leaf()
 		local g = Scene.group()
-		Scene.attach(
-			g,
-			{
-				ball("#5fae3f", { 8, 1.4, 12 }, { 0, 0, 6 }, { -18, 0, 0 }),
-				box("#3f7f2a", { 1.4, 1.8, 24 }, { 0, 0.9, 6 }, { -18, 0, 0 }),
-			},
-			folder,
-			SHINE
-		)
+		Scene.attach(g, {
+			ball("#5fae3f", { 8, 1.4, 12 }, { 0, 0, 6 }, { -18, 0, 0 }),
+			box("#3f7f2a", { 1.4, 1.8, 24 }, { 0, 0.9, 6 }, { -18, 0, 0 }),
+		}, folder, SHINE)
 		return g
 	end
 

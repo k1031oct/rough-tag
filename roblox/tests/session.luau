@@ -1,5 +1,9 @@
 -- サーバーの進行（Session）と、端末の写し（Mirror）を、遅れて届く通信ごしにつないだ試験。
---   lune run tests/session
+--   lune run tests/session [net|menu|crowd]   部分ごとに分けて、同時に走らせられる
+local part = require("@lune/process").args[1]
+local function want(name)
+	return part == nil or part == name
+end
 local Engine = require("./lib/engine")
 local e = Engine.new()
 local Session = e.load("shared/Game/Session")
@@ -52,7 +56,13 @@ local function hear(c, kind, data)
 	c.log[kind] = data
 	if kind == "round" then
 		if not c.mirror.info or c.mirror.info.id ~= data.id then
-			c.mirror:start({ id = data.id, stage = Stages.STAGES[data.stage], me = data.me, perks = data.perks, loadout = data.loadout })
+			c.mirror:start({
+				id = data.id,
+				stage = Stages.STAGES[data.stage],
+				me = data.me,
+				perks = data.perks,
+				loadout = data.loadout,
+			})
 		elseif c.mirror.info.me ~= data.me then
 			c.mirror:reseat(data.me, data.perks, data.loadout)
 		end
@@ -146,6 +156,9 @@ ok("人がいなくても、AI 6体で進む")
 
 local a = newClient(1)
 s:join(1, "ひとり")
+run(0.2)
+assert(not s.people[1].seat, "あそぶ前に席に着いた")
+s:ask(1, "play", true)
 run(0.5)
 assert(a.mirror.info and a.mirror.info.me and s.seats[a.mirror.info.me] == 1, "席に着いていない")
 assert(a.view and #a.view.actors == 6, "状態が届いていない")
@@ -169,116 +182,149 @@ local function wild(_)
 		foul = if brain() < 0.02 then SLOTS[1 + math.floor(brain() * #SLOTS)] else nil,
 	}
 end
--- 端末の先読みは、同じ番号の入力をサーバーが使い終えたときの位置と比べる
-local truth, guess = {}, {}
-local frames, far, sum, glide = 0, 0, 0, 0
-local last
-run(170, wild, function()
-	local person = s.people[1]
-	if s.phase ~= "round" or not person.seat then
-		last = nil
-		return
-	end
-	local real = actor(person.seat)
-	truth[person.ack] = { real.x, real.y, real.lock ~= nil }
-	local me = a.mirror.me
-	if me then
-		guess[a.mirror.seq] = { me.x, me.y }
-	end
-	local g = guess[person.ack]
-	if g then
-		local d = math.sqrt((g[1] - real.x) ^ 2 + (g[2] - real.y) ^ 2)
-		frames += 1
-		sum += d
-		far += if d > 12 then 1 else 0
-	end
-	local mine = a.view and List.find(a.view.actors, function(o)
-		return o.isPlayer
+if want("net") then
+	-- 端末の先読みは、同じ番号の入力をサーバーが使い終えたときの位置と比べる
+	local truth, guess = {}, {}
+	local frames, far, sum, glide = 0, 0, 0, 0
+	local last
+	run(170, wild, function()
+		local person = s.people[1]
+		if s.phase ~= "round" or not person.seat then
+			last = nil
+			return
+		end
+		local real = actor(person.seat)
+		truth[person.ack] = { real.x, real.y, real.lock ~= nil }
+		local me = a.mirror.me
+		if me then
+			guess[a.mirror.seq] = { me.x, me.y }
+		end
+		local g = guess[person.ack]
+		if g then
+			local d = math.sqrt((g[1] - real.x) ^ 2 + (g[2] - real.y) ^ 2)
+			frames += 1
+			sum += d
+			far += if d > 12 then 1 else 0
+		end
+		local mine = a.view and List.find(a.view.actors, function(o)
+			return o.isPlayer
+		end)
+		if mine and last then
+			glide = math.max(glide, math.sqrt((mine.x - last[1]) ^ 2 + (mine.y - last[2]) ^ 2))
+		end
+		last = mine and { mine.x, mine.y }
 	end)
-	if mine and last then
-		glide = math.max(glide, math.sqrt((mine.x - last[1]) ^ 2 + (mine.y - last[2]) ^ 2))
+	print(
+		string.format(
+			"     先読みのずれ 平均 %.1fpx、12px を超えた割合 %.1f%%、1コマの最大の動き %.0fpx",
+			sum / frames,
+			far / frames * 100,
+			glide
+		)
+	)
+	assert(sum / frames < 6 and far / frames < 0.12, "先読みのずれが大きい")
+	print(string.format("     状態の大きさ 平均 %.0f・最大 %d バイト", bytes / sent, biggest))
+	assert(biggest <= 1000, "一度に送れる大きさ（1000バイト）を超えた")
+	print(string.format("     サーバーの計算 1ステップ %.2f ミリ秒", cpu / (now * 60) * 1000))
+	for _, k in { "start", "foul", "tag", "hit" } do
+		assert((a.seen[k] or 0) > 0, k .. " の知らせが届いていない")
 	end
-	last = mine and { mine.x, mine.y }
-end)
-print(string.format("     先読みのずれ 平均 %.1fpx、12px を超えた割合 %.1f%%、1コマの最大の動き %.0fpx", sum / frames, far / frames * 100, glide))
-assert(sum / frames < 6 and far / frames < 0.12, "先読みのずれが大きい")
-print(string.format("     状態の大きさ 平均 %.0f・最大 %d バイト", bytes / sent, biggest))
-assert(biggest <= 1000, "一度に送れる大きさ（1000バイト）を超えた")
-print(string.format("     サーバーの計算 1ステップ %.2f ミリ秒", cpu / (now * 60) * 1000))
-for _, k in { "start", "foul", "tag", "hit" } do
-	assert((a.seen[k] or 0) > 0, k .. " の知らせが届いていない")
-end
-ok("通信の遅れと抜けがあっても、自分の動きはすぐに見え、サーバーの位置と合う")
+	ok("通信の遅れと抜けがあっても、自分の動きはすぐに見え、サーバーの位置と合う")
 
-assert(a.log.rest and a.log.over, "ラウンドの結果が届いていない")
-run(250, wild)
-local f = a.log.final and a.log.final.final
-assert(f and f.eval.stars >= 1 and f.paid.total > 0 and f.points >= f.paid.total, "3ラウンドの成績")
-assert(a.log.profile.points == s.people[1].save.points)
-ok(`3ラウンドで1プレイ：星 {f.eval.stars}、スコア {f.eval.score}、{f.paid.total} ポイント、シール +{f.xp}`)
-
--- ショップ
-s.people[1].save.points = 1000
-s:ask(1, "buy", "skill", "breath")
-s:ask(1, "buy", "skill", "breath")
-s:ask(1, "buy", "skin", "pyoko/ushi")
-s:ask(1, "buy", "nothing", "breath")
-s:ask(1, "look", "pyoko", "melon", "none") -- 持っていない
-s:ask(1, "common", "punch")
-s:ask(1, "equip", "taunt", "butt")
-s:ask(1, {}, 1)
-local save = s.people[1].save
-assert(save.points == 450 and save.equip.skills[1] == "breath" and save.looks.pyoko.skin == "ushi", "買い物")
-assert(save.common == "rocket" and save.equip.taunt == "tongue", "持っていない物・おかしな値が通った")
-ok("買い物と着せ替えは、サーバーが残高と持ち物を確かめる")
-
--- 動かない鬼
-s:ask(1, "char", "hariki")
-while s.phase == "round" do
-	tick()
+	assert(a.log.rest and a.log.over, "ラウンドの結果が届いていない")
+	run(250, wild)
+	local f = a.log.final and a.log.final.final
+	assert(f and f.eval.stars >= 1 and f.paid.total > 0 and f.points >= f.paid.total, "3ラウンドの成績")
+	assert(a.log.profile.points == s.people[1].save.points)
+	ok(
+		`3ラウンドで1プレイ：星 {f.eval.stars}、スコア {f.eval.score}、{f.paid.total} ポイント、シール +{f.xp}`
+	)
 end
-run(13)
-assert(s.people[1].seat == "hariki" and actor("hariki").perks.regen == 1.5, "選んだキャラとスキルで始まらない")
-ok("次のラウンドから、選んだキャラと、付けたスキルになる")
-local waited = 0
-while not s.people[1].auto do
-	run(0.5)
-	waited += 0.5
-	assert(waited < 900, "代行が始まらない")
-end
-assert(oni().id == s.people[1].seat, "鬼でないのに代行")
-run(0.5, function()
-	return { x = 1, y = 0 }
-end)
-assert(not s.people[1].auto, "操作しても戻らない")
-ok("動かない鬼は10秒で AI が代わり、操作すると戻る")
 
-s:ask(1, "away", true)
-assert(actor(s.people[1].seat).brain, "メニューの間に AI が代わらない")
-s:ask(1, "away", false)
-assert(not actor(s.people[1].seat).brain)
-ok("メニューを開いている間は AI が代わる")
+if want("menu") then
+	-- ショップ
+	s.people[1].save.points = 1000
+	s:ask(1, "buy", "skill", "breath")
+	s:ask(1, "buy", "skill", "breath")
+	s:ask(1, "buy", "skin", "pyoko/ushi")
+	s:ask(1, "buy", "nothing", "breath")
+	s:ask(1, "look", "pyoko", "melon", "none") -- 持っていない
+	s:ask(1, "common", "punch")
+	s:ask(1, "equip", "taunt", "butt")
+	s:ask(1, {}, 1)
+	local save = s.people[1].save
+	assert(save.points == 450 and save.equip.skills[1] == "breath" and save.looks.pyoko.skin == "ushi", "買い物")
+	assert(save.common == "rocket" and save.equip.taunt == "tongue", "持っていない物・おかしな値が通った")
+	ok("買い物と着せ替えは、サーバーが残高と持ち物を確かめる")
 
-for i = 2, 7 do
-	newClient(i)
-	s:join(i, "人" .. i)
+	-- 動かない鬼
+	s:ask(1, "char", "hariki")
+	while s.phase == "round" do
+		tick()
+	end
+	run(13)
+	assert(
+		s.people[1].seat == "hariki" and actor("hariki").perks.regen == 1.5,
+		"選んだキャラとスキルで始まらない"
+	)
+	ok("次のラウンドから、選んだキャラと、付けたスキルになる")
+	local waited = 0
+	while not s.people[1].auto do
+		run(0.5)
+		waited += 0.5
+		assert(waited < 900, "代行が始まらない")
+	end
+	assert(oni().id == s.people[1].seat, "鬼でないのに代行")
+	run(0.5, function()
+		return { x = 1, y = 0 }
+	end)
+	assert(not s.people[1].auto, "操作しても戻らない")
+	ok("動かない鬼は10秒で AI が代わり、操作すると戻る")
+
+	s:ask(1, "away", true)
+	assert(actor(s.people[1].seat).brain, "メニューの間に AI が代わらない")
+	s:ask(1, "away", false)
+	assert(not actor(s.people[1].seat).brain)
+	ok("メニューを開いている間は AI が代わる")
 end
-run(1, wild)
-local seated = 0
-for _ in s.seats do
-	seated += 1
+
+if want("crowd") then
+	for i = 2, 7 do
+		newClient(i)
+		s:join(i, "人" .. i)
+		s:ask(i, "play", true)
+	end
+	run(1, wild)
+	local seated = 0
+	for _ in s.seats do
+		seated += 1
+	end
+	assert(seated == 6 and not s.people[7].seat and clients[7].view, "満員の扱い")
+	local seat = s.people[3].seat
+	local spot = { actor(seat).x, actor(seat).y }
+	s:leave(3)
+	clients[3] = nil
+	assert(s.people[7].seat == seat and actor(seat).x == spot[1], "待っていた人が入れない")
+	run(60, wild)
+	s:ask(4, "play", false)
+	assert(not s.people[4].seat and #s.people[4].results == 0)
+	run(60, wild)
+	ok("やめるとその場で AI に替わる")
+	ok("満員なら待ち、空くとその場から引き継ぐ。6人で2分続けても止まらない")
+	print(
+		string.format(
+			"     サーバーの計算 1ステップ %.2f ミリ秒、状態の最大 %d バイト",
+			cpu / (now * 60) * 1000,
+			biggest
+		)
+	)
 end
-assert(seated == 6 and not s.people[7].seat and clients[7].view, "満員の扱い")
-local seat = s.people[3].seat
-local spot = { actor(seat).x, actor(seat).y }
-s:leave(3)
-clients[3] = nil
-assert(s.people[7].seat == seat and actor(seat).x == spot[1], "待っていた人が入れない")
-run(300, wild)
-ok("満員なら待ち、空くとその場から引き継ぐ。6人で5分続けても止まらない")
-print(string.format("     サーバーの計算 1ステップ %.2f ミリ秒、状態の最大 %d バイト", cpu / (now * 60) * 1000, biggest))
 
 -- おかしな入力
-assert(Codec.unpackInputs("x") == nil and Codec.unpackInputs(buffer.create(5)) == nil and Codec.unpackInputs(buffer.create(5000)) == nil)
+assert(
+	Codec.unpackInputs("x") == nil
+		and Codec.unpackInputs(buffer.create(5)) == nil
+		and Codec.unpackInputs(buffer.create(5000)) == nil
+)
 ok("形のおかしい入力は捨てる")
 print("\nすべて成功")

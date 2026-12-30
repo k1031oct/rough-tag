@@ -16,17 +16,13 @@ local function createCone(parent: Instance)
 	local look = CALM
 	local function get(pool, i: number, shape: string, alpha: number)
 		if not pool[i] then
-			pool[i] = Scene.make(
-				{
-					shape = shape,
-					color = if pool == wedges then look.fill else look.edge,
-					cf = CFrame.identity,
-					size = Vector3.new(1, 1, 1),
-					alpha = alpha,
-				},
-				folder,
-				{ shadow = false, material = Enum.Material.Neon }
-			)
+			pool[i] = Scene.make({
+				shape = shape,
+				color = if pool == wedges then look.fill else look.edge,
+				cf = CFrame.identity,
+				size = Vector3.new(1, 1, 1),
+				alpha = alpha,
+			}, folder, { shadow = false, material = Enum.Material.Neon })
 		end
 		return pool[i]
 	end

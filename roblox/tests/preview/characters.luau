@@ -12,7 +12,23 @@ local acc = process.args[3] or "none"
 for i, id in { "pyoko", "dogu", "tanukeru", "hariki", "puko", "kuroe", "hoo" } do
 	local ch = C.createCharacter(id, { skin = "normal", accessory = acc }, e.workspace)
 	for _ = 1, 30 do
-		A.animate(ch, { x = (i - 4) * 64, y = 0, z = 0, face = { x = 0.15, y = 1 }, moving = false, dashing = false, act = act, mood = mood, oni = i == 4, punch = if act == "punch" then 0.6 else 0, emote = act == "emote" and "tongue" or nil }, 1 / 30)
+		A.animate(
+			ch,
+			{
+				x = (i - 4) * 64,
+				y = 0,
+				z = 0,
+				face = { x = 0.15, y = 1 },
+				moving = false,
+				dashing = false,
+				act = act,
+				mood = mood,
+				oni = i == 4,
+				punch = if act == "punch" then 0.6 else 0,
+				emote = act == "emote" and "tongue" or nil,
+			},
+			1 / 30
+		)
 	end
 	S.pose(ch.root)
 end

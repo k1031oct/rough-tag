@@ -1003,15 +1003,10 @@ local function buildZone(z, folder: Instance)
 	local base = CFrame.new(z.x + z.w / 2, 0, z.y + z.h / 2)
 	if FLAT[z.kind] then
 		local flat = FLAT[z.kind](z)
-		Scene.solid(
-			flat.parts,
-			folder,
-			{
-				alpha = if flat.extra and flat.extra.opacity then 1 - flat.extra.opacity else 0,
-				reflect = if flat.extra and flat.extra.roughness then 0.12 else 0,
-			},
-			base
-		)
+		Scene.solid(flat.parts, folder, {
+			alpha = if flat.extra and flat.extra.opacity then 1 - flat.extra.opacity else 0,
+			reflect = if flat.extra and flat.extra.roughness then 0.12 else 0,
+		}, base)
 		return { z = z, flow = if z.flow then createFlow(z, folder) else nil }
 	end
 	if z.look == "sheets" or z.look == "towels" then

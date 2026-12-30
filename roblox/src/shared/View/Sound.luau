@@ -226,8 +226,7 @@ local function stepMusic(dt: number)
 			while score.notes[first] and score.notes[first].at < at do
 				first += 1
 			end
-			deck =
-				{ name = name, song = Music.SONGS[name], score = score, time = at * score.step, next = first, loop = 0 }
+			deck = { name = name, song = Music.SONGS[name], score = score, time = at * score.step, next = first, loop = 0 }
 		end
 		quiet -= dt
 	end
@@ -250,15 +249,7 @@ local function stepMusic(dt: number)
 		if n.part == "lead" then
 			tone(song.wave, n.hz, n.hz, n.len * score.step, song.lead, 0, true)
 		else
-			tone(
-				if n.part == "tick" then "tick" else "triangle",
-				n.hz,
-				n.hz,
-				n.len * score.step,
-				PARTS[n.part],
-				0,
-				true
-			)
+			tone(if n.part == "tick" then "tick" else "triangle", n.hz, n.hz, n.len * score.step, PARTS[n.part], 0, true)
 		end
 		deck.next += 1
 	end

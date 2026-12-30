@@ -246,6 +246,13 @@ function Scene.flush()
 	Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	count = 0
 end
+-- 場の外にある部品（顔写真の体など）は、1つずつ動かす
+function Scene.settle()
+	for i = 1, count do
+		parts[i].CFrame = frames[i]
+	end
+	count = 0
+end
 Scene.FAR = FAR
 function Scene.eachPart(g: Group, f: (BasePart) -> ())
 	for _, p in g.pieces do

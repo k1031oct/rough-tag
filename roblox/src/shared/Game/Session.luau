@@ -2,6 +2,7 @@
 -- Roblox の機能には触れないので、Lune の試験でもそのまま動く（つなぐのは server/Main）。
 --   ・ラウンドは止まらずに繰り返す。3ラウンドで1プレイ、次のプレイでステージが変わる
 --   ・席は6つ＝キャラ6体。人がいない席は AI が動かし、入る・抜けるは、ラウンドの途中でもその場で入れ替わる
+--   ・入っただけでは席に着かない。「あそぶ」を押した人（playing）から、空いた席に着く
 --   ・記録（ポイント、持ち物、シーズン）は、その人がいる間だけ覚えている。保存はしない
 local Characters = require("../Logic/Characters")
 local Config = require("../Logic/Config")
@@ -79,9 +80,7 @@ end
 -- 記録のうち、持っていないスキンは普段の色に直した姿
 local function ownLook(save, id: string)
 	local look = Cosmetics.cleanLook(id, save.looks[id])
-	return if Cosmetics.unlocked(id, Cosmetics.skinOf(id, look), save.owned)
-		then look
-		else List.merge(look, { skin = "normal" })
+	return if Cosmetics.unlocked(id, Cosmetics.skinOf(id, look), save.owned) then look else List.merge(look, { skin = "normal" })
 end
 
 function Session:join(who, name: string)
@@ -90,11 +89,20 @@ function Session:join(who, name: string)
 	end
 	local save = newProfile()
 	save.lastChar = IDS[math.floor(self.random() * #IDS) + 1]
-	self.people[who] =
-		{ who = who, name = name, save = save, results = {}, queue = {}, ack = 0, idle = 0, active = 0, away = false }
+	self.people[who] = {
+		who = who,
+		name = name,
+		save = save,
+		results = {},
+		queue = {},
+		ack = 0,
+		idle = 0,
+		active = 0,
+		away = false,
+		playing = false,
+	}
 	table.insert(self.order, who)
 	self:send(who, "profile", save)
-	self:seatWaiting()
 	self:announce(who)
 end
 
@@ -103,15 +111,22 @@ function Session:leave(who)
 	if not person then
 		return
 	end
+	self:stand(person)
 	self.people[who] = nil
 	table.remove(self.order, table.find(self.order, who))
+	self:announce(nil)
+end
+
+-- 席を立つ。あとは AI が引き継ぎ、待っている人がいればその人が座る
+function Session:stand(person)
+	person.playing = false
+	person.results = {}
 	if person.seat then
 		self.seats[person.seat] = nil
 		World.setHuman(self.world, person.seat, nil)
-		person.seat = nil
+		person.seat, person.auto = nil, nil
+		self:seatWaiting()
 	end
-	self:seatWaiting()
-	self:announce(nil)
 end
 
 local function actorOf(world, id)
@@ -134,7 +149,7 @@ end
 function Session:seatWaiting()
 	for _, who in self.order do
 		local person = self.people[who]
-		if person.seat then
+		if person.seat or not person.playing then
 			continue
 		end
 		local function free(id, runner)
@@ -197,6 +212,7 @@ function Session:announce(to)
 			left = self.left,
 			roster = self:roster(),
 			me = person.seat,
+			playing = person.playing,
 			auto = person.auto,
 			perks = a and a.perks or nil,
 			-- AI が代わっている間も、戻ったときに使える物を見せる
@@ -455,6 +471,19 @@ end
 -- ---- メニューからの頼みごと。端末から来る値はすべて疑う
 
 local ASK = {}
+-- 遊び始める・やめてタイトルへ戻る
+function ASK.play(self, person, on)
+	if (on == true) == person.playing then
+		return
+	end
+	if on == true then
+		person.playing, person.away = true, false
+		self:seatWaiting()
+	else
+		self:stand(person)
+	end
+	self:announce(nil)
+end
 -- メニューを開いた・閉じた。開いている間は AI が代わる
 function ASK.away(self, person, on)
 	person.away = on == true
@@ -519,7 +548,7 @@ function Session:ask(who, what, ...)
 		return
 	end
 	act(self, person, ...)
-	if what ~= "away" then
+	if what ~= "away" and what ~= "play" then
 		self:send(who, "profile", person.save)
 	end
 end

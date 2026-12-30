@@ -151,7 +151,7 @@ local STRINGS = {
 		rule7 = "Grab anyone nearby, then press again to throw. A grab is a foul, and it is not a tag. Point a friend at IT to use them as a shield.",
 		rule8 = "Use the playground to earn points: hide, climb, ride away from IT, or knock someone into a pond. Up to 40 a round. Seen fouls pay nothing.",
 		rule9 = "Knocked down? Your hat or trinket may fall off. Anyone can pick it up with Grab and throw it. It only makes people stagger.",
-		rule10 = "After you are tagged, throw paper balls and erasers from behind the fence. Teacher Hoo can still see you.",
+		rule10 = "Tagged? Then you are the next IT. The one who tagged you runs again.",
 		spill = "Dropped it!",
 		fallen = "Tagged! Now throw things in!",
 		lobs = { paper = "Paper ball", eraser = "Chalk eraser" },
@@ -415,6 +415,20 @@ local STRINGS = {
 			cloud = { "Stink cloud", "Leave a cloud. Anyone inside wobbles for 2 s." },
 			dive = { "Dive peck", "Glide over low obstacles and stun for 1 s. Easy to spot." },
 		},
+		-- ここから下は Roblox 版で足した文言
+		autoplay = "AI is playing for you. Move to take over.",
+		full = "All 6 seats are taken. You can watch until one opens.",
+		nextIn = function(n)
+			return `Next round in {n} s`
+		end,
+		tableNow = "This table: 3 rounds, then a new stage",
+		noResult = "You joined late, so this round has no result.",
+		change = "Change character",
+		toHome = "Back to title",
+		pickOni = "When you are IT, your common foul is",
+		serverNote = "Points and items last while you stay in this server.",
+		awayNote = "AI is playing for you.",
+		padPause = "Menu",
 	},
 	ja = {
 		shop = "ショップ",
@@ -568,7 +582,7 @@ local STRINGS = {
 		rule7 = "近くの相手を掴み、もう一度押すと投げる。掴むのは反則で、捕獲にはならない。味方を鬼に向ければ盾になる。",
 		rule8 = "隠れる、登る、滑り台で逃げる、池に落とす。遊具をうまく使うとポイント（1ラウンド40まで）。反則を見られた分は0。",
 		rule9 = "倒れた拍子に、帽子などの小物が落ちることがある。「掴む」のボタンで、だれでも拾って投げられる。当たると一瞬よろける。",
-		rule10 = "捕まった後は、柵の外から紙玉と黒板消しを投げ込める。先生には、場外でも見られる。",
+		rule10 = "捕まったら、次はあなたが鬼。捕まえた相手は逃げる側に戻る。",
 		spill = "ぽろっ",
 		fallen = "捕まった！ 場外から投げ込め！",
 		lobs = { paper = "紙玉", eraser = "黒板消し" },
@@ -863,6 +877,20 @@ local STRINGS = {
 			cloud = { "くさい雲", "雲を3秒残す。入ると2秒ふらつく。自分は平気。" },
 			dive = { "急降下つつき", "低い障害物を飛び越え1秒スタン。目立つ。" },
 		},
+		-- ここから下は Roblox 版で足した文言
+		autoplay = "AI が代わりに動かしています（操作すると戻る）",
+		full = "6席とも満員です。空くまで観戦できます",
+		nextIn = function(n)
+			return `次のラウンドまで {n} 秒`
+		end,
+		tableNow = "3ラウンドで1プレイ。終わると場所が変わる",
+		noResult = "途中から入ったので、このラウンドの成績はありません。",
+		change = "キャラを変える",
+		toHome = "タイトルにもどる",
+		pickOni = "鬼になったときに使う共通犯則",
+		serverNote = "ポイントと持ち物は、このサーバーにいる間だけ残ります。",
+		awayNote = "その間は AI が代わりに動かします。",
+		padPause = "Menu",
 	},
 }
 

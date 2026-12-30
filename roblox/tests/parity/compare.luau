@@ -125,7 +125,10 @@ while lines[at] and lines[at]:sub(1, 1) == "#" do
 		sores[k] = s(r.grudges[id])
 	end
 	check(
-		`= {r.outcome} {r.rank} {r.caught} {n(r.survived)} {r.fouls} {r.unseenFouls} {r.penalties} {r.taunts} {r.tricks} {table.concat(sores, " ")}`
+		`= {r.outcome} {r.rank} {r.caught} {n(r.survived)} {r.fouls} {r.unseenFouls} {r.penalties} {r.taunts} {r.tricks} {table.concat(
+			sores,
+			" "
+		)}`
 	)
 end
 print(`{rounds} ラウンド、{checked} 行がすべて一致`)

@@ -172,6 +172,7 @@ function Face.attach(head, look, push: number, muzzle: any?, folder: Instance): 
 		local f = Instance.new("Frame")
 		f.Name = mood
 		f.BackgroundTransparency = 1
+		f.Position = UDim2.fromOffset(0, 0)
 		f.Size = UDim2.fromScale(1, 1)
 		f.Visible = false
 		f.Parent = gui

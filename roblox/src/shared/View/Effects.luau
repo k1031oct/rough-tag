@@ -80,17 +80,13 @@ local function createEffects(parent: Instance)
 				slot.group.visible = false
 				Scene.pose(slot.group)
 			else
-				slot.part = Scene.make(
-					{
-						shape = "Ball",
-						color = Shapes.hex(k.color),
-						cf = CFrame.new(0, -4000, 0),
-						size = Vector3.new(1, 1, 1),
-						alpha = k.alpha,
-					},
-					folder,
-					{ soft = true, shadow = false }
-				)
+				slot.part = Scene.make({
+					shape = "Ball",
+					color = Shapes.hex(k.color),
+					cf = CFrame.new(0, -4000, 0),
+					size = Vector3.new(1, 1, 1),
+					alpha = k.alpha,
+				}, folder, { soft = true, shadow = false })
 			end
 			pool.free[i] = slot
 		end

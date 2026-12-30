@@ -680,8 +680,7 @@ local function createRenderer(hud)
 		end
 		showFront(false)
 		setGloom(now.bad)
-		local distance =
-			eye.title(HERO.x, HERO.y - 24, { push = now.bad, shake = now.hit, drift = math.sin(clock * 0.35) })
+		local distance = eye.title(HERO.x, HERO.y - 24, { push = now.bad, shake = now.hit, drift = math.sin(clock * 0.35) })
 		-- 手前の4体は霞まず、その奥から沈む
 		fog(900 * ((distance + 48) / 900) ^ now.bad, 9000 * ((distance + 540) / 9000) ^ now.bad)
 	end
@@ -727,12 +726,7 @@ local function createRenderer(hud)
 		local jab = not turning and not demo and t > JAB - 1.2 -- 悪い顔 → パンチ → 笑顔
 		local punch = if jab then math.max(0, 1 - math.max(0, t - JAB + 0.6) / 0.4) else 0
 		local a = math.pi / 2
-			+ (
-				if demo
-					then -0.1
-					elseif turning then math.sin(clock * 0.8) * 1.15
-					else 0.12 + math.sin(clock * 0.5) * 0.22
-			)
+			+ (if demo then -0.1 elseif turning then math.sin(clock * 0.8) * 1.15 else 0.12 + math.sin(clock * 0.5) * 0.22)
 		animate(ch, {
 			x = x,
 			y = y,

@@ -12,7 +12,20 @@ local function sheet(gui)
 			if f:IsA("GuiObject") and f.Visible then
 				if f:IsA("Frame") and f.BackgroundTransparency < 1 then
 					local p, s = f.Position, f.Size
-					table.insert(out, { x = p.X.Offset, y = p.Y.Offset, w = s.X.Offset, h = s.Y.Offset, r = f.Rotation, c = hex(f.BackgroundColor3), a = 1 - f.BackgroundTransparency, round = f:FindFirstChildOfClass("UICorner") ~= nil, z = f.ZIndex })
+					table.insert(
+						out,
+						{
+							x = p.X.Offset,
+							y = p.Y.Offset,
+							w = s.X.Offset,
+							h = s.Y.Offset,
+							r = f.Rotation,
+							c = hex(f.BackgroundColor3),
+							a = 1 - f.BackgroundTransparency,
+							round = f:FindFirstChildOfClass("UICorner") ~= nil,
+							z = f.ZIndex,
+						}
+					)
 				elseif f:IsA("TextLabel") then
 					table.insert(out, { text = f.Text, c = hex(f.TextColor3), z = f.ZIndex })
 				end
@@ -42,7 +55,19 @@ return function(root)
 					end)
 					kind = if ok then shape else "Block"
 				end
-				table.insert(out, { k = kind, s = { p.Size.X, p.Size.Y, p.Size.Z }, m = { p.CFrame:GetComponents() }, c = hex(p.Color), a = 1 - p.Transparency, mat = p.Material.Name, sh = p.CastShadow, gui = if gui then sheet(gui) else nil })
+				table.insert(
+					out,
+					{
+						k = kind,
+						s = { p.Size.X, p.Size.Y, p.Size.Z },
+						m = { p.CFrame:GetComponents() },
+						c = hex(p.Color),
+						a = 1 - p.Transparency,
+						mat = p.Material.Name,
+						sh = p.CastShadow,
+						gui = if gui then sheet(gui) else nil,
+					}
+				)
 			end
 		end
 	end

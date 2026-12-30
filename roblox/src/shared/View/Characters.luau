@@ -501,15 +501,10 @@ local function build(id: string, s, extra, folder: Instance)
 	local setLens = nil
 	if s.lens then
 		local lens = Scene.group(head)
-		Scene.attach(
-			lens,
-			{
-				ball("#ffffff", { 6.8, 6.8, 1.4 }, { 7.8, 1.8, 18.8 }, { 0, 16, 0 }),
-				ball("#ffffff", { 6.8, 6.8, 1.4 }, { -7.8, 1.8, 18.8 }, { 0, -16, 0 }),
-			},
-			folder,
-			{ material = Enum.Material.Neon }
-		)
+		Scene.attach(lens, {
+			ball("#ffffff", { 6.8, 6.8, 1.4 }, { 7.8, 1.8, 18.8 }, { 0, 16, 0 }),
+			ball("#ffffff", { 6.8, 6.8, 1.4 }, { -7.8, 1.8, 18.8 }, { 0, -16, 0 }),
+		}, folder, { material = Enum.Material.Neon })
 		setLens = function(hot: boolean)
 			Scene.eachPart(lens, function(p)
 				p.Color = Shapes.hex(if hot then "#ff5a45" else "#ffe88a")

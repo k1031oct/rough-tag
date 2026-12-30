@@ -39,6 +39,17 @@ roblox.implementMethod("Instance", "WaitForChild", function(self, name)
 	return assert(self:FindFirstChild(name), name .. " がない")
 end)
 
+-- 画面の部品の知らせ。Lune には無いので、つないでも何も起きない代用にする（押すのは Kit の page から）
+local quiet = Engine.signal()
+for _, name in { "MouseEnter", "MouseLeave" } do
+	roblox.implementProperty("GuiObject", name, function()
+		return quiet
+	end)
+end
+roblox.implementProperty("GuiButton", "Activated", function()
+	return quiet
+end)
+
 -- services: 名前 → 代用品。戻り値の load は "shared/View/Scene" のような道筋を受け取る
 function Engine.new(services, extra)
 	local place = Instance.new("DataModel")
@@ -51,7 +62,28 @@ function Engine.new(services, extra)
 			end,
 		},
 	}
-	for _, name in { "Instance", "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font", "Rect", "TweenInfo", "Ray", "BrickColor" } do
+	for _, name in
+		{
+			"Instance",
+			"Vector3",
+			"Vector2",
+			"CFrame",
+			"Color3",
+			"UDim",
+			"UDim2",
+			"Enum",
+			"ColorSequence",
+			"ColorSequenceKeypoint",
+			"NumberSequence",
+			"NumberSequenceKeypoint",
+			"NumberRange",
+			"Font",
+			"Rect",
+			"TweenInfo",
+			"Ray",
+			"BrickColor",
+		}
+	do
 		globals[name] = roblox[name]
 	end
 	for k, v in extra or {} do

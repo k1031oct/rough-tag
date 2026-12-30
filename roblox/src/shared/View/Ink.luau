@@ -78,7 +78,7 @@ function Ink.curve(p: Pen, points: { number }, width: number, color: any, alpha:
 	end
 end
 -- 閉じた形：始点と、続く曲線（制御点と終点）の一覧。縦の細い帯で塗り、縁を線で引く
-function Ink.blob(p: Pen, start: { number }, curves: { { number } }, fill: any, line: any, width: number, columns: number?)
+function Ink.blob(p: Pen, start: { number }, curves: { { number } }, fill: any, line: any, width: number, columns: number?, lap: number?)
 	local list = { start }
 	for _, c in curves do
 		local from = list[#list]
@@ -105,7 +105,7 @@ function Ink.blob(p: Pen, start: { number }, curves: { { number } }, fill: any, 
 			end
 		end
 		if bottom > top then
-			shape(p, x, (top + bottom) / 2, w * 1.12, bottom - top, fill)
+			shape(p, x, (top + bottom) / 2, w * (lap or 1.12), bottom - top, fill)
 		end
 	end
 	for k = 1, #list do

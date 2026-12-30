@@ -109,10 +109,7 @@ local function arrange(song)
 			local at = (k - 1) * BAR + i
 			local low = string.sub(song.bass, i + 1, i + 1)
 			if low ~= "." then
-				table.insert(
-					notes,
-					{ part = "bass", at = at, len = 1.6, hz = hz(36 + root + (if low == "5" then 7 else 0)) }
-				)
+				table.insert(notes, { part = "bass", at = at, len = 1.6, hz = hz(36 + root + (if low == "5" then 7 else 0)) })
 			end
 			-- 和音は、メロディの下の1オクターブに折りたたむ
 			local chord = List.map({ 0, if minor ~= "" then 3 else 4, 7 }, function(n)

@@ -285,8 +285,7 @@ local function readActor(id: string)
 		local foul = ru8()
 		if foul > 0 then
 			-- 端末の先読み用。seen にしておくと、評価や悪名には数えられない（それはサーバーだけが決める）
-			a.motion.foul =
-				{ kind = a.motion.kind, by = id, hit = foul >= 2, done = false, seen = true, credited = true }
+			a.motion.foul = { kind = a.motion.kind, by = id, hit = foul >= 2, done = false, seen = true, credited = true }
 		end
 	end
 	if gesture then

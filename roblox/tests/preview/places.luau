@@ -32,7 +32,11 @@ if id == "props" then
 	F.splash(-200, 0, "leaf")
 	F.update(0.12)
 	w.referee.x, w.referee.y, w.referee.view = -100, 150, -0.6
-	w.stage = { bounds = { x = -300, y = -200, w = 700, h = 500 }, obstacles = { { x = 20, y = 60, w = 40, h = 40, tall = true } }, zones = {} }
+	w.stage = {
+		bounds = { x = -300, y = -200, w = 700, h = 500 },
+		obstacles = { { x = 20, y = 60, w = 40, h = 40, tall = true } },
+		zones = {},
+	}
 	e.load("shared/View/ConeView").createCone(e.workspace).update(w)
 else
 	e.load("shared/View/Places").createPlaces(e.workspace).show(id, { x = 0, z = 0 })

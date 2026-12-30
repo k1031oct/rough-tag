@@ -18,17 +18,13 @@ local function put(g, list, look)
 end
 -- 絵を貼る透明な板。正面が +Z を向く
 local function sheet(g, w: number, h: number, at, rot): SurfaceGui
-	local part = Scene.make(
-		{
-			shape = "Block",
-			color = Color3.new(1, 1, 1),
-			cf = g.base * CFrame.new(at[1], at[2], at[3]) * CFrame.Angles(rot[1], rot[2], rot[3]) * CFrame.Angles(0, math.pi, 0),
-			size = Vector3.new(w, h, 0.2),
-			alpha = 1,
-		},
-		g.folder,
-		{ shadow = false }
-	)
+	local part = Scene.make({
+		shape = "Block",
+		color = Color3.new(1, 1, 1),
+		cf = g.base * CFrame.new(at[1], at[2], at[3]) * CFrame.Angles(rot[1], rot[2], rot[3]) * CFrame.Angles(0, math.pi, 0),
+		size = Vector3.new(w, h, 0.2),
+		alpha = 1,
+	}, g.folder, { shadow = false })
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
@@ -42,14 +38,11 @@ end
 local function hang(g, text: string, w: number, at, back: string)
 	local h = 19
 	local x, y, z = at[1], at[2], at[3]
-	put(
-		g,
-		{
-			box("#fff6e4", { w + 4, h + 4, 3 }, at),
-			box("#4b5872", { 1.4, 60, 1.4 }, { x - w * 0.36, y + h / 2 + 30, z }),
-			box("#4b5872", { 1.4, 60, 1.4 }, { x + w * 0.36, y + h / 2 + 30, z }),
-		}
-	)
+	put(g, {
+		box("#fff6e4", { w + 4, h + 4, 3 }, at),
+		box("#4b5872", { 1.4, 60, 1.4 }, { x - w * 0.36, y + h / 2 + 30, z }),
+		box("#4b5872", { 1.4, 60, 1.4 }, { x + w * 0.36, y + h / 2 + 30, z }),
+	})
 	local gui = sheet(g, w, h, { x, y, z + 1.7 }, { 0, 0, 0 })
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)

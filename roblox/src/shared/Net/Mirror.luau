@@ -18,7 +18,8 @@ local KEEP = 90 -- 覚えておく入力の数（1.5秒ぶん）
 -- 自分の体が動くだけの犯則。ほかは、サーバーで起きてから見える
 local MOVES = List.set({ "slide", "double", "slide2", "roll", "dive", "rocket", "phase", "burrow", "taunt" })
 -- 先読みで先に起こす知らせ。サーバーから同じ物が届いても、二度は出さない
-local EARLY = List.set({ "jump", "landed", "emote", "rustle", "wade", "chute", "drift", "spring", "fling", "slip", "drop", "dunk", "land" })
+local EARLY =
+	List.set({ "jump", "landed", "emote", "rustle", "wade", "chute", "drift", "spring", "fling", "slip", "drop", "dunk", "land" })
 -- この間は相手に動かされている。先読みせず、ほかのキャラと同じに見せる
 local LED = List.set({ "held", "grab", "seized" })
 
