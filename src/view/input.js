@@ -12,6 +12,7 @@ const BUTTONS = { 0: 'foul0', 1: 'seize', 2: 'foul1' }; // マウスの左・ホ
 
 const TAP = 200; // タッチのダッシュボタンをこの時間（ミリ秒）より早く離すと、ジャンプになる
 const LOOK_SPEED = 2.4; // C / V で回る速さ（毎秒ラジアン）
+const LOOK_TILT = 1.5; // 右スティックで上下に見回す速さ（毎秒ラジアン）
 const LOOK_MOUSE = 0.0026; // マウスを1画素動かして回る角度（ラジアン）
 const LOOK_DRAG = 4.5; // 画面の幅いっぱいになぞって回る角度（ラジアン）
 
@@ -20,8 +21,8 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
   const held = new Set();
   const pressed = new Set();
   const stick = { id: null, x: 0, y: 0, ox: 0, oy: 0 };
-  const drag = { id: null, x: 0, angle: 0 };
-  const pad = { x: 0, y: 0, turn: 0, dash: false }; // コントローラーの、いまの状態（main.js が毎コマ渡す）
+  const drag = { id: null, x: 0, y: 0, side: 0, up: 0 }; // side・up: まだ渡していない、右と上への角度
+  const pad = { x: 0, y: 0, turn: 0, tilt: 0, dash: false }; // コントローラーの、いまの状態（main.js が毎コマ渡す）
   let enabled = false;
 
   function down(k) {
@@ -55,7 +56,9 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
   });
   addEventListener('mouseup', (e) => up(BUTTONS[e.button]));
   addEventListener('mousemove', (e) => {
-    if (enabled && !e.sourceCapabilities?.firesTouchEvents) drag.angle += e.movementX * LOOK_MOUSE;
+    if (!enabled || e.sourceCapabilities?.firesTouchEvents) return;
+    drag.side += e.movementX * LOOK_MOUSE;
+    drag.up -= e.movementY * LOOK_MOUSE;
   });
   view.addEventListener('contextmenu', (e) => e.preventDefault());
   let wasLocked = false;
@@ -99,17 +102,20 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
   zone.addEventListener('pointerup', endStick);
   zone.addEventListener('pointercancel', endStick);
 
-  // タッチ：右へなぞると右を向く
+  // タッチ：右へなぞると右、上へなぞると上を向く
   view.addEventListener('pointerdown', (e) => {
     if (!enabled || drag.id !== null || e.pointerType === 'mouse') return;
     drag.id = e.pointerId;
     drag.x = e.clientX;
+    drag.y = e.clientY;
     view.setPointerCapture(e.pointerId);
   });
   view.addEventListener('pointermove', (e) => {
     if (e.pointerId !== drag.id) return;
-    drag.angle += ((e.clientX - drag.x) / innerWidth) * LOOK_DRAG;
+    drag.side += ((e.clientX - drag.x) / innerWidth) * LOOK_DRAG;
+    drag.up -= ((e.clientY - drag.y) / innerWidth) * LOOK_DRAG; // 横と同じ割合で回す
     drag.x = e.clientX;
+    drag.y = e.clientY;
   });
   const endDrag = (e) => { if (e.pointerId === drag.id) drag.id = null; };
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) view.addEventListener(t, endDrag);
@@ -136,8 +142,8 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
     held.clear();
     pressed.clear();
     drag.id = null;
-    drag.angle = 0;
-    Object.assign(pad, { x: 0, y: 0, turn: 0, dash: false });
+    drag.side = drag.up = 0;
+    Object.assign(pad, { x: 0, y: 0, turn: 0, tilt: 0, dash: false });
     endStick();
   }
   const ACTS = ['special', 'foul0', 'foul1', 'foul2', 'seize', 'taunt'];
@@ -152,14 +158,15 @@ export function createInput(touchRoot, view, onRelease = () => {}) {
     pad({ move, turn, dash }, acts) {
       if (!enabled) return;
       for (const k of acts) pressed.add(k);
-      Object.assign(pad, move, { turn: turn.x, dash: dash && (pad.dash || acts.includes('dash')) }); // キーと同じで、遊び始めてから押した分だけ効く
+      Object.assign(pad, move, { turn: turn.x, tilt: -turn.y, dash: dash && (pad.dash || acts.includes('dash')) }); // キーと同じで、遊び始めてから押した分だけ効く
     },
-    // この1コマで回す角度（正の値で右を向く）
+    // この1コマで回す角度。side: 正の値で右 / up: 正の値で上
     look(dt) {
       const keys = (held.has('lookR') ? 1 : 0) - (held.has('lookL') ? 1 : 0);
-      const angle = Math.max(-1, Math.min(1, keys + pad.turn)) * LOOK_SPEED * dt + drag.angle;
-      drag.angle = 0;
-      return angle;
+      const side = Math.max(-1, Math.min(1, keys + pad.turn)) * LOOK_SPEED * dt + drag.side;
+      const up = pad.tilt * LOOK_TILT * dt + drag.up;
+      drag.side = drag.up = 0;
+      return { side, up };
     },
     // 1ステップ分の入力。押した瞬間の操作は1度だけ渡す。
     read() {

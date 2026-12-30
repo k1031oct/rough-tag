@@ -169,7 +169,7 @@ test('入力：コントローラーはキーボードと併用でき、画面�
     assert.deepEqual(input.read(), { x: 1, y: 0, act: 'foul0', dash: true, jump: false, emote: false, skip: false, press: true });
     input.pad(run, []);
     assert.deepEqual([input.read().act, input.read().dash], [null, true]);
-    assert.ok(Math.abs(input.look(0.5) - 1.2) < 1e-9);
+    assert.ok(Math.abs(input.look(0.5).side - 1.2) < 1e-9);
     const key = (code) => ({ code, preventDefault() {} });
     listeners.keydown(key('KeyA')); // キーを押している間は、キーが優先
     listeners.keydown(key('ShiftLeft'));
@@ -182,7 +182,7 @@ test('入力：コントローラーはキーボードと併用でき、画面�
     input.pad(run, ['dash']);
     input.enable(false);
     input.enable(true);
-    assert.deepEqual([input.read().x, input.read().dash, input.look(1)], [0, false, 0]);
+    assert.deepEqual([input.read().x, input.read().dash, input.look(1)], [0, false, { side: 0, up: 0 }]);
   } finally {
     Object.assign(globalThis, old);
   }

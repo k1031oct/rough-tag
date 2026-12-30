@@ -31,6 +31,7 @@ export function menuHints(how, can) {
     [at({ keys: ['Enter'], mouse: ['click'], touch: ['tap'], pad: ['A'] }), 'ok'],
     [can.back && at({ keys: ['Esc'], mouse: ['Esc'], pad: ['B'] }), can.back],
     [can.page && at({ pad: flipFor('page') }), 'page'],
+    [can.char && at({ pad: flipFor('page') }), 'char'],
     [can.part && at({ pad: flipFor('part') }), can.part],
     [can.scroll && at({ mouse: ['wheel'], touch: ['swipe'], pad: ['rstick'] }), 'scroll'],
     [can.full && at({ keys: ['F11'], mouse: ['F11'] }), 'full'],

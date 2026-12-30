@@ -95,3 +95,15 @@ test('3ページの骨組みがそろい、画面が使う文言は日英の両�
   }
   assert.ok(TRACK.filter((r) => r.emote).every((r) => EMOTES.find((e) => e.id === r.emote).season));
 });
+
+test('ステージ選び：指した札が反って左右へ広がっても、余白の中に収まる（横に送る帯が出ない）', () => {
+  const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8');
+  const pick = (re) => Number(css.match(re)[1]);
+  const [side, eye, bow] = [pick(/#stages \{ --side: (\d+)px/), pick(/--eye: (\d+)vw/) / 100, (pick(/#stages \.card \{ --bow: (\d+)deg/) * Math.PI) / 180];
+  assert.match(css, /#stage \.list > #stages \{[^}]*padding-inline: max\(var\(--side\), 1vw\); overflow-x: hidden;/);
+  for (const [w, h] of [[960, 600], [1280, 720], [1366, 768], [1920, 1080], [2560, 1440], [3840, 2160]]) {
+    const near = (h / 5) * Math.sin(bow * 1.25); // 札は5枚。反りは、勢いで1.25倍まで行き過ぎる
+    const grow = ((w * 0.5) / 2) * (near / (w * eye - near)); // 一覧の幅は、画面の半分まで
+    assert.ok(grow <= Math.max(side, w * 0.01), `${w}x${h}: ${grow}`);
+  }
+});

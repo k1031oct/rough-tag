@@ -478,7 +478,7 @@ function showStages() {
 // キャラ選び：更衣室で、選んだキャラが右に立つ。もう一度押すか、下のボタンで始める
 function showChars(focus = null) {
   const id = lastChar();
-  $$('#char .hail > *').forEach((e, i) => papers.swap(e, 'slip', id, CHARACTER_IDS.indexOf(id), { delay: i * 35 })); // 3枚の札を、上から順に
+  $$('#char .hail > *').forEach((e, i) => papers.swap(e, 'slip', id, CHARACTER_IDS.indexOf(id), { delay: i * 35, way })); // 3枚の札を、上から順に
   $('#chars').replaceChildren(...CHARACTER_IDS.map((c) => {
     const b = choice('pick who', c === id, [face(c), T.names[c]], () => {
       if (c === id) { newMatch(id); return; }
@@ -505,6 +505,14 @@ function showChars(focus = null) {
   if (state === 'char') target.focus();
   else show('char', target);
   stand(id, { place: 'locker' });
+}
+
+// キャラ選びの間だけ、LB・RB で隣のキャラへ移る。「このキャラで」を選んだままなら、続けて A で始められる
+function nextChar(by) {
+  const inStrip = $('#chars').contains(document.activeElement);
+  remember({ lastChar: beside(CHARACTER_IDS, lastChar(), by) });
+  showChars(inStrip ? 'chars' : null);
+  renderer.cheer();
 }
 
 function newMatch(playerId, firstOniId = null) {
@@ -716,6 +724,7 @@ function showHints() {
     move: shown.length > 1,
     back: state === 'pause' ? 'resume' : state === 'ready' && match.results.length ? 'quit' : state in back && 'back',
     page: state in PAGES,
+    char: state === 'char',
     part: state in PARTS && { shop: 'shelf', season: 'level', custom: 'group', settings: 'guide' }[state],
     scroll: $$(`#${state} :is(.side, .leaf)`).some((box) => box.scrollHeight > box.clientHeight + 1 && getComputedStyle(box).overflowY !== 'visible'),
     full: state === 'settings' && canFullscreen(),
@@ -748,6 +757,7 @@ const PARTS = {
 function flip([what, by]) {
   way = by;
   if (what === 'part') PARTS[state]?.(by);
+  else if (state === 'char') nextChar(by);
   else if (state in PAGES) PAGES[beside(Object.keys(PAGES), state, by)]();
   way = 0;
 }
@@ -854,7 +864,8 @@ function draw(now) {
   readPad(real);
   const dt = state === 'play' ? real * slow.scale(real) : real;
   if (state === 'play') {
-    renderer.turn(input.look(real));
+    const { side, up } = input.look(real);
+    renderer.turn(side, up);
     owed += dt;
     while (owed >= STEP) {
       owed -= STEP;

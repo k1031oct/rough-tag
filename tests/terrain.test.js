@@ -396,10 +396,10 @@ test('操作：マウスだけでもキーボードだけでも、同じ犯則�
       assert.equal(f.input.read().act, act);
     }
     f.mouse('mousemove', 50);
-    assert.ok(f.input.look(0.1) > 0);
-    assert.equal(f.input.look(0.1), 0);
+    assert.ok(f.input.look(0.1).side > 0);
+    assert.equal(f.input.look(0.1).side, 0);
     f.key('keydown', 'KeyV');
-    assert.ok(f.input.look(0.1) > 0);
+    assert.ok(f.input.look(0.1).side > 0);
     for (const code of ['KeyJ', 'KeyK', 'KeyL', 'KeyU']) {
       f.key('keydown', code);
       assert.equal(f.input.read().act, null, `${code} は廃止`);

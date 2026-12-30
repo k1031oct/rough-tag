@@ -40,6 +40,12 @@ test('案内：メニューでは、その画面でできることだけを出�
   for (const how of HOWS) assert.deepEqual(menuHints(how, {}).map(([, w]) => w), ['ok']);
 });
 
+test('案内：キャラ選びでは、コントローラーのときだけ LB・RB でキャラが替わることを出す', () => {
+  const can = { move: true, back: 'back', char: true };
+  assert.deepEqual(menuHints('pad', can), [[['lstick'], 'pick'], [['A'], 'ok'], [['B'], 'back'], [['LB', 'RB'], 'char']]);
+  for (const how of ['keys', 'mouse', 'touch']) assert.ok(!names(menuHints(how, can), 'char'), how);
+});
+
 test('案内：最後に使った物に切り替わり、遊んでいる間にキーとマウスを同時に使ってもちらつかない', () => {
   let now = START;
   const use = (...a) => { now = lastUsed(now, ...a); return [now.menu, now.play]; };
@@ -62,7 +68,7 @@ test('案内：文言が日英ともそろっている', async () => {
     for (const lang of ['ja', 'en']) {
       globalThis.location = { search: `?lang=${lang}` };
       const { T } = await import(`../src/view/strings.js?hints-${lang}`);
-      const menus = ['back', 'quit', 'resume'].flatMap((back) => ['shelf', 'level', 'group', 'guide'].flatMap((part) => HOWS.flatMap((how) => menuHints(how, { move: true, back, page: true, part, scroll: true, full: true }))));
+      const menus = ['back', 'quit', 'resume'].flatMap((back) => ['shelf', 'level', 'group', 'guide'].flatMap((part) => HOWS.flatMap((how) => menuHints(how, { move: true, back, page: true, char: true, part, scroll: true, full: true }))));
       for (const [keys, what] of [...menus, ...HOWS.flatMap((how) => [...playHints(how), ...playHints(how, true)])]) {
         assert.ok(T.hints[what], `${lang}: ${what}`);
         for (const k of keys) assert.ok(T.hintKeys[k] || !caps.test(k) && /^[A-Z←]/.test(k), `${lang}: ${k}`);

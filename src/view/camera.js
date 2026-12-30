@@ -1,6 +1,6 @@
 // プレイヤーを追う三人称カメラと、ホーム画面用の固定カメラ。
 // 追うのは位置だけ。向きは移動では変わらず、プレイヤーが回したとき（turn）だけ変わる。
-// 向きは角度 yaw で持つ。前方は、ロジックの平面で (cos yaw, sin yaw)。
+// 向きは角度 yaw で持つ。前方は、ロジックの平面で (cos yaw, sin yaw)。上下は、ふだんの見下ろしからのずれ pitch で持つ（正の値で上）。
 import * as THREE from 'three';
 
 const FOV = 54;
@@ -10,11 +10,16 @@ const AHEAD = 92; // 注視点をプレイヤーの前方へずらす量
 const BODY = { w: 112, h: 122, mid: 49 }; // 窓に収める広さと、その真ん中の高さ（耳や帽子の先まで入る）
 const RIGHT = { x: 0.46, y: 0, w: 0.54, h: 1 }; // 窓の指定がないとき
 const MARGIN = 62; // 柵の外へ出てよい距離
+const PIVOT = 45; // 上下に見回すときの中心の高さ（キャラの胸のあたり）
+const TILT = { up: 0.55, down: 0.75 }; // ふだんの角度から、上と下へ見回せる範囲（ラジアン）
+const STEEP = 1.2; // 見下ろす角度の上限。真下を越えて、向きがひっくり返らないようにする
+const LOW = 16; // カメラは、キャラの足元からこの高さより下げない（地面にもぐらない）
 
 export function createCamera(bounds) {
   const camera = new THREE.PerspectiveCamera(FOV, 16 / 9, 6, 5200);
   const at = { x: 0, z: 0, h: 0 }; // h: 追っている相手の足元の高さ
   let yaw = 0;
+  let pitch = 0;
   let back = BACK;
   let snap = true;
 
@@ -53,14 +58,24 @@ export function createCamera(bounds) {
     back += (room(-fx, -fz) - back) * (snap ? 1 : 1 - Math.exp(-6 * dt));
     snap = false;
     const near = BACK - back; // 詰めたぶん高くして、足元と前方を見せる
-    camera.position.set(at.x - fx * back, HEIGHT + near * 0.34 + at.h, at.z - fz * back);
-    camera.lookAt(at.x + fx * ahead, 38 - near * 0.12 + at.h, at.z + fz * ahead);
+    const high = HEIGHT + near * 0.34;
+    const base = Math.atan2(high - (38 - near * 0.12), back + ahead); // ふだんの見下ろす角度
+    const down = Math.min(STEEP, base - pitch);
+    // キャラを中心に、カメラの位置も同じ角度だけ回す。見上げるときは下がり、見下ろすときは上がるので、キャラは画面から外れない
+    const over = Math.atan2(high - PIVOT, back) + down - base; // キャラの胸から見た、カメラの高さの角度
+    const reach = Math.min(Math.hypot(high - PIVOT, back), back / Math.cos(over)); // 壁際で詰めた距離より、後ろへは出ない
+    const behind = reach * Math.cos(over);
+    const y = Math.max(LOW, PIVOT + reach * Math.sin(over)) + at.h;
+    const [x, z] = [at.x - fx * behind, at.z - fz * behind];
+    camera.position.set(x, y, z);
+    camera.lookAt(x + fx * Math.cos(down), y - Math.sin(down), z + fz * Math.cos(down));
     camera.updateMatrixWorld();
   }
 
   // 次のコマで、me の背後から target を見る位置へ置き直す
   function reset(me, target) {
     yaw = Math.atan2(target.y - me.y, target.x - me.x);
+    pitch = 0;
     snap = true;
   }
 
@@ -96,5 +111,10 @@ export function createCamera(bounds) {
     camera.updateMatrixWorld();
     return distance;
   }
-  return { camera, resize, follow, title, turn: (angle) => { yaw += angle; }, reset, home, heading: () => yaw };
+  // side: 右を向く角度 / up: 上を向く角度。上下は範囲の端で止まる（余分にためないので、戻す操作はすぐ効く）
+  function turn(side, up = 0) {
+    yaw += side;
+    pitch = Math.min(TILT.up, Math.max(-TILT.down, pitch + up));
+  }
+  return { camera, resize, follow, title, turn, reset, home, heading: () => yaw };
 }

@@ -9,7 +9,7 @@ export const PLAY = {
   [PAD.VIEW]: ['emote', 'skip'],
 };
 // メニューだけの割り当て。遊んでいる間の PLAY とは、画面（main.js の state）で使い分ける。
-// page: ショップ・シーズン・カスタマイズの間を移る / part: いまの画面の中の分類を移る。数は進む向き
+// page: ショップ・シーズン・カスタマイズの間を移る（キャラ選びの間だけは、隣のキャラへ移る） / part: いまの画面の中の分類を移る。数は進む向き
 export const FLIP = { [PAD.LB]: ['page', -1], [PAD.RB]: ['page', 1], [PAD.LT]: ['part', -1], [PAD.RT]: ['part', 1] };
 // 並びの中の隣。端まで行くと反対の端へ回る。いまの位置が並びにないときは、進む向きの端から始める
 export const beside = (list, now, by) => {
