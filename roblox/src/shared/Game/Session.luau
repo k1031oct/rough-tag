@@ -3,13 +3,14 @@
 --   ・ラウンドは止まらずに繰り返す。3ラウンドで1プレイ、次のプレイでステージが変わる
 --   ・席は6つ＝キャラ6体。人がいない席は AI が動かし、入る・抜けるは、ラウンドの途中でもその場で入れ替わる
 --   ・入っただけでは席に着かない。「あそぶ」を押した人（playing）から、空いた席に着く
---   ・記録（ポイント、持ち物、シーズン）は、その人がいる間だけ覚えている。保存はしない
+--   ・記録（ポイント、持ち物、シーズン）は save に持つ。読み書きは Vault と server/Main が受け持つ
 local Characters = require("../Logic/Characters")
 local Config = require("../Logic/Config")
 local Cosmetics = require("../View/Cosmetics")
 local Economy = require("../Meta/Economy")
 local List = require("../Logic/List")
 local Match = require("../Logic/Match")
+local Profile = require("../Meta/Profile")
 local Season = require("../Meta/Season")
 local Shop = require("../Meta/Shop")
 local Stages = require("../Logic/Stages")
@@ -63,32 +64,19 @@ end
 
 -- ---- 人と記録
 
-local function newProfile()
-	return {
-		points = 0,
-		owned = {},
-		equip = Shop.cleanEquip({ owned = {} }),
-		season = nil,
-		best = {},
-		cleared = {},
-		lastChar = nil,
-		common = "rocket",
-		looks = {},
-	}
-end
-
 -- 記録のうち、持っていないスキンは普段の色に直した姿
 local function ownLook(save, id: string)
 	local look = Cosmetics.cleanLook(id, save.looks[id])
 	return if Cosmetics.unlocked(id, Cosmetics.skinOf(id, look), save.owned) then look else List.merge(look, { skin = "normal" })
 end
 
-function Session:join(who, name: string)
+-- saved: 保存されていた記録（なければ nil） / kept: 抜けたあとも残るか
+function Session:join(who, name: string, saved, kept: boolean?)
 	if self.people[who] then
 		return
 	end
-	local save = newProfile()
-	save.lastChar = IDS[math.floor(self.random() * #IDS) + 1]
+	local save = Profile.clean(saved)
+	save.lastChar = save.lastChar or IDS[math.floor(self.random() * #IDS) + 1]
 	self.people[who] = {
 		who = who,
 		name = name,
@@ -102,6 +90,7 @@ function Session:join(who, name: string)
 		playing = false,
 	}
 	table.insert(self.order, who)
+	self:send(who, "kept", kept == true)
 	self:send(who, "profile", save)
 	self:announce(who)
 end
@@ -541,6 +530,15 @@ function ASK.look(_, person, id, skin, accessory)
 	end
 end
 
+-- 音量と言葉
+function ASK.setting(_, person, name, value)
+	if name == "volume" and List.includes({ 0, 1, 2, 3 }, value) then
+		person.save.volume = value
+	elseif name == "lang" and (value == "ja" or value == "en") then
+		person.save.lang = value
+	end
+end
+
 function Session:ask(who, what, ...)
 	local person = self.people[who]
 	local act = type(what) == "string" and ASK[what]
@@ -548,7 +546,7 @@ function Session:ask(who, what, ...)
 		return
 	end
 	act(self, person, ...)
-	if what ~= "away" and what ~= "play" then
+	if what ~= "away" and what ~= "play" and what ~= "setting" then
 		self:send(who, "profile", person.save)
 	end
 end

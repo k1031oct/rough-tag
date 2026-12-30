@@ -12,6 +12,7 @@ tests/session net
 tests/session menu
 tests/session crowd
 tests/music
+tests/vault
 tests/smoke menu
 tests/smoke match
 tests/smoke pad

@@ -70,6 +70,21 @@ end
 local gui = sheet("Rough", Enum.ScreenInsets.None)
 local safe = sheet("Safe", Enum.ScreenInsets.DeviceSafeInsets) -- 切り欠きを避けた広さを測るだけ
 
+local note = Instance.new("TextLabel")
+note.Name = "Note"
+note.BackgroundTransparency = 1
+note.AnchorPoint = Vector2.new(0.5, 1)
+note.Position = UDim2.new(0.5, 0, 1, -6)
+note.Size = UDim2.new(0.6, 0, 0, 22)
+note.Font = Enum.Font.GothamBold
+note.TextSize = 15
+note.TextColor3 = Color3.new(1, 1, 1)
+note.TextStrokeColor3 = Kit.color(Kit.INK)
+note.TextStrokeTransparency = 0
+note.Text = Strings.T.loading
+note.ZIndex = 20
+note.Parent = gui
+
 local hud = Hud.create(gui)
 local touch = Touch.create(gui)
 local renderer = Renderer.createRenderer(hud)
@@ -143,8 +158,14 @@ menus = Menus.create(gui, renderer, {
 		menus.show("title")
 	end,
 	resume = resume,
-	volume = Sound.setVolume,
-	locale = Strings.use,
+	volume = function(v: number)
+		Sound.setVolume(v)
+		Ask:FireServer("setting", "volume", v)
+	end,
+	locale = function(lang: string)
+		Strings.use(lang)
+		Ask:FireServer("setting", "lang", lang)
+	end,
 	time = function(): number
 		return workspace:GetServerTimeNow()
 	end,
@@ -208,7 +229,18 @@ GuiService.MenuOpened:Connect(pause)
 -- ---- サーバーからの知らせ
 
 local HEAR = {}
+local kept = false
+function HEAR.kept(on: boolean)
+	kept = on
+	menus.setKept(on)
+end
 function HEAR.profile(save)
+	if not menus.save() then -- 最初の1回。前に選んだ音量と言葉に戻す
+		Sound.setVolume(save.volume)
+		if save.lang then
+			Strings.use(save.lang)
+		end
+	end
 	menus.setSave(save)
 end
 function HEAR.round(next)
@@ -372,6 +404,11 @@ RunService.RenderStepped:Connect(function(real: number)
 	Kit.step(dt)
 	menus.step(dt, restAt - os.clock())
 	Sound.step(dt)
+	-- 記録を読んでいる間と、保存できないときの案内
+	local text = if not save then Strings.T.loading elseif state == "title" and not kept then Strings.T.serverNote else ""
+	if note.Text ~= text then
+		note.Text = text
+	end
 end)
 
 Ask:FireServer("hello")
