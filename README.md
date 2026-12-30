@@ -65,3 +65,4 @@ npm run sim     # 方針・キャラ・犯則ごとの成績を計測（npm run 
 - `src/meta/` ポイントの計算、ショップの品ぞろえと購入、シーズン報酬。画面にも試合のロジックにも依存しない
 - `src/view/` 表現層（Three.js による3D描画、HUD、入力、音、文言、端末内への保存、広告の差し込み口 `platform.js`）
 - `docs/` 設計書と実装指示書、`REPORT.md` 進捗・未検証事項・質問
+- `roblox/` Roblox 版（ブラウザ版とは別のプログラム）。[roblox/README.md](roblox/README.md)
