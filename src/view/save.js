@@ -3,7 +3,7 @@ import { TRIAL } from '../edition.js';
 import { cleanEquip } from '../meta/shop.js';
 
 const KEY = 'rough-tag/v1';
-const TRIAL_KEY = 'rough-tag/trial'; // 体験版が残すのは、操作の好み（音量と言語）だけ
+const TRIAL_KEY = 'rough-tag/trial'; // 体験版が残すのは、操作の好み（音量・言語・カメラの感度）だけ
 // 保存の形式。2: ポイントが今の換算（meta/economy.js）になった。
 // 番号のない保存は、スコアがそのまま貯まっていた頃の残高を含むので、読むときに残高だけ0に直す（REPORT.md の Q30）
 const FORMAT = 2;
@@ -12,13 +12,14 @@ const FORMAT = 2;
 // owned: 手に入れた物 { 'skill/…' | 'emote/…' | 'skin/キャラ/スキン': true } / season: { no, xp }
 const EMPTY = { format: FORMAT, points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, sense: 2, lang: null };
 
-// 体験版：音量と言語だけを読む。通常版の保存は読まない
+// 体験版：音量・言語・カメラの感度だけを読む。通常版の保存は読まない
 function loadTrial() {
   const data = structuredClone(EMPTY);
   try {
     const d = JSON.parse(localStorage.getItem(TRIAL_KEY)) ?? {};
     if ([0, 1, 2, 3].includes(d.volume)) data.volume = d.volume;
     if (['ja', 'en'].includes(d.lang)) data.lang = d.lang;
+    if ([0, 1, 2, 3, 4].includes(d.sense)) data.sense = d.sense;
   } catch { /* 読めなければ、初期の設定で始める */ }
   return data;
 }
@@ -46,9 +47,9 @@ function load() {
 export const save = load();
 
 function store(change) {
-  if (TRIAL && !('volume' in change || 'lang' in change)) return; // ポイント・持ち物・記録・選んだキャラは残さない
+  if (TRIAL && !('volume' in change || 'lang' in change || 'sense' in change)) return; // ポイント・持ち物・記録・選んだキャラは残さない
   try {
-    if (TRIAL) localStorage.setItem(TRIAL_KEY, JSON.stringify({ volume: save.volume, lang: save.lang }));
+    if (TRIAL) localStorage.setItem(TRIAL_KEY, JSON.stringify({ volume: save.volume, lang: save.lang, sense: save.sense }));
     else localStorage.setItem(KEY, JSON.stringify(save));
   } catch { /* 保存できなくても遊べる */ }
 }

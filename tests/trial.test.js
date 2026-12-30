@@ -1,4 +1,4 @@
-// 体験版：制限の中身、1ラウンドで終わること、星の基準、音量と言語だけを保存すること、通常版に影響しないこと。
+// 体験版：制限の中身、1ラウンドで終わること、星の基準、音量・言語・カメラの感度だけを保存すること、通常版に影響しないこと。
 // 体験版だけの差し替え（tools/build.mjs）を通した物を、実際に動かして確かめる
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -92,11 +92,11 @@ test('体験版：ポイント・記録・選んだキャラは端末に書か�
   }
 });
 
-test('体験版：音量と言語だけは残り、開き直すと戻る。壊れた値や、使えない保存先でも始められる', async () => {
+test('体験版：音量・言語・カメラの感度だけは残り、開き直すと戻る。壊れた値や、使えない保存先でも始められる', async () => {
   const open = (localStorage, run = (m) => m.save) => within({ localStorage }, async () => run(await load('src/view/save.js', { trial: true })));
   const first = shelf(null);
   await open(first, ({ save, remember, record }) => {
-    assert.deepEqual([save.volume, save.lang], [3, null]);
+    assert.deepEqual([save.volume, save.lang, save.sense], [3, null, 2]);
     remember({ lastChar: 'dogu' });
     remember({ sense: 4 });
     record('run', 'dogu', { score: 10, stars: 2, won: 1 }, { points: 5 });
@@ -104,12 +104,14 @@ test('体験版：音量と言語だけは残り、開き直すと戻る。壊�
     remember({ lang: 'en' });
   });
   const written = first.calls.filter(([k]) => k === 'set').map(([, , v]) => JSON.parse(v));
-  assert.deepEqual(written, [{ volume: 0, lang: null }, { volume: 0, lang: 'en' }], 'ほかの物は混ざらない');
-  const again = await open(shelf(JSON.stringify({ ...written[1], points: 900, lastChar: 'kuroe', owned: { 'skill/medal': true } })));
-  assert.deepEqual([again.volume, again.lang, again.points, again.lastChar, again.owned], [0, 'en', 0, 'pyoko', {}]);
-  for (const bad of ['{', 'null', '{"volume":9,"lang":"xx"}']) {
+  assert.deepEqual(written, [{ volume: 3, lang: null, sense: 4 }, { volume: 0, lang: null, sense: 4 }, { volume: 0, lang: 'en', sense: 4 }], 'ほかの物は混ざらない');
+  const again = await open(shelf(JSON.stringify({ ...written[2], points: 900, lastChar: 'kuroe', owned: { 'skill/medal': true } })));
+  assert.deepEqual([again.volume, again.lang, again.sense, again.points, again.lastChar, again.owned], [0, 'en', 4, 0, 'pyoko', {}]);
+  const before = await open(shelf('{"volume":1,"lang":"ja"}'));
+  assert.deepEqual([before.volume, before.lang, before.sense], [1, 'ja', 2], '感度のない前の保存も、そのまま使える');
+  for (const bad of ['{', 'null', '{"volume":9,"lang":"xx","sense":5}']) {
     const s = await open(shelf(bad));
-    assert.deepEqual([s.volume, s.lang], [3, null], bad);
+    assert.deepEqual([s.volume, s.lang, s.sense], [3, null, 2], bad);
   }
   const shut = () => { throw new Error('denied'); };
   await open({ getItem: shut, setItem: shut }, ({ save, remember }) => { remember({ volume: 1 }); assert.equal(save.volume, 1); });
