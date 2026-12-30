@@ -7,8 +7,9 @@ const KEY = 'rough-tag/v1';
 // 番号のない保存は、スコアがそのまま貯まっていた頃の残高を含むので、読むときに残高だけ0に直す（REPORT.md の Q30）
 const FORMAT = 2;
 // points: 使えるポイントの残高 / best: 最高スコア（points はスコアの値。以前の保存と形をそろえている）
+// sense: カメラの感度の段階（view/input.js の SENSE の番号）
 // owned: 手に入れた物 { 'skill/…' | 'emote/…' | 'skin/キャラ/スキン': true } / season: { no, xp }
-const EMPTY = { format: FORMAT, points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, lang: null };
+const EMPTY = { format: FORMAT, points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, sense: 2, lang: null };
 
 function load() {
   if (TRIAL) return structuredClone(EMPTY); // 体験版は端末に何も残さず、通常版の保存も読まない
@@ -18,6 +19,7 @@ function load() {
     const data = {
       ...EMPTY, ...d, format: FORMAT,
       volume: [0, 1, 2, 3].includes(d.volume) ? d.volume : EMPTY.volume,
+      sense: [0, 1, 2, 3, 4].includes(d.sense) ? d.sense : EMPTY.sense,
       points: d.format >= FORMAT && Number.isFinite(d.points) ? Math.max(0, Math.floor(d.points)) : 0,
       owned: { ...obj(d.owned) },
       season: Number.isInteger(d.season?.no) && Number.isFinite(d.season.xp) && d.season.xp >= 0 ? { no: d.season.no, xp: d.season.xp } : null,

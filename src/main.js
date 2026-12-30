@@ -5,7 +5,7 @@ import { STAGES, STAGE_IDS } from './logic/stages.js';
 import { createWorld, getPlayer, step, STEP } from './logic/world.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from './logic/match.js';
 import { createRenderer } from './view/renderer.js';
-import { createInput } from './view/input.js';
+import { SENSE, createInput } from './view/input.js';
 import { FLIP, PAD, PLAY, beside, createPad } from './view/gamepad.js';
 import { START, badgeOf, lastUsed, menuHints } from './view/hints.js';
 import { device, foulState, keysOf, slotsOf } from './view/hud.js';
@@ -420,6 +420,7 @@ function showSettings() {
     return b;
   }));
   fill('#volumes', T.volumes.map((name, i) => [i, name]), save.volume, (volume) => { remember({ volume }); SFX.punch(); });
+  fill('#senses', SENSE.map((_, i) => [i, `${i + 1}`]), save.sense, (sense) => remember({ sense }));
   // 文言は読み込み時に決まるので、言語を変えたら開き直す
   fill('#langs', [['ja', '日本語'], ['en', 'English']], LANG, (lang) => {
     if (lang === LANG) return;
@@ -882,7 +883,7 @@ function draw(now) {
   readPad(real);
   const dt = state === 'play' ? real * slow.scale(real) : real;
   if (state === 'play') {
-    const { side, up } = input.look(real);
+    const { side, up } = input.look(real, SENSE[save.sense]);
     renderer.turn(side, up);
     owed += dt;
     while (owed >= STEP) {
