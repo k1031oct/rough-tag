@@ -1,4 +1,5 @@
 // 端末内への保存。使えない環境（プライベート閲覧や埋め込み枠）では、その場限りの記録になる。
+import { TRIAL } from '../edition.js';
 import { cleanEquip } from '../meta/shop.js';
 
 const KEY = 'rough-tag/v1';
@@ -10,6 +11,7 @@ const FORMAT = 2;
 const EMPTY = { format: FORMAT, points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, lang: null };
 
 function load() {
+  if (TRIAL) return structuredClone(EMPTY); // 体験版は端末に何も残さず、通常版の保存も読まない
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) ?? {};
     const obj = (v) => (v && typeof v === 'object' ? v : {});
@@ -30,6 +32,7 @@ function load() {
 export const save = load();
 
 function store() {
+  if (TRIAL) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch { /* 保存できなくても遊べる */ }

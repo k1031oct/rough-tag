@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node tools/build.mjs",
+    "build:trial": "node tools/build.mjs --trial",
     "test": "node --test tests/*.test.js",
     "sim": "node tools/sim.mjs"
   },

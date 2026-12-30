@@ -1,4 +1,5 @@
-import { FOULS, ONI_FOULS, RUNNER_KIT, SPEC } from './logic/config.js';
+import { LIMIT, TRIAL } from './edition.js';
+import { FOULS, ONI_FOULS, RUNNER_KIT } from './logic/config.js';
 import { CHARACTERS, CHARACTER_IDS } from './logic/characters.js';
 import { STAGES, STAGE_IDS } from './logic/stages.js';
 import { createWorld, getPlayer, step, STEP } from './logic/world.js';
@@ -45,6 +46,22 @@ try {
   for (const name of ['--up', '--hov']) CSS.registerProperty({ name, syntax: '<number>', inherits: false, initialValue: '0' });
   document.body.classList.add('bendy');
 } catch { /* 古いブラウザでは、反りの途中が出ないだけ */ }
+
+// 体験版（edition.trial.js）：選べない物は、見せたまま押せなくして「製品版」と書く
+const locked = (kind, id) => !LIMIT[kind].includes(id);
+const PLAYABLE = TRIAL ? CHARACTER_IDS.filter((id) => !locked('characters', id)) : CHARACTER_IDS;
+function lock(b) {
+  b.disabled = true;
+  b.append(el('em', { className: 'fullOnly', textContent: T.fullOnly }));
+}
+if (TRIAL) {
+  document.title = `${T.title} - ${T.trial}`;
+  $('#title .front').append(el('p', { id: 'trialMark', textContent: T.trial }));
+  for (const b of $$('#toShop, #toSeason, #dress')) lock(b);
+  for (const b of $$('.modes .card')) if (locked('modes', b.dataset.mode)) { b.querySelector('em').remove(); lock(b); }
+  $('#points').hidden = true;
+  $('[data-t=padPage]').closest('tr').hidden = true; // ショップなどの切り替えは使えない
+}
 
 const params = new URLSearchParams(location.search);
 const input = createInput($('#touch'), $('main'), () => { if (state === 'play') show('pause'); });
@@ -104,7 +121,7 @@ function show(next, focus) {
 function showModes() {
   match = null;
   dress(menuLooks());
-  for (const b of $$('[data-mode]')) b.querySelector('em').textContent = save.cleared[b.dataset.mode] ? `★ ${T.clearMark}` : '';
+  for (const b of $$('[data-mode]:enabled')) b.querySelector('em').textContent = save.cleared[b.dataset.mode] ? `★ ${T.clearMark}` : '';
   $('#points').textContent = T.balance(save.points);
   show('mode', $(`[data-mode=${mode}]`));
   stand(lastChar());
@@ -115,7 +132,7 @@ const ownLook = (id) => {
   const look = cleanLook(id, save.looks[id]);
   return unlocked(id, skinOf(id, look), save.owned) ? look : { ...look, skin: 'normal' };
 };
-const lastChar = () => (CHARACTER_IDS.includes(save.lastChar) ? save.lastChar : 'pyoko');
+const lastChar = () => (PLAYABLE.includes(save.lastChar) ? save.lastChar : 'pyoko');
 let looks = {};
 function dress(next) {
   looks = next;
@@ -252,7 +269,7 @@ function fillPlate() {
 }
 $('#plate').onclick = () => {
   unlockAudio();
-  remember({ lastChar: CHARACTER_IDS[(CHARACTER_IDS.indexOf(lastChar()) + 1) % CHARACTER_IDS.length] });
+  remember({ lastChar: PLAYABLE[(PLAYABLE.indexOf(lastChar()) + 1) % PLAYABLE.length] });
   fillPlate();
   renderer.showHero(lastChar(), { title: true });
   renderer.cheer();
@@ -461,6 +478,7 @@ function showStages() {
     const map = el('canvas', { width: MAP.w, height: MAP.h });
     const card = el('button', { className: 'card stage' }, map, el('b', { textContent: T.stages[id][0] }), el('span', { textContent: T.stages[id][1] }));
     card.dataset.stage = id;
+    if (TRIAL && locked('stages', id)) { lock(card); return card; }
     card.onfocus = card.onpointerenter = () => stand(lastChar(), { stage: STAGES[id] }); // 右側が、その場所に変わる
     card.onclick = () => {
       remember({ lastStage: id });
@@ -487,6 +505,7 @@ function showChars(focus = null) {
       renderer.cheer();
     });
     b.dataset.id = c;
+    if (TRIAL && locked('characters', c)) lock(b);
     b.style.setProperty('--own', PERSONA[c].color);
     return b;
   }));
@@ -508,7 +527,7 @@ function showChars(focus = null) {
 }
 
 function newMatch(playerId, firstOniId = null) {
-  match = createMatch({ mode, playerId, stageId: lastStage(), firstOniId });
+  match = createMatch({ mode, playerId, stageId: lastStage(), firstOniId, rounds: TRIAL ? LIMIT.rounds : undefined });
   dress(matchLooks(playerId));
   showReady();
 }
@@ -544,9 +563,9 @@ function showReady() {
   }
   const act = prev && (good(prev) ? 'win' : 'lose');
   $('#lastLine').textContent = act ? T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId] : '';
-  const n = Math.min(SPEC.rounds, match.results.length + 1);
-  $('#roundNo').textContent = T.round(n, SPEC.rounds);
-  $('#marks').replaceChildren(...Array.from({ length: SPEC.rounds }, (_, i) => {
+  const n = Math.min(match.rounds, match.results.length + 1);
+  $('#roundNo').textContent = T.round(n, match.rounds);
+  $('#marks').replaceChildren(...Array.from({ length: match.rounds }, (_, i) => {
     const r = match.results[i];
     return el('i', { textContent: r ? (good(r) ? '○' : '×') : '・', className: r ? (good(r) ? 'win' : 'lose') : '' });
   }));
@@ -602,21 +621,21 @@ function showFinal() {
   const e = evaluate(match);
   // ポイントを足してから、シーズンを進める（報酬のポイントも同じ残高に入る）
   const paid = payout(e, gainsOf(save));
-  const pass = advance({ ...save, points: save.points + paid.total }, e.stars, Date.now());
-  const best = record(mode, match.playerId, e, pass.change);
+  const pass = !TRIAL && advance({ ...save, points: save.points + paid.total }, e.stars, Date.now());
+  const best = !TRIAL && record(mode, match.playerId, e, pass.change);
   const act = e.won > 0 || e.stars >= 2 ? 'win' : 'lose';
   $('#finalLine').textContent = T[act === 'win' ? 'winLines' : 'caughtLines'][match.playerId];
   $('#finalOutcome').textContent = `${T.names[match.playerId]}  ${T.stages[match.stageId][0]}`;
   $('#stars').replaceChildren(...[1, 2, 3].map((n) => el('span', { textContent: '★', className: n <= e.stars ? 'on' : '' })));
   $('#stars').setAttribute('aria-label', `${e.stars} / 3`);
   $('#stats').replaceChildren(...[
-    [T.wins[mode], `${e.won} / ${SPEC.rounds}`],
-    ...(mode === 'oni' ? [[T.caughtN, `${e.caught} / ${SPEC.rounds * 5}`]] : []),
+    [T.wins[mode], `${e.won} / ${match.rounds}`],
+    ...(mode === 'oni' ? [[T.caughtN, `${e.caught} / ${match.rounds * 5}`]] : []),
     [T.fouls, e.fouls], [T.unseenFouls, e.unseenFouls], [T.penalties, e.penalties], [T.score, `${e.score}${best ? `  ${T.newBest}` : ''}`],
   ].map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v }))));
-  $('#earned').replaceChildren(el('b', { textContent: T.earned(paid.total) }), '  ', el('span', { textContent: T.total(save.points) }),
+  $('#earned').replaceChildren(el('b', { textContent: T.earned(paid.total) }), '  ', el('span', { textContent: TRIAL ? T.notSaved : T.total(save.points) }),
     el('small', { textContent: Object.entries(T.pays).filter(([k]) => paid[k] > 0).map(([k, name]) => `${name} ${paid[k]}`).join(' + ') }));
-  $('#seasonUp').textContent = [pass.xp > 0 ? T.seasonUp(pass.xp) : T.seasonDone,
+  $('#seasonUp').textContent = TRIAL ? T.trialEnd : [pass.xp > 0 ? T.seasonUp(pass.xp) : T.seasonDone,
     ...pass.gained.map((g) => T.reward(rewardKey(g.reward) && g.points ? T.balance(g.points) : rewardName(g.reward)))].join('　');
   $('#nextOni').textContent = mode === 'run' ? T.nextOni(T.names[match.nextOniId]) : '';
   show('final', $('#again'));
