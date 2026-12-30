@@ -13,6 +13,8 @@ const tanukeru = (body, dark) => ({ '#e0a233': body, '#6f4a26': dark });
 const hariki = (spine, light, body, muzzle, paw) => ({ '#6b452c': spine, '#8c6040': light, '#f3dfb6': body, '#f8e8c6': muzzle, '#e2b885': paw, '#cf9d68': paw });
 const puko = (body, belly, paw) => ({ '#4b3673': body, '#6d6285': belly, '#352c49': paw });
 const kuroe = (body, belly, tuft, wing) => ({ '#223c78': body, '#4a5887': belly, '#3d4973': tuft, '#4d5c8e': wing });
+const wafuru = (body, ears, light, inner = '#e8a07c') => ({ '#d9693a': body, '#b34f28': ears, '#fff0d8': light, '#fff2dd': light, '#e8a07c': inner });
+const myaro = (body, stripe, light = '#ffffff', inner = '#f5b6c0') => ({ '#8ea3bd': body, '#61748f': stripe, '#ffffff': light, '#f5b6c0': inner });
 
 // season: シーズン報酬で手に入れるまで選べない（meta/season.js の TRACK）
 const matsuri = (swatch, colors, extra) => skin('matsuri', 'おまつり', 'Festival', swatch, colors, { season: true, ...extra });
@@ -82,16 +84,38 @@ export const SKINS = {
     goods('flamingo', 'フラミンゴ', 'Flamingo', '#ec7f9e', kuroe('#ec7f9e', '#fbc4d2', '#d05a80', '#f7a8bd'), { mark: 'stripes' }),
     hoshi('#1a2148', kuroe('#1a2148', '#e8c95e', '#e8c95e', '#3c4684'), { mark: 'plain' }),
   ],
+  wafuru: [
+    skin('normal', 'いつもの', 'Classic', '#d9693a'),
+    skin('kinako', 'きなこ', 'Kinako', '#e9c083', wafuru('#e9c083', '#c89350', '#fff8e8')),
+    skin('kuro', 'くろまめ', 'Black Bean', '#4a4048', wafuru('#4a4048', '#352c36', '#f0c79a', '#8c6a70')),
+    skin('oat', 'オートミール', 'Oatmeal', '#cbb9a6', wafuru('#cbb9a6', '#9d8772', '#fffaf0'), { mark: 'speckle' }),
+    matsuri('#f0a21f', wafuru('#f0a21f', '#c4541f', '#fff6d8'), { mark: 'spots' }),
+    goods('choco', 'チョコミント', 'Choco Mint', '#8fd6bf', wafuru('#8fd6bf', '#6b4636', '#f2fbf4', '#b98a74'), { mark: 'speckle' }),
+    goods('soda', 'いちごソーダ', 'Berry Soda', '#ef8aa4', wafuru('#ef8aa4', '#c9506f', '#fff0f2', '#ffd3dc'), { mark: 'dots' }),
+    hoshi('#5a70c4', wafuru('#5a70c4', '#3b4c98', '#dfe6fb', '#f2cf72')),
+  ],
+  myaro: [
+    skin('normal', 'いつもの', 'Classic', '#8ea3bd'),
+    skin('chatora', 'ちゃとら', 'Ginger Tabby', '#f0a95c', myaro('#f0a95c', '#c56f2a', '#fff6e6')),
+    skin('yuki', 'ゆき', 'Snow', '#eef0f5', myaro('#eef0f5', '#cfd5e2', '#ffffff')),
+    skin('mocha', 'モカ', 'Mocha', '#a98d7c', myaro('#a98d7c', '#6d5244', '#f6ebdf'), { mark: 'speckle' }),
+    matsuri('#b56fc4', myaro('#b56fc4', '#7d3f8e', '#fbeefb'), { mark: 'check' }),
+    goods('sesame', 'くろごま', 'Black Sesame', '#5b5a66', myaro('#5b5a66', '#3c3b47', '#e2e0e6'), { mark: 'speckle' }),
+    goods('creamsoda', 'クリームソーダ', 'Cream Soda', '#93d98f', myaro('#93d98f', '#e4707c', '#fffbe8'), { mark: 'dots' }),
+    hoshi('#54559c', myaro('#54559c', '#383a78', '#d9dcf6', '#ffd76e')),
+  ],
 };
 
 // 頭のどこに付けるか（頭の中心が原点、+Z が正面）。top: 頭のてっぺん, clip: こめかみの上, eyes: 目の前 [間隔, 高さ, 奥行き]
 const MOUNT = {
-  pyoko: { top: [0, 14.6, 4], clip: [12.6, 10.6, 8.4], eyes: [9, -0.9, 17.6] },
-  dogu: { top: [0, 22.4, 0], clip: [13.4, 9.6, 9.6], eyes: [9, -0.9, 17.6] },
-  tanukeru: { top: [0, 16.8, 3], clip: [12, 13.4, 7.6], eyes: [9, -0.9, 19] },
-  hariki: { top: [0, 17.4, 5], clip: [11.6, 14, 9], eyes: [9, -0.9, 17.6] },
-  puko: { top: [0, 16, 3], clip: [12, 13.2, 7.6], eyes: [9, -0.9, 17.6] },
-  kuroe: { top: [0, 15.4, 4], clip: [11, 11, 9], eyes: [9, -0.9, 17.6] },
+  pyoko: { top: [0, 14.6, 4], clip: [12.6, 10.6, 8.4], eyes: [9, -3.4, 17.4] },
+  dogu: { top: [0, 21.8, 0], clip: [13.4, 9, 9.6], eyes: [9.4, -2.6, 17] },
+  tanukeru: { top: [0, 16.8, 3], clip: [12, 13.4, 7.6], eyes: [9, -3.2, 17.6] },
+  hariki: { top: [0, 17.4, 5], clip: [11.6, 14, 9], eyes: [9, -3.2, 17.4] },
+  puko: { top: [0, 16, 3], clip: [12, 13.2, 7.6], eyes: [9.2, -3.4, 17.2] },
+  kuroe: { top: [0, 15.4, 4], clip: [11, 11, 9], eyes: [9.2, -3, 17.2] },
+  wafuru: { top: [0, 15.4, 3], clip: [12.4, 10.4, 8.6], eyes: [8.8, -3, 17.6] },
+  myaro: { top: [0, 15.4, 3], clip: [12.4, 10, 9.4], eyes: [9, -3.4, 17.6] },
 };
 
 const add = ([x, y, z], [a, b, c]) => [x + a, y + b, z + c];

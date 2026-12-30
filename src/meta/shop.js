@@ -41,6 +41,7 @@ export const EMOTES = [
 export const SKIN_GOODS = [
   ['pyoko/ushi', 250], ['pyoko/melon', 400], ['dogu/moss', 250], ['dogu/plum', 400], ['tanukeru/ramune', 250], ['tanukeru/momo', 400],
   ['hariki/lava', 250], ['hariki/cotton', 400], ['puko/mikan', 250], ['puko/wakaba', 400], ['kuroe/peacock', 250], ['kuroe/flamingo', 400],
+  ['wafuru/choco', 250], ['wafuru/soda', 400], ['myaro/sesame', 250], ['myaro/creamsoda', 400],
 ].map(([id, price]) => ({ id, price }));
 
 // 棚：画面の並びと同じ

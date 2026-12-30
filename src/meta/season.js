@@ -30,6 +30,10 @@ export const TRACK = [
   { skin: 'hariki/hoshi' },
   { skin: 'dogu/hoshi' },
   { skin: 'kuroe/hoshi' },
+  { skin: 'wafuru/matsuri' },
+  { skin: 'myaro/matsuri' },
+  { skin: 'wafuru/hoshi' },
+  { skin: 'myaro/hoshi' },
 ];
 export const FULL = TRACK.length * SEASON.step;
 

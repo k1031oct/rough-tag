@@ -71,6 +71,8 @@ const ONI_RULES = {
   roll: ({ d, to, clear }) => clear && d < 150 && { p: 0.4, dir: to },
   cloud: ({ d }) => d < 60 && { p: 0.3 },
   dive: ({ d, clear }) => clear && d < 190 && { p: 0.35 },
+  bark: ({ d }) => d < FOULS.bark.range - 10 && { p: 0.3 },
+  feint: ({ d, to, clear }) => clear && d < FOULS.feint.range - 6 && { p: 0.4, dir: to },
 };
 
 function chase(world, a, b) {
@@ -127,6 +129,8 @@ const RUNNER_RULES = {
   roll: ({ d, to, clear, open }) => open && clear && d < 125 && { p: 0.6, dir: to },
   cloud: ({ d }) => d < 100 && { p: 0.4 },
   dive: ({ d, clear, open }) => open && clear && d < 150 && { p: 0.4 },
+  bark: ({ d, open }) => open && d < FOULS.bark.range - 10 && { p: 0.5 },
+  feint: ({ d, to, clear, open }) => open && clear && d < FOULS.feint.range - 6 && { p: 1, dir: to },
 };
 RUNNER_RULES.double = RUNNER_RULES.slide;
 RUNNER_RULES.slide2 = RUNNER_RULES.slide;

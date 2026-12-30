@@ -155,6 +155,8 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     if (kind === 'decoy') { effects.splash(a.x, a.y, 'leaf', 20); effects.dust(a.x, a.y, 16, 1.2, a.z); }
     if (kind === 'roll') effects.chips(a.x, a.y, 'spark', 14, a.z);
     if (kind === 'cloud') effects.chips(a.x, a.y, 'stink', 16, a.z);
+    if (kind === 'bark') { props.wave(a.x, a.y, FOULS.bark.range); effects.chips(a.x, a.y, 'shout', 26, a.z); }
+    if (kind === 'feint') effects.burst(a.x + a.face.x * 30, a.y + a.face.y * 30, a.z);
     if (kind === 'dive') effects.chips(a.x, a.y, 'feather', 12, a.z);
     if (FLAIR[kind] && kind !== 'burrow') pose(a.id, kind);
   }
@@ -602,7 +604,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
       scene.fog.near = 900;
     }
     if (overlay) {
-      for (const [id, ch] of cast) if (!id.startsWith('decoy')) ch.root.visible = true;
+      for (const [id, ch] of cast) ch.root.visible = id === 'hoo' || world.actors.some((a) => a.id === id); // 今回出ていない仲間は隠す
       const me = poseAll(world, dt);
       cone.update(world);
       ground.front.visible = true;
@@ -656,7 +658,7 @@ export function createRenderer({ view, hud: hudCanvas, stage, quality: forced })
     stained = true;
     const others = scene.children.filter((o) => o.visible && !o.isLight && o !== actor(id).root);
     for (const o of others) o.visible = false;
-    const lying = act === 'lose' && (id === 'dogu' || id === 'hariki');
+    const lying = act === 'lose' && (id === 'dogu' || id === 'hariki' || id === 'wafuru');
     const [bg, ch, cam] = [scene.background, actor(id), new THREE.PerspectiveCamera(20, 1, 10, 900)];
     scene.background = null;
     if (act) ch.t = 0.81; // いつ撮っても、同じ見せ場になるように

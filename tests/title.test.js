@@ -5,17 +5,18 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createCamera } from '../src/view/camera.js';
 import { cut, drawable, logoSvg } from '../src/view/logo.js';
+import { CHARACTER_IDS } from '../src/logic/characters.js';
 import { SCHOOLYARD } from '../src/logic/stages.js';
 import { CLEARED, HERO, LOOP, START, beat, titleCast } from '../src/view/titleScene.js';
 
 const FPS = 60;
 const frames = Array.from({ length: LOOP * FPS }, (_, i) => i / FPS);
 
-test('タイトル：7体の値は有限で、1周しても位置が飛ばず、重ならない', () => {
+test('タイトル：全員（9体）の値は有限で、1周しても位置が飛ばず、重ならない', () => {
   let was = titleCast(LOOP - 1 / FPS);
   for (const t of frames) {
     const now = titleCast(t);
-    assert.equal(now.length, 7);
+    assert.equal(now.length, CHARACTER_IDS.length + 1);
     now.forEach((c, i) => {
       for (const n of [c.x, c.y, c.z, c.face.x, c.face.y, c.punch]) assert.ok(Number.isFinite(n), `${i} t=${t}`);
       assert.ok(Math.hypot(c.face.x, c.face.y) > 0.01, `向きがない ${i} t=${t}`);

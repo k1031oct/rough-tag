@@ -119,13 +119,13 @@ export function leafy(color, [rx, ry, rz], at, n = 90, size = 7, seg = 12) {
 // どの頂点も根元に置き、毛先への広がりは materials.js の tuft が、輪郭に来た房だけ描くときに付ける
 // density: 表面の広さ1あたりの房の数 / comb: 毛の流れる向き / keep: 植える場所を選ぶ
 export function tufts(parts, density, comb = [0, -1, 0], keep = () => true) {
-  const [P, N, C, U, G, F] = [[], [], [], [], [], []];
+  const [P, N, C, U, G, F, J, W] = [[], [], [], [], [], [], [], []];
   const [a, b, c, ab, ac] = Array.from({ length: 5 }, () => new THREE.Vector3());
   const rnd = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5; return v - Math.floor(v); };
   let owed = 0.5; // 三角形を順にたどり、広さがたまるごとに1房ずつ植える（ほぼ等間隔になる）
   let made = 0;
   for (const g of parts) {
-    const { position, normal, color, uv } = g.attributes;
+    const { position, normal, color, uv, skinIndex, skinWeight } = g.attributes;
     for (let t = 0; t < g.index.count; t += 3) {
       const ids = [0, 1, 2].map((k) => g.index.getX(t + k));
       [a, b, c].forEach((v, k) => v.fromBufferAttribute(position, ids[k]));
@@ -145,12 +145,17 @@ export function tufts(parts, density, comb = [0, -1, 0], keep = () => true) {
         // [横, 伸び]。長い毛と短い毛を1本ずつ、少し開いて並べる
         for (const [x, y] of [[-0.62, 0], [0.3, 0], [-0.5, 1], [-0.2, 0], [0.62, 0], [0.72, 0.72]]) {
           P.push(...root); N.push(...n); C.push(...tone); U.push(...coat); G.push(...grow); F.push(x * size, y * size);
+          if (skinIndex) for (let k = 0; k < 4; k++) { J.push(skinIndex.array[ids[0] * 4 + k]); W.push(skinWeight.array[ids[0] * 4 + k]); } // 骨の動きには、根元の皮と一緒に付いていく
         }
       }
     }
   }
   const g = new THREE.BufferGeometry();
   for (const [name, list, size] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2], ['color', C, 3], ['grow', G, 3], ['blade', F, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+  if (J.length) {
+    g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(J, 4));
+    g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(W, 4));
+  }
   return g;
 }
 

@@ -192,15 +192,15 @@ const BUILD = {
     sunbeam(g, [62, 0.7, 6], [-Math.PI / 2, 0, 0.35], 1.5);
     hang(g, T.signs.board, 42, [-38, 100, -40], '#2f6b4f');
   },
-  // 更衣室：6体のロッカー。扉の帯は、それぞれのキャラの色
+  // 更衣室：全員のロッカー。扉の帯は、それぞれのキャラの色
   locker(g) {
     const p = [];
     const shiny = [];
     room(p, { floor: '#a9cbd6', line: '#8db4c2', wall: '#e8eef2', low: '#6f9fb4', trim: '#4b7a91' });
     for (let z = -60; z < 260; z += 40) p.push(box('#8db4c2', [1500, 0.5, 1], [0, 0, z]));
-    const W = 33;
+    const W = 27;
     CHARACTER_IDS.forEach((id, i) => {
-      const x = (i - 2.5) * (W + 1);
+      const x = (i - (CHARACTER_IDS.length - 1) / 2) * (W + 1);
       const open = i === 4;
       const z = -62;
       if (!open) {

@@ -12,12 +12,13 @@ const JAB = 11.3; // 画面へのパンチ
 const TURN = 12.2; // 先生が振り返る
 const FIGHT = [[1.5, 0], [3.9, 1], [6.3, 0]]; // 殴り合い：[時刻, どちらが殴るか]
 
-// 立ち位置 { x, y, z: 高さ }。手前に4体、ジャングルジムの上に2体
+// 立ち位置 { x, y, z: 高さ }。手前に5体、ジャングルジムの上に3体
 export const HERO = { x: 474, y: 476 };
 export const SPOTS = [
   { x: 426, y: 446 }, { x: 382, y: 440 }, // 殴り合う2体
-  { x: 530, y: 452 }, // 先生に追われる役
+  { x: 519, y: 452 }, // 先生に追われる役
   { x: 446, y: 318, z: 48 }, { x: 543, y: 318, z: 48 }, // ジムの上
+  { x: 494, y: 318, z: 48 }, { x: 559, y: 440 }, // ジムの真ん中と、右の手前
 ];
 export const HOO = { x: 588, y: 299, z: 29 }; // 滑り台の上から見張る
 const RING = { x: 464, y: 398, rx: 92, ry: 27 }; // 追いかけっこの道
@@ -50,7 +51,7 @@ function onRing(home, t, lag) {
   };
 }
 
-// 主役（0番）と残り5体、先生（6番）の、その時刻の姿
+// 主役（0番）と残りの全員、先生（最後）の、その時刻の姿
 export function titleCast(clock, { camera = HERO.x } = {}) {
   const { t } = beat(clock);
   const bad = t > BAD[0] && t < BAD[1];
@@ -77,10 +78,10 @@ export function titleCast(clock, { camera = HERO.x } = {}) {
   const chased = onRing(SPOTS[2], t, 0);
   if (chased.moving) Object.assign(cast[3], chased, { dashing: true, idle: false, mood: 'happy' });
   const hoo = { ...still, ...HOO, idle: false, face: t > AWAY && t < TURN ? { x: 0.5, y: -1 } : { x: -0.35, y: 1 }, mood: t >= TURN || t < 0.9 ? 'angry' : 'normal' };
-  const chaser = onRing(HOO, t, 1);
+  const chaser = onRing(HOO, t, 1.2);
   if (chaser.moving) Object.assign(hoo, chaser, { dashing: true, mood: 'angry' });
   // ジムの上は、下の騒ぎに大喜び
-  if (t > CHASE[0] && t < CHASE[1]) for (const c of [cast[4], cast[5]]) Object.assign(c, { act: 'win', mood: 'happy' });
+  if (t > CHASE[0] && t < CHASE[1]) for (const c of [cast[4], cast[5], cast[6]]) Object.assign(c, { act: 'win', mood: 'happy' });
   if (bad) for (const c of cast) Object.assign(c, { mood: 'foul', act: c.act ?? 'glare' });
   if (calm) cast.forEach((c, i) => { Object.assign(c, { mood: 'happy', face: { x: i % 2 ? -0.7 : 0.7, y: 1 } }); });
   return [...cast, hoo];

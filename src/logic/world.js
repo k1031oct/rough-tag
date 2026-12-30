@@ -1,7 +1,7 @@
 // 1ラウンドの状態と進行。描画・入力・音には依存しない。
 // 表現層へは world.events（直前の step で起きたこと）と状態の読み取りだけで伝える。
 import { EMOTE_TIME, FOULS, NO_PERKS, ONI_FOULS, RUNNER_KIT, SPEC, TUNE } from './config.js';
-import { CHARACTERS, CHARACTER_IDS } from './characters.js';
+import { CHARACTERS, castOf } from './characters.js';
 import { SCHOOLYARD } from './stages.js';
 import { createRng } from './rng.js';
 import { dist, norm } from './geometry.js';
@@ -22,10 +22,11 @@ const IDLE = { x: 0, y: 0, dash: false, jump: false, press: false, foul: null, e
 
 // mode: 'run'（にげろ：鬼は交代制） / 'oni'（おに：プレイヤーが鬼。捕まった相手は抜ける）
 // perks: プレイヤーが装備したスキルの倍率（config.js の NO_PERKS を上書きする）
+// cast: 出場する6体。省略すると、プレイヤーと、並び順で先の5体
 // common: おにモードで、プレイヤーが選んだ鬼の共通犯則。grudges: 前のラウンドのうらみ { [id]: 相手のid }
-export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId = null, common = null, grudges = {}, perks = {}, stage = SCHOOLYARD } = {}) {
+export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId = null, cast = castOf([playerId, oniId]), common = null, grudges = {}, perks = {}, stage = SCHOOLYARD } = {}) {
   const rng = createRng(seed);
-  const others = CHARACTER_IDS.filter((id) => id !== playerId);
+  const others = cast.filter((id) => id !== playerId);
   const firstOniId = mode === 'oni' ? playerId : oniId ?? others[Math.floor(rng() * others.length)];
   const pick = (list) => list[Math.floor(rng() * list.length)];
   const spots = stage.spawns.slice(1);
@@ -33,7 +34,7 @@ export function createWorld({ seed = 1, mode = 'run', playerId = 'pyoko', oniId 
     const j = Math.floor(rng() * (i + 1));
     [spots[i], spots[j]] = [spots[j], spots[i]];
   }
-  const actors = CHARACTER_IDS.map((id) => {
+  const actors = cast.map((id) => {
     const [x, y] = id === firstOniId ? stage.spawns[0] : spots.pop();
     const isPlayer = id === playerId;
     const grudge = isPlayer ? null : grudges[id] ?? null;

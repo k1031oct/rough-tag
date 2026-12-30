@@ -1,5 +1,5 @@
 // 顔の造形の道具。頭は、いくつもの玉を粘土のようになだらかにつないだ1枚の曲面として彫る。
-// 目・まぶた・眉・口は、その曲面に沿わせた立体の部品として作る（組み合わせは faces.js）。
+// 目・眉・口は、その曲面に沿わせた立体の部品として作る（組み合わせは faces.js）。
 import * as THREE from 'three';
 import { TILE } from './textures.js';
 import { dye } from './shapes.js';
@@ -13,12 +13,12 @@ export const SKULL = [18, 16.4, 16.4];
 /* ---- 頭の曲面 ---- */
 
 // 玉の表面までの、おおよその距離
-function reach(x, y, z, [rx, ry, rz], [cx, cy, cz]) {
+export function reach(x, y, z, [rx, ry, rz], [cx, cy, cz]) {
   const [a, b, c] = [(x - cx) / rx, (y - cy) / ry, (z - cz) / rz];
   const far = hypot(a, b, c);
   return far < 1e-6 ? -min(rx, ry, rz) : (far * (far - 1)) / hypot(a / rx, b / ry, c / rz);
 }
-const blend = (a, b, k) => { const h = max(0, k - abs(a - b)) / k; return min(a, b) - h * h * k * 0.25; };
+export const blend = (a, b, k) => { const h = max(0, k - abs(a - b)) / k; return min(a, b) - h * h * k * 0.25; };
 
 // lumps: 盛り上げる玉, dents: へこませる玉。どちらも [半径, 中心, なじませる幅]。左右対称で、右側（x が正）だけを書く
 export function clay({ lumps = [], dents = [] }) {
@@ -202,7 +202,7 @@ export function ear(color, inner, { h, w, d = w * 0.5, base = -4, cup = 1.5, fla
     const k = deep(-u * PI * 2 - PI / 2, t);
     return c.copy(skin).lerp(hollow, smooth(0.15, 0.5, k)).multiplyScalar(1 - 0.22 * k);
   });
-  g.userData.fur = g.clone().setIndex([...g.index.array].filter((_, i) => { const u = (Math.floor(i / 6) % sides) / sides; return u < 0.24 || u >= 0.74; })); // 毛の房は、くぼみの中には植えない
+  g.userData.fur = g.clone().setIndex([...g.index.array].filter((_, i) => { const u = (Math.floor(i / 6) % sides) / sides; return (u < 0.24 || u >= 0.74) && Math.floor(i / 6 / sides) < n * 0.8; })); // 毛の房は、くぼみの中と、薄い先には植えない
   return g;
 }
 // 毛の房を植えない部品（目や口の線）
@@ -239,61 +239,51 @@ function lid(color, r, line, side, s = 1.12) {
   };
   return sheet(color, 14, 8, side > 0 ? (u, v) => at(1 - u, v) : at, (u, v) => 1.04 - 0.2 * v ** 3);
 }
-// まぶたの縁の線。flick: 目じりの先へのはね
-function lash(color, r, line, width, flick = 0, s = 1.17) {
+// 閉じた目の線
+function lash(color, r, line, width, s = 1.17) {
   let [a, b] = [-0.97, 0.97];
   while (a < 0 && abs(edge(line, a)) > sqrt(1 - a * a)) a += 0.03;
   while (b > 0 && abs(edge(line, b)) > sqrt(1 - b * b)) b -= 0.03;
   const list = Array.from({ length: 7 }, (_, i) => { const x = a + ((b - a) * i) / 6; return ball1(x, edge(line, x), s, r); });
-  if (flick) list.push(list[6].clone().add(new THREE.Vector3(r[0] * 0.2, r[1] * flick, -r[2] * 0.12)));
-  return sweep(color, list, width, { n: 12, flat: 0.7, out: new THREE.Vector3(0, 0, 1), shape: flick ? (t) => ROUND(t) * (0.62 + 0.5 * t) : BRUSH });
+  return sweep(color, list, width, { n: 12, flat: 0.7, out: new THREE.Vector3(0, 0, 1), shape: BRUSH });
 }
 
-const WHITE = '#fffdf8';
 export const INK = new THREE.Color('#1d1626');
-const SOOT = new THREE.Color('#3b2730'); // ふだんの目の縁
-// 片目ぶんの部品。rimless: ふだんの目に、白目のふちの線を付けない（眼鏡に埋まるため） / r: 半径 / skin: まぶたの色 / iris: 虹彩の色（なければ黒目だけ） / k: 右目=1、左目=-1（光はどちらも左上に入れる）
-// look: { up, low: まぶたの高さ [高さ, 傾き, 丸み], shut: 閉じた目の線, gaze: 視線, pupil: 黒目の大きさ, dot: 全部が黒目, swirl: ぐるぐる,
-//         glow: 瞳の下側の照り返し, spark: 映り込む光の大きさ, soft: 縁の線を細く、やわらかい色に, lashes: 閉じた目の、目じりのまつげの本数 }
-export function eyeParts({ r, skin, line = INK, lash: rim = INK, iris = null, lashWidth = 0.9, rimless = false }, look, k) {
+const BEAD = new THREE.Color('#0d090c');
+// 片目ぶんの部品。くまのぬいぐるみのような、白目のない、つやのある黒い玉。どのキャラのどの表情でも同じ作りで、大きさと縦横の比だけが違う
+// r: 半径 / skin: 閉じたまぶたの色 / line: 閉じた目の線の色 / k: 右目=1、左目=-1（光はどちらも左上に入れる）
+// look: { shut: 閉じた目の線 [高さ, 傾き, 丸み], swirl: 玉の上に渦を描く, spark: 映り込む光の大きさ, lashes: 目じりのまつげの本数 }
+export function eyeParts({ r, skin, line = INK, lashWidth = 0.9 }, look, k) {
   const [coat, shiny] = [[], []];
-  if (look.soft) rim = SOOT;
   if (look.shut) {
     coat.push(lid(skin, r, look.shut, 1), lid(skin, r, look.shut, -1));
     coat.push(lash(line, r, look.shut, lashWidth * 1.15));
-    for (let i = 0; i < (look.lashes ?? 0); i++) {
-      const x = 0.86 - i * 0.26;
-      const y = edge(look.shut, x);
-      coat.push(sweep(line, [ball1(x, y, 1.17, r), ball1(x, y, 1.17, r).add(new THREE.Vector3(r[0] * (0.2 - i * 0.05), -r[1] * (0.1 + i * 0.07), 0.1))], lashWidth * 0.62, { n: 4, sides: 5, flat: 0.7, out: new THREE.Vector3(0, 0, 1), shape: POINT }));
-    }
     return { coat, shiny };
   }
-  const [gx, gy] = look.gaze ?? [0, 0];
+  // 玉。下の方に、地面からの照り返しがわずかに入る
+  const warm = new THREE.Color('#43292a');
+  const tone = new THREE.Color();
+  shiny.push(sheet('#ffffff', 24, 8, (u, v) => {
+    const [a, q] = [u * PI * 2, sin((1 - v) * PI * 0.6)];
+    return new THREE.Vector3(cos(a) * q * r[0], sin(a) * q * r[1], cos((1 - v) * PI * 0.6) * r[2]);
+  }, (u, v) => {
+    const q = 1 - v;
+    return tone.copy(BEAD).lerp(warm, 0.75 * max(0, -sin(u * PI * 2)) ** 2 * smooth(0.25, 0.7, q) * (1 - smooth(0.8, 1, q)));
+  }));
+  const big = look.spark ?? 1;
   const ratio = r[0] / r[1];
-  const p = look.pupil ?? 0.5;
-  const at = [gx, gy];
-  if (look.dot) shiny.push(disc(r, [0, 0], [1, 1], 1, [[0, '#4a3350'], [0.5, INK], [0.8, INK], [1, '#120c18']], look.glow ? 32 : 18));
-  if (look.dot && look.glow) shiny.push(disc(r, [0, -0.5], [0.56, 0.36], 1.015, [[0, new THREE.Color(iris).lerp(INK, 0.35)], [0.5, new THREE.Color(iris).lerp(INK, 0.65)], [1, INK]]));
-  else shiny.push(disc(r, [0, 0], [1, 1], 1, [[0, WHITE], [0.5, WHITE], [0.86, '#f1e8ea'], [1, '#b9a9b4']], look.glow ? 28 : 20));
-  if (look.swirl) {
-    const turns = Array.from({ length: 22 }, (_, i) => { const a = i * 0.62; return ball1((cos(a) * i * 0.036 * p) / 0.5, (sin(a) * i * 0.036 * p) / 0.5, 1.03, r); });
-    coat.push(sweep(INK, turns, 0.42, { n: 40, sides: 5, flat: 0.6, out: new THREE.Vector3(0, 0, 1) }));
-  } else if (!look.dot) {
-    if (iris) shiny.push(disc(r, at, [p, p * ratio], 1.03, [[0, iris], [0.62, iris], [0.86, new THREE.Color(iris).multiplyScalar(0.6)], [1, INK]], look.glow ? 28 : 18));
-    const q = iris ? p * (look.glow ? 0.66 : 0.62) : p;
-    shiny.push(disc(r, at, [q, q * ratio], look.glow ? 1.06 : 1.055, look.glow ? [[0, INK], [0.4, INK], [0.75, INK], [1, INK]] : [[0, INK], [1, INK]], look.glow ? 24 : 14));
-    if (iris && look.glow) shiny.push(disc(r, [gx, gy - p * 0.58 * ratio], [p * 0.58, p * 0.33 * ratio], 1.072, [[0, new THREE.Color(iris).lerp(new THREE.Color('#fff2d0'), 0.62)], [0.35, new THREE.Color(iris).lerp(new THREE.Color('#fff2d0'), 0.46)], [0.7, new THREE.Color(iris).lerp(new THREE.Color('#fff2d0'), 0.2)], [1, iris]]));
+  if (look.swirl) { // 目が回る：黒い玉のまま、明るい渦を描く
+    const turns = Array.from({ length: 20 }, (_, i) => { const a = i * 0.66; return ball1(cos(a) * i * 0.041, sin(a) * i * 0.041, 1.02, r); });
+    coat.push(sweep(new THREE.Color('#fff3dc'), turns, 0.4, { n: 40, sides: 5, flat: 0.5, out: new THREE.Vector3(0, 0, 1) }));
+  } else {
+    shiny.push(disc(r, [-0.3, 0.36], [0.25 * big, 0.27 * big * ratio], 1.025, [[0, '#ffffff'], [0.35, '#ffffff'], [0.7, '#ffffff'], [1, '#ffffff']], 14));
+    shiny.push(disc(r, [0.34, -0.36], [0.1 * big, 0.1 * big * ratio], 1.025, [[0, '#ffffff'], [0.5, '#ffffff'], [1, '#e8dcf2']], 9));
   }
-  if (!look.swirl) { // 映り込む光
-    const q = look.dot ? 0.62 : p;
-    const big = look.spark ?? 1;
-    const s = look.dot ? 1.03 : look.glow ? 1.09 : 1.075;
-    shiny.push(disc(r, [gx - k * q * (look.soft ? 0.3 : 0.42), gy + q * (look.soft ? 0.36 : 0.44)], [q * 0.36 * big, q * 0.4 * big * ratio], s, [[0, '#ffffff'], [1, '#ffffff']], look.glow ? 18 : 10));
-    shiny.push(disc(r, [gx + k * q * 0.4, gy - q * 0.42], [q * 0.17 * big, q * 0.18 * big * ratio], s, [[0, '#ffffff'], [1, '#e8dcf2']], look.glow ? 12 : 8));
+  for (let i = 0; i < (look.lashes ?? 0); i++) { // まつげは外側の上から、外へ
+    const a = 0.72 - i * 0.42;
+    const p = new THREE.Vector3(cos(a) * r[0] * 0.98, sin(a) * r[1] * 0.98, r[2] * 0.3);
+    coat.push(sweep(line, [p, p.clone().add(new THREE.Vector3(r[0] * 0.3, r[1] * (0.22 - i * 0.12), 0)), p.clone().add(new THREE.Vector3(r[0] * 0.52, r[1] * (0.52 - i * 0.2), -0.4))], 0.5, { n: 5, sides: 5, flat: 0.8, out: new THREE.Vector3(0, 0, 1), shape: POINT }));
   }
-  if (!look.dot && !(rimless && look.soft)) coat.push(sweep(rim, Array.from({ length: 13 }, (_, i) => new THREE.Vector3(cos((i * PI) / 6) * r[0] * (look.soft ? 0.985 : 1.01), sin((i * PI) / 6) * r[1] * (look.soft ? 0.985 : 1.01), r[2] * (look.soft ? 0.22 : 0.1))), look.soft ? 0.32 : 0.42, { n: 26, sides: 5, out: new THREE.Vector3(0, 0, 1), shape: () => 1 })); // 白目のふち
-  if (look.up) coat.push(lid(skin, r, look.up, 1), lash(rim, r, look.up, lashWidth * (look.heavy ?? 1), look.flick ?? 0));
-  if (look.low) coat.push(lid(skin, r, look.low, -1));
   return { coat, shiny };
 }
 

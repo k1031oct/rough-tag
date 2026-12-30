@@ -67,11 +67,12 @@ const STRINGS = {
     survived: 'Survived', sec: (s) => `${s} s`, rank: 'Place', rankOf: (r, n) => `${r} of ${n}`, caughtN: 'Caught',
     fouls: 'Fouls landed', unseenFouls: 'Unseen', penalties: 'Penalties', wins: { run: 'Rounds escaped', oni: 'Full sweeps' },
     earned: (n) => `+${n} pts`, newBest: 'New best!', total: (n) => `Total ${n} pts`,
-    names: { dogu: 'Dogu', pyoko: 'Pyoko', tanukeru: 'Tanukeru', hariki: 'Hariki', puko: 'Puko', kuroe: 'Kuroe' },
-    roles: { dogu: 'Ambush', pyoko: 'Speed', tanukeru: 'Trickster', hariki: 'Counter', puko: 'Area denial', kuroe: 'Leaper' },
+    names: { dogu: 'Dogu', pyoko: 'Pyoko', tanukeru: 'Tanukeru', hariki: 'Hariki', puko: 'Puko', kuroe: 'Kuroe', wafuru: 'Wafuru', myaro: 'Myaro' },
+    roles: { dogu: 'Ambush', pyoko: 'Speed', tanukeru: 'Trickster', hariki: 'Counter', puko: 'Area denial', kuroe: 'Leaper', wafuru: 'Crowd stopper', myaro: 'Escape artist' },
     lines: {
       dogu: "...I didn't do anything.", pyoko: 'Ha! Did you see that slide?', tanukeru: 'A misunderstanding, sir.',
       hariki: 'Come on! Who needs fair?', puko: 'Hehe, sorry. ...Not really.', kuroe: 'Yeah, yeah. I saw it all.',
+      wafuru: 'Did you see? Praise me!', myaro: 'Hm? Was I in your way?',
     },
     traits: {
       dogu: "Looks innocent. Plays the dirtiest.",
@@ -80,6 +81,8 @@ const STRINGS = {
       hariki: "Never hides a foul. Always starts a fight.",
       puko: "So relaxed. No idea how strong it is.",
       kuroe: "Cool, cynical, sure of seeing it all.",
+      wafuru: "Loves everyone. Has no idea when to stop.",
+      myaro: "Pretends not to care. Always gets away.",
     },
     caughtLines: {
       dogu: "...I was lying here all along.",
@@ -88,6 +91,8 @@ const STRINGS = {
       hariki: "GRAAAH! That doesn't count!",
       puko: "Caught... zzz...",
       kuroe: "Hmph. I let you.",
+      wafuru: "You caught me! Rub my belly?",
+      myaro: "Fine. It was nap time anyway.",
     },
     winLines: {
       dogu: "...Oh? Did I win?",
@@ -96,6 +101,8 @@ const STRINGS = {
       hariki: "Yeah! Who's next?!",
       puko: "Huh? It's over already?",
       kuroe: "Just as I foresaw.",
+      wafuru: "Again! Let's play again!",
+      myaro: "I wasn't even trying.",
     },
     fouls_: {
       taunt: ['Taunt', 'Stand still for 0.7 s near a rival. Unseen, it earns points.'],
@@ -120,6 +127,8 @@ const STRINGS = {
       roll: ['Spiky roll', 'Roll and stun for 1.5 s. You get dizzy too.'],
       cloud: ['Stink cloud', 'Leave a cloud. Anyone inside wobbles for 2 s.'],
       dive: ['Dive peck', 'Glide over low obstacles and stun for 1 s. Easy to spot.'],
+      bark: ['Big bark', 'Startle every rival nearby for 0.9 s, even through walls. Unseen still +10.'],
+      feint: ['Cat trick', 'Clap in front of one rival: frozen for 0.5 s, dazzled for 1.5 s. You hop back.'],
     },
   },
   ja: {
@@ -188,11 +197,12 @@ const STRINGS = {
     survived: '生存時間', sec: (s) => `${s}秒`, rank: '生き残り順位', rankOf: (r, n) => `${n}体中 ${r}位`, caughtN: '捕獲',
     fouls: '犯則成功', unseenFouls: '目撃ゼロ', penalties: 'ペナルティ', wins: { run: '逃げ切り', oni: '全員捕獲' },
     earned: (n) => `+${n}ポイント`, newBest: '自己ベスト更新！', total: (n) => `合計 ${n}ポイント`,
-    names: { dogu: 'ドグ', pyoko: 'ピョコ', tanukeru: 'タヌケル', hariki: 'ハリキ', puko: 'プーコ', kuroe: 'クロエ' },
-    roles: { dogu: '潜伏・奇襲型', pyoko: '速度型', tanukeru: '攪乱型', hariki: 'カウンター型', puko: 'エリア妨害型', kuroe: '立体機動型' },
+    names: { dogu: 'ドグ', pyoko: 'ピョコ', tanukeru: 'タヌケル', hariki: 'ハリキ', puko: 'プーコ', kuroe: 'クロエ', wafuru: 'ワフル', myaro: 'ミャロ' },
+    roles: { dogu: '潜伏・奇襲型', pyoko: '速度型', tanukeru: '攪乱型', hariki: 'カウンター型', puko: 'エリア妨害型', kuroe: '立体機動型', wafuru: '一喝・足止め型', myaro: '回避・離脱型' },
     lines: {
       dogu: '……ぼくは何もしてないよ。', pyoko: 'あはっ、見えた？', tanukeru: '誤解でございまして。',
       hariki: '正々堂々なんて知るか！', puko: 'えへへ、ごめんねー。', kuroe: 'はいはい、見てたよ。',
+      wafuru: '見てた？ ほめて、ほめて！', myaro: 'ん？ じゃまだった？',
     },
     traits: {
       dogu: '無実の顔で、一番えげつない。',
@@ -201,6 +211,8 @@ const STRINGS = {
       hariki: '反則を隠す気ゼロ。売られたけんかは買う。',
       puko: 'のんびり屋。自分の強さに気づいてない。',
       kuroe: 'クールな皮肉屋。全部お見通しのつもり。',
+      wafuru: 'みんな大好き。加減だけ知らない。',
+      myaro: '興味ないふりで、いつの間にか逃げている。',
     },
     caughtLines: {
       dogu: '……さっきから寝てたよ。',
@@ -209,6 +221,8 @@ const STRINGS = {
       hariki: 'うがーっ！今のはナシだ！',
       puko: 'つかまっちゃった……ぐぅ。',
       kuroe: 'ふん、わざとだよ。',
+      wafuru: 'つかまった！ おなか、なでる？',
+      myaro: 'べつに。昼寝の時間だし。',
     },
     winLines: {
       dogu: '……あれ、勝っちゃった？',
@@ -217,6 +231,8 @@ const STRINGS = {
       hariki: 'どうだ！次はどいつだ！',
       puko: 'あれー、もう終わり？',
       kuroe: 'ほらね、見えてた。',
+      wafuru: 'もう1回！ ねえ、もう1回！',
+      myaro: '本気じゃなかったけどね。',
     },
     fouls_: {
       taunt: ['あおり', '相手の近くで0.7秒立ち止まる。見られなければポイント。'],
@@ -241,6 +257,8 @@ const STRINGS = {
       roll: ['ハリ玉ロール', '転がって1.5秒スタン。自分も0.5秒目が回る。'],
       cloud: ['くさい雲', '雲を3秒残す。入ると2秒ふらつく。自分は平気。'],
       dive: ['急降下つつき', '低い障害物を飛び越え1秒スタン。目立つ。'],
+      bark: ['びっくり大ぼえ', '近くの相手全員を0.9秒すくませる。壁ごしでも届く。見られなくても悪名+10。'],
+      feint: ['ねこだまし', '目の前の1体を0.5秒すくませ、1.5秒目をくらませて、後ろへ跳びのく。'],
     },
   },
 };

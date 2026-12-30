@@ -283,6 +283,24 @@ const START = {
     world.clouds.push({ id: ++world.nextId, owner: a.id, x: a.x, y: a.y, z: a.z, left: FOULS.cloud.time, foul });
     instant(world, a, foul);
   },
+  bark(world, a, foul) {
+    const f = FOULS.bark;
+    for (const o of enemiesOf(world, a)) if (dist(a, o) <= f.range) stagger(world, o, foul, f.stun);
+    if (!foul.hit) a.lock = { kind: 'stiff', left: f.missStiff };
+    instant(world, a, foul);
+    if (!foul.seen) addInfamy(world, a, f.unseenInfamy, false);
+  },
+  feint(world, a, foul) {
+    const f = FOULS.feint;
+    const target = nearest(a, enemiesOf(world, a).filter((o) => vulnerable(o) && !o.lock && facing(a, o) <= f.halfAngle && wallClear(world.stage, a, o)), f.range);
+    if (target) {
+      a.face = toward(a, target);
+      stagger(world, target, foul, f.stun);
+      target.blind = Math.max(target.blind, f.blind);
+    } else a.lock = { kind: 'stiff', left: f.missStiff };
+    instant(world, a, foul);
+    if (target && a.role === 'runner' && !a.lock) a.motion = { kind: 'sprint', foul: null, dir: { x: -a.face.x, y: -a.face.y }, left: f.hop, speed: f.speed };
+  },
   dive(world, a, foul) {
     const target = nearest(a, enemiesOf(world, a).filter((o) => wallClear(world.stage, a, o)), FOULS.dive.aim);
     start(a, 'dive', foul, target ? toward(a, target) : a.face);

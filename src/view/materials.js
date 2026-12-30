@@ -40,7 +40,11 @@ function finish(m, { rim = 0, detail = null, leaf = false, tuft = false } = {}) 
         ${tuft ? `{ // 輪郭に来た房だけを伸ばし、いつもカメラに広い面を向ける。正面を向いた房は長さ0になり、描かれない
           vec3 out3 = normalize(transformedNormal);
           vec3 eye3 = normalize(-mvPosition.xyz);
-          vec3 up3 = normalize(normalMatrix * grow);
+          vec3 grow3 = grow;
+          #ifdef USE_SKINNING
+            grow3 = (skinMatrix * vec4(grow, 0.0)).xyz;
+          #endif
+          vec3 up3 = normalize(normalMatrix * grow3);
           float show = smoothstep(0.62, 0.25, dot(out3, eye3));
           mvPosition.xyz += show * (normalize(cross(up3, eye3)) * blade.x * TUFT_WIDE + up3 * blade.y * TUFT_LONG) - out3 * 0.35;
           gl_Position = projectionMatrix * mvPosition;

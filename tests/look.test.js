@@ -68,12 +68,12 @@ test('毛の房：値は有限で、密度どおりの数を表面に植える�
   }
 });
 
-test('毛の房：毛のある4体だけに植え、最高画質でだけ見せる', () => {
+test('毛の房：毛のある6体だけに植え、最高画質でだけ見せる', () => {
   const [chars, renderer] = ['../src/view/characters.js', '../src/view/renderer.js'].map(read);
   const list = chars.match(/const FUZZ = \{\n([\s\S]*?)\n\};/)[1];
-  assert.deepEqual([...list.matchAll(/^  (\w+):/gm)].map((m) => m[1]), ['pyoko', 'dogu', 'tanukeru', 'puko']);
+  assert.deepEqual([...list.matchAll(/^  (\w+):/gm)].map((m) => m[1]), ['pyoko', 'dogu', 'tanukeru', 'puko', 'wafuru', 'myaro']);
   assert.match(renderer, /m\.visible = quality\.level === 0/);
-  assert.match(chars, /foot\(\), null, null\)/, '足先には植えない');
+  assert.match(chars, /!zone\.startsWith\('leg'\)/, '足先には植えない');
   assert.match(chars, /\{ keep: clear \}/, '口元には植えない');
 });
 

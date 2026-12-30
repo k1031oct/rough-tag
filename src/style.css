@@ -193,7 +193,7 @@ h3 { font-size: 14px; opacity: .75; }
 .step[data-status=later] :is(.face, span) { opacity: .5; }
 .step .bar { position: absolute; inset: auto 0 0; width: auto; height: 12px; background: var(--deep); }
 .step .bar i { display: block; height: 100%; background: #d8343f; }
-#who { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+#who { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 #chars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #chars .who { font-size: 18px; padding-bottom: 8px; }
 #chars .face { width: min(100%, 24vh); height: auto; }
@@ -267,9 +267,9 @@ kbd { font: inherit; font-weight: 700; background: var(--ink); color: #fff; padd
 #season .look { margin-bottom: 118px !important; }
 #season #facts { grid-template-columns: 1fr; }
 #season .art .face { width: clamp(70px, 20vh, 160px); }
-#custom #who, #char #chars { grid-template-columns: repeat(6, 1fr); display: grid; gap: 8px; }
-.strip .who { flex-direction: row; justify-content: center; gap: 6px; font-size: clamp(13px, 1.45vw, 17px); padding: 0 6px; min-height: 66px; overflow: hidden; }
-.strip .who .face, #chars .who .face { width: 74px; height: 74px; margin: -4px 0; }
+#custom #who, #char #chars { grid-template-columns: repeat(8, minmax(0, 1fr)); display: grid; gap: 8px; }
+.strip .who { flex-direction: row; justify-content: center; gap: 4px; font-size: clamp(11px, 1.2vw, 15px); white-space: nowrap; padding: 0 4px; min-height: 66px; overflow: hidden; }
+.strip .who .face, #chars .who .face { width: 66px; height: 66px; margin: -2px 0; }
 .strip .who[aria-pressed=true] { rotate: -2deg; scale: 1.06; }
 #custom .looks { grid-template-columns: repeat(3, 1fr); }
 #shop .good { grid-template-columns: 40px 1fr; padding: 4px 6px; gap: 0 6px; }
@@ -562,8 +562,8 @@ dd { font-weight: 800; font-variant-numeric: tabular-nums; }
   .center #oniNews { font-size: 18px; }
   .center .shelf em { display: none; }
   #season .art .face { width: 58px; margin: -4px auto; }
-  .strip .who { min-height: 44px; font-size: 12px; gap: 2px; }
-  .strip .who .face, #chars .who .face { width: 40px; height: 40px; }
+  .strip .who { min-height: 44px; font-size: 11px; gap: 0; padding: 0 2px; }
+  .strip .who .face, #chars .who .face { width: 34px; height: 34px; }
   #season .look { margin-bottom: 70px !important; }
   #custom .looks { grid-template-columns: repeat(2, 1fr); }
   #custom .looks .pick { min-height: 44px; }

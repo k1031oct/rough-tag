@@ -63,6 +63,8 @@ export const SFX = {
   reach: () => tone('triangle', 180, 760, 0.18, 0.18),
   burrow: () => tone('sawtooth', 130, 60, 0.4, 0.1),
   decoy: () => { tone('square', 700, 1100, 0.08, 0.07); tone('square', 900, 1400, 0.08, 0.07, 0.08); },
+  bark: () => { tone('sawtooth', 420, 150, 0.13, 0.16); tone('square', 300, 110, 0.13, 0.1); tone('sawtooth', 460, 160, 0.17, 0.18, 0.16); tone('square', 320, 110, 0.17, 0.1, 0.16); },
+  feint: () => { tone('square', 2100, 500, 0.05, 0.14); tone('triangle', 900, 200, 0.08, 0.2); },
   roll: () => tone('sawtooth', 240, 480, 0.4, 0.06),
   cloud: () => tone('sine', 190, 80, 0.4, 0.2),
   taunt: () => [620, 520, 620, 520].forEach((f, i) => tone('square', f, f * 1.15, 0.09, 0.07, i * 0.11)),

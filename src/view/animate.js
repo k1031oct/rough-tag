@@ -15,7 +15,7 @@ const COCKED = {
   hurl: { lean: -0.5, squash: 0.84 }, seize: { lean: -0.28, squash: 0.86, armX: [0.8, 0.8] }, sand: { lean: 0.24, legX: [0.9, 0], squash: 0.86 }, kick: { lean: 0.24, legX: [0.9, 0], squash: 0.86 },
 };
 // この姿になった瞬間に、体へ加わる衝撃（正の値で沈み、負の値で伸びる）
-const SHOCK = { stun: 0.34, shoved: -0.2, flung: -0.2, held: 0.3, stiff: 0.12, jump: -0.16, vaulted: -0.3, penalty: 0.3, win: -0.12 };
+const SHOCK = { bark: -0.28,  stun: 0.34, shoved: -0.2, flung: -0.2, held: 0.3, stiff: 0.12, jump: -0.16, vaulted: -0.3, penalty: 0.3, win: -0.12 };
 const AIRY = new Set(['jump', 'vaulted', 'dive', 'emerge']);
 
 // 着地や衝突の瞬間に外から呼ぶ。体が沈んで、弾んで戻る
@@ -167,6 +167,10 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     Object.assign(p, { lean: 0.04, bob: sin(min(1, ch.since / 0.5) * PI) * 16, headX: 0.1, armX: [-1.65, -1.4], armZ: -0.38, legX: [0.3, 0.3], squash: 1.08 });
   } else if (act === 'cloud') { // くるりとしっぽを向けて、お尻をふる
     Object.assign(p, { spin: PI, lean: 0.55, headX: -0.5, headY: 0.7, roll: sin(t * 26) * 0.16, armX: [-0.9, -0.9], armZ: 0.3, tailX: -0.35, tailZ: sin(t * 26) * 0.4, squash: 0.9 });
+  } else if (act === 'bark') { // 胸をふくらませて、体ごと前へ吠える
+    Object.assign(p, { lean: 0.24, headX: -0.5, headZ: sin(t * 60) * 0.05, roll: sin(t * 48) * 0.05, bob: 4, armX: [0.8, 0.8], armZ: 0.7, legX: [0.4, -0.4], squash: 1.14 + sin(t * 48) * 0.04, tailX: 0.4 });
+  } else if (act === 'feint') { // 相手の鼻先で、両手をぱちん
+    Object.assign(p, { lean: 0.36, headX: -0.2, bob: 5, roll: 0, armX: [-1.75, -1.75], armZ: -0.5, legX: [0.4, -0.3], squash: 1.1 });
   } else if (act === 'trap') { // しゃがんで置く
     Object.assign(p, { lift: -4, lean: 0.45, squash: 0.8, armX: [-0.9, -0.9], armZ: 0.3 });
   } else if (act === 'lure') { // 口に手を当てて呼ぶ
@@ -201,6 +205,10 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
   const snap = QUICK.has(act) ? 34 : 19;
   ch.body.rotation.x = pull(j.lean, p.lean, snap, 0.5, dt);
   ch.body.rotation.z = pull(j.roll, p.roll, snap, 0.5, dt);
+  // 骨：おしりは足に合わせて振れ、胸はその逆へねじれる。関節の先（手首・足首）は、付け根の動きに引かれて遅れる
+  const twist = swing * min(1, s) * (act ? 0 : 1);
+  ch.hips.rotation.set(0, twist * 0.16, -twist * 0.1);
+  ch.chest.rotation.set(0, -twist * 0.16, twist * 0.06);
   const [bw, bh, bd] = ch.build;
   const tall = max(0.5, p.squash - dent);
   ch.body.scale.set(bw / Math.sqrt(tall), bh * tall, bd / Math.sqrt(tall));
@@ -211,13 +219,17 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
   ch.head.rotation.z = pull(j.headZ, p.headZ, 17, 0.36, dt);
   ch.arms.forEach((a, i) => {
     const side = i ? -1 : 1;
+    const held = a.rotation.x;
     a.rotation.x = ease(a.rotation.x, p.armX[i], 24, dt);
-    a.rotation.z = ease(a.rotation.z, side * ((p.armZ[i] ?? p.armZ) + (ch.wings ? 0.3 + abs(swing) * 0.5 * min(1, s) : 0)), 18, dt);
+    const drag = max(-0.7, min(0.7, (held - p.armX[i]) * 0.6)); // 振り出す向きと逆へ、手先が残る
+    ch.hands[i].rotation.x = ease(ch.hands[i].rotation.x, drag - 0.16, 14, dt);
+    a.rotation.z = ease(a.rotation.z, side * ((p.armZ[i] ?? p.armZ) + 0.12 + (ch.wings ? 0.3 + abs(swing) * 0.5 * min(1, s) : 0)), 18, dt);
     if (ch.wings) { // 飛ぶときは翼を大きく広げる
       ch.span = ease(ch.span ?? 1, act === 'dive' ? 2.1 : act === 'jump' || act === 'vaulted' ? 1.45 : 1, 16, dt);
       a.scale.set(ch.limb, ch.limb * ch.span, ch.limb * (1 + (ch.span - 1) * 0.7));
     }
     ch.legs[i].rotation.x = ease(ch.legs[i].rotation.x, p.legX[i], 24, dt);
+    ch.feet[i].rotation.x = ease(ch.feet[i].rotation.x, -p.legX[i] * 0.35, 16, dt); // 足の裏を、なるべく床へ向ける
   });
   // 耳・しっぽ・スカーフは遅れてついてくる
   ch.lag = ease(ch.lag, s + (act === 'slide' ? 1 : 0), 7, dt);
@@ -230,6 +242,7 @@ export function animate(ch, { x, y, z = 0, face, moving, dashing, act, punch = 0
     ch.tail.rotation.set(ch.lag * 0.16 + (p.tailX ?? 0), sin(t * 3 + ch.stride * 0.5) * (0.16 + 0.16 * min(1, s)), p.tailZ ?? 0);
     ch.puff = ease(ch.puff ?? 1, act === 'cloud' ? 1.5 : 1, 14, dt);
     ch.tail.scale.setScalar(ch.puff);
+    ch.chain.forEach((b, i) => { if (i) b.rotation.set(-ch.lag * 0.1 + sin(t * 1.7 - i * 0.7) * 0.04, sin(t * 3 + ch.stride * 0.5 - i * 0.8) * (0.08 + 0.1 * min(1, s)), 0); }); // 節ごとに遅れて、しなる
   }
   if (ch.urchin) { // ハリ玉：転がる間だけ、全身を針の玉が包む
     ch.bristle = ease(ch.bristle ?? 0, act === 'roll' ? 1 : 0, 22, dt);

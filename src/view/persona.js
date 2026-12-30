@@ -167,7 +167,55 @@ export const PERSONA = {
       blend(p, g, { lean: 0.62, headX: 0.2, armX: [-1.1, 0.3], armZ: [-0.25, 1.35], legX: [0.35, -0.2] });
     },
   },
+  // 人なつっこい甘えん坊：耳と体を弾ませて、つんのめりながら駆ける。立つとお尻ごとしっぽを振る。つかまると、腹を見せて降参する
+  wafuru: {
+    color: '#e8663f', rate: 1.12, flop: 1.2, loseMood: 'happy',
+    walk(p, { s, swing, step }) {
+      const h = abs(sin(step));
+      blend(p, s, { lean: 0.1 + h * 0.3, bob: h * 9, roll: swing * 0.08, headX: -0.34 + h * 0.2, headZ: swing * 0.12, armX: [-1 + h * 1.7, -1 + h * 1.7], armZ: 0.3, legX: [0.8 - h * 1.5, 0.8 - h * 1.5], squash: 1.06 - h * 0.12 });
+      p.tailZ = sin(step * 2) * 0.3 * s;
+    },
+    idle(p, { t }) {
+      const g = pulse(t, 5.4, 2.2); // 首をかしげて、じっと見る
+      p.roll = sin(t * 9) * 0.1 * (1 - g);
+      p.tailZ = sin(t * 18) * 0.5;
+      blend(p, g, { lean: 0.14, headZ: 0.42 * (sin(t * 0.6) > 0 ? 1 : -1), headX: -0.12, armX: [-0.7, -0.7], armZ: 0 });
+    },
+    held(p, { t }) { // 犬かき
+      Object.assign(p, { lift: 5, lean: 0.4, roll: 0, headX: -0.4, armX: [-1.2 + sin(t * 18) * 1, -1.2 - sin(t * 18) * 1], armZ: 0.2, legX: [-sin(t * 18) * 1, sin(t * 18) * 1], tailZ: sin(t * 22) * 0.5 });
+    },
+    lose(p, { t }) {
+      Object.assign(p, { tip: -1.4, lift: 11, shift: 28, lean: 0, roll: sin(t * 3) * 0.24, headX: 0.2, headZ: sin(t * 3 - 0.8) * 0.3, armX: [-1.5, -1.5], armZ: 0.3, legX: [-1.2 + sin(t * 12) * 0.15, -1.2], tailZ: sin(t * 14) * 0.5 });
+    },
+    win(p, { t }) { // 前足を伏せて、お尻を振る。「もう1回！」の誘い
+      const h = abs(sin(t * 7));
+      Object.assign(p, { lean: 0.62, headX: -0.62, headZ: 0, roll: sin(t * 14) * 0.18, bob: h * 8, armX: [-1.5, -1.5], armZ: 0.5, legX: [0.3, 0.3], tailZ: sin(t * 20) * 0.7, squash: 0.92 + h * 0.12 });
+    },
+  },
+  // 気まぐれなすまし屋：一直線に足を運び、音もなく歩く。立つと、のびをして顔を洗う。つかまると、液体のようにのびる
+  myaro: {
+    color: '#6fd0d8', rate: 0.86, flop: 0.25, loseMood: 'normal',
+    walk(p, { s, swing, step, fast }) {
+      blend(p, s, { lean: fast ? 0.5 : 0.18, bob: 0.6, roll: -swing * 0.06, headX: fast ? -0.42 : -0.2, headZ: 0, armX: [swing * 0.7 - 0.2, -swing * 0.7 - 0.2], armZ: -0.06, legX: [-swing * 0.9, swing * 0.9], squash: 1.02 + sin(step * 2) * 0.025 });
+      p.tailX = 0.3 * s;
+    },
+    idle(p, { t }) {
+      const [wash, long] = [pulse(t, 6.4, 2.6), pulse(t + 3, 6.4, 1.3)];
+      blend(p, wash, { headZ: 0.26, headX: 0.16 + sin(t * 8) * 0.08, armX: [-2.35 + sin(t * 8) * 0.24, 0.1], armZ: [-0.1, 0.1] });
+      blend(p, long, { lean: 0.5, headX: -0.5, armX: [-1.9, -1.9], armZ: 0.1, squash: 1.12 });
+      p.tailZ = sin(t * 1.6) * 0.2;
+    },
+    held(p, { t }) {
+      Object.assign(p, { lift: 7, lean: -0.06, roll: sin(t * 3) * 0.1, headX: -0.08, headZ: sin(t * 3 - 1) * 0.16, armX: [-0.3, -0.3], armZ: 1.9, legX: [0.12, -0.06], squash: 1.28 });
+    },
+    lose(p, { t }) { // 丸くなって、ふて寝
+      Object.assign(p, { lift: -6, roll: 0.5, lean: 0.5, spin: -0.9, headX: 0.5, headZ: -0.36, armX: [-1.4, -1.1], armZ: -0.1, legX: [-1.3, -1.3], squash: 0.86 + sin(t * 1.8) * 0.04, tailZ: sin(t * 1.8) * 0.16 });
+    },
+    win(p, { t }) { // 招き猫
+      Object.assign(p, { lift: -5, lean: -0.06, headX: -0.06, headZ: 0.14, roll: 0, armX: [-2.6 + abs(sin(t * 5)) * 0.8, -0.3], armZ: [0.25, 0.1], legX: [-1.35, -1.35] });
+    },
+  },
 };
 
 // 固有犯則の見せ場。短い動きなので、出した後もしばらくこの姿勢を保つ（操作はもう利く）
-export const FLAIR = { burrow: ['emerge', 0.5], decoy: ['decoy', 0.55], cloud: ['cloud', 0.6] };
+export const FLAIR = { burrow: ['emerge', 0.5], decoy: ['decoy', 0.55], cloud: ['cloud', 0.6], bark: ['bark', 0.6], feint: ['feint', 0.3] };

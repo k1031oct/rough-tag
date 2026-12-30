@@ -85,10 +85,10 @@ export function createCamera(bounds) {
     const fov = 30;
     lens(fov);
     const narrow = Math.min(1, Math.max(0, 1.7 - camera.aspect) / 0.3); // 横が狭いほど導線の幅が目立つ
-    const tall = Math.max(166, (312 + narrow * 40) / camera.aspect); // 全員が入るまで引く
+    const tall = Math.max(176, (334 + narrow * 62) / camera.aspect); // 全員が入るまで引く
     const distance = (tall / (2 * Math.tan((fov * Math.PI) / 360))) * (1 - push * 0.1);
     const right = 0.18 + narrow * 0.03;
-    const cx = x - tall * camera.aspect * right * (1 - push * 0.1) - push * 7;
+    const cx = x - tall * camera.aspect * right * (1 - push * 0.1) - push * 2;
     const jolt = shake * shake * 5;
     camera.position.set(cx + drift * 20 + Math.sin(shake * 40) * jolt, 80 - push * 16 + Math.cos(shake * 33) * jolt, z + distance);
     camera.lookAt(cx, 64 - push * 3, z);

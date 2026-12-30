@@ -36,6 +36,10 @@ export const FOULS = {
   decoy: { side: 'any', stamina: 15, infamy: 20, time: 3, cooldown: 8, range: 270 },
   roll: { side: 'any', stamina: 25, infamy: 35, stun: 1.5, dizzy: 0.5, cooldown: 4, range: 42, time: 0.6, speed: 270 },
   cloud: { side: 'any', stamina: 25, infamy: 30, time: 3, wobble: 2, cooldown: 8, range: 52 },
+  // 大ぼえ：まわりの相手全員を一瞬すくませる。壁ごしでも届くが、見られなくても声でばれる（unseenInfamy）
+  bark: { side: 'any', stamina: 25, infamy: 30, unseenInfamy: 10, stun: 0.9, missStiff: 0.4, cooldown: 7, range: 105 /* 仮 */ },
+  // ねこだまし：目の前の1体だけを、一瞬すくませて目をくらませる。逃げる側なら、そのまま後ろへ跳びのく
+  feint: { side: 'any', stamina: 20, infamy: 20, stun: 0.5, blind: 1.5, missStiff: 0.4, cooldown: 5, range: 70, halfAngle: 1.05, hop: 0.25, speed: 300 /* 仮 */ },
   // あがき：つかまれた側が、鬼を振りほどく（grab.js）。悪名は付くが、星とポイントには数えない（unscored）
   wriggle: { side: 'runner', stamina: 20, infamy: 15 /* 仮 */, unscored: true },
   // あおり：0.7秒その場を動けない。鬼（鬼なら逃走者）の近くでやり切り、見られなければポイント。星には数えない

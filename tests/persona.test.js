@@ -23,7 +23,7 @@ function record(id, scene) {
   return out;
 }
 
-test('動きの癖：6体すべてに5つの場面があり、値は必ず有限の数', () => {
+test('動きの癖：全員に5つの場面があり、値は必ず有限の数', () => {
   assert.deepEqual(Object.keys(PERSONA).sort(), [...CHARACTER_IDS].sort());
   for (const id of CHARACTER_IDS) {
     for (const scene of SCENES) {
@@ -44,7 +44,7 @@ test('動きの癖：同じ場面でも、どの2体も姿勢がはっきり違�
       }
     }
   }
-  assert.equal(new Set(CHARACTER_IDS.map((id) => PERSONA[id].color)).size, 6);
+  assert.equal(new Set(CHARACTER_IDS.map((id) => PERSONA[id].color)).size, CHARACTER_IDS.length);
   for (const kind of Object.keys(FLAIR)) assert.ok(Object.values(CHARACTERS).some((c) => c.signature === kind));
 });
 
@@ -57,7 +57,7 @@ test('文言：日英とも、全キャラの性格・せりふと全ステー�
     for (const k of ['names', 'roles', 'traits', 'lines', 'caughtLines', 'winLines']) {
       const list = CHARACTER_IDS.map((id) => T[k][id]);
       assert.ok(list.every(Boolean), `${lang}/${k}`);
-      assert.equal(new Set(list).size, 6, `${lang}/${k}`);
+      assert.equal(new Set(list).size, CHARACTER_IDS.length, `${lang}/${k}`);
     }
     for (const id of CHARACTER_IDS) assert.ok(foulName(CHARACTERS[id].signature));
     for (const id of STAGE_IDS) assert.ok(T.stages[id]?.[0] && T.stages[id][1], `${lang}/${id}`);
