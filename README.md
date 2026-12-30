@@ -58,16 +58,18 @@ WebGL 2 が必要です。画質は端末の速度に合わせて自動で下が
 npm install     # three（描画）と esbuild（ビルド）
 npm run build   # dist/index.html を作る
 npm run build:trial   # 体験版（itch.io のブラウザ版）。dist/trial/index.html を作る
+npm run build:crazygames   # CrazyGames へ出す版。dist/crazygames/index.html を作る
 npm test        # ロジックと、視界の表示がロジックと一致するかのテスト
 npm run sim     # 方針・キャラ・犯則ごとの成績を計測（npm run sim 60 run のように回数とモードを、ONLY=視界 で条件、STAGE=park でステージを指定可）
 ```
 
-配布物は2つです。src を変えたら、両方をビルドし直します（ずれているとテストが失敗します）。
+配布物は3つです。src を変えたら、すべてをビルドし直します（ずれているとテストが失敗します）。
 
 - `dist/index.html`：通常版（exe 用）
 - `dist/trial/index.html`：体験版。「にげろ」・3体・校庭・1ラウンドだけで、保存するのは音量・言語・カメラの感度だけです（ポイントや記録は残りません）。itch.io には、この `index.html` を上げます
+- `dist/crazygames/index.html`：CrazyGames へ出す版。中身は体験版と同じで、独自の全画面（ボタンと F11・Alt+Enter）だけを外してあります。SDK は入っていません
 
-体験版の制限、星の基準、文言は `src/edition.trial.js`、見た目の追加は `src/trial.css` にあります。
+体験版の制限、星の基準、文言は `src/edition.trial.js`、見た目の追加は `src/trial.css` にあります。CrazyGames 版の差し替えは `src/view/platform.crazygames.js` と `src/crazygames.css` です。提出用の画像と動画は `docs/crazygames/` にあります。
 
 - `src/logic/` ゲームロジック。DOM・描画・音に依存しない。数値は `config.js` に集約
 - `src/meta/` ポイントの計算、ショップの品ぞろえと購入、シーズン報酬。画面にも試合のロジックにも依存しない

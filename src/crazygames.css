@@ -1,3 +1,4 @@
 
 /* CrazyGames へ出す版だけに足す見た目（trial.css の後ろに付く）：せっていの全画面のボタンと見出しを出さない */
 #full, #settings [data-t=screen] { display: none !important; }
+#settings .pair { display: block; } /* 空いた列を詰めて、言語のボタンをほかの項目と同じ並びにする */
