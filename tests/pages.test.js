@@ -7,6 +7,7 @@ import { EMOTES, SHELVES, SKILLS, buy, cleanEquip, equip, offer } from '../src/m
 import { FULL, SEASON, TRACK, ahead, daysLeft, endOf, seasonAt, xpFor } from '../src/meta/season.js';
 import { createCamera } from '../src/view/camera.js';
 import { SCHOOLYARD } from '../src/logic/stages.js';
+import { WORDS } from '../src/edition.trial.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const fresh = (points = 0, ids = [], skills = []) => {
@@ -81,13 +82,15 @@ test('3ページの骨組みがそろい、画面が使う文言は日英の両�
     const page = html.split(`<section id="${id}"`)[1].split('</section>')[0];
     for (const part of ['<header>', 'class="list"', 'class="look"', 'class="detail"', 'deal']) assert.ok(page.includes(part), `${id}: ${part}`);
   }
+  const extra = ['trial', 'fullOnly', 'notSaved', 'trialEnd']; // 体験版だけに足す文言
+  assert.ok(extra.every((k) => k in WORDS.ja && k in WORDS.en));
   const used = new Set([...read('../src/main.js').matchAll(/\bT\.(\w+)/g), ...html.matchAll(/data-t="(\w+)"/g)].map((m) => m[1]));
   const old = globalThis.location;
   try {
     for (const lang of ['ja', 'en']) {
       globalThis.location = { search: `?lang=${lang}` };
       const { T } = await import(`../src/view/strings.js?pages-${lang}`);
-      for (const k of used) assert.ok(k in T, `${lang}: ${k}`);
+      for (const k of used) if (!extra.includes(k)) assert.ok(k in T, `${lang}: ${k}`);
       for (const k of ['perks', 'gains']) assert.ok(T.skillKinds[k] && SKILLS.some((s) => s[k]));
     }
   } finally {

@@ -316,7 +316,7 @@ export function createHud(canvas) {
       text(String(sec), 0, 2, 42, '#fff', 'center', null);
       c.restore();
       const count = world.mode === 'oni' ? `　${T.caughtOf(world.actors.filter((a) => a.role === 'out').length, world.actors.length - 1)}` : '';
-      text(T.round(world.round ?? 1, SPEC.rounds) + count, W / 2, 70, 15, '#fff');
+      text(T.round(world.round ?? 1, world.rounds ?? SPEC.rounds) + count, W / 2, 70, 15, '#fff');
       const solo = (keys) => (document.body.dataset.play === 'keys' ? keys.slice(-1) : keys); // マウスを使っていなければ、クリックの絵ではなくキーの名前
       if (me.role === 'out') {
         if (!touch) chip(W / 2, solo(keysOf('lob')), world, me, 'lob');

@@ -1,0 +1,19 @@
+
+/* 体験版だけに足す見た目（tools/build.mjs --trial で、style.css の後ろに付く） */
+#title #trialMark { position: absolute; z-index: 2; left: max(3vw, 14px); top: 2vh; margin: 0; padding: .1em .7em .15em; rotate: -4deg; font-size: clamp(16px, 4.6vh, 34px); font-weight: 900; background: var(--grain) #ffdf47; color: var(--ink); box-shadow: var(--lift); }
+/* 選べない物：色を落として、右上に「製品版」の札 */
+.fullOnly { position: absolute; z-index: 2; right: 4px; top: 4px; padding: 0 .5em; font-size: 11px !important; line-height: 1.6; font-style: normal; font-weight: 800; white-space: nowrap; background: var(--ink); color: #fff !important; }
+:is(#title nav .go, .modes .card, .card.stage, #chars .who):disabled { position: relative; cursor: default; }
+#title nav .go:disabled { animation-play-state: paused; }
+#title nav .go:disabled .fullOnly { top: auto; bottom: 2px; right: 2px; font-size: 10px !important; }
+#title nav .go:disabled > :is(i, b), .modes .card:disabled > :not(.fullOnly), .card.stage:disabled > :not(.fullOnly), #chars .who:disabled { opacity: .55; }
+#title nav .go:disabled > i, .card.stage:disabled canvas, #chars .who:disabled .face { filter: grayscale(.8); }
+#mode [data-mode=oni]:disabled { grid-area: 1 / 3; align-self: center; justify-self: stretch; flex: 1 1 0; flex-flow: column; align-items: flex-start; justify-content: center; height: min(60%, 30vh); padding: 10px 26px; color: var(--ink); }
+#mode [data-mode=oni]:disabled b { font-size: clamp(24px, 6vh, 44px); font-weight: 900; }
+#mode .card:disabled:not([data-mode]) { padding-right: 76px; }
+/* 低い画面では、小さな札が名前を隠さないよう、鍵の印だけにする */
+@media (max-height: 480px) {
+  :is(#title nav .go, #chars .who):disabled .fullOnly { font-size: 0 !important; padding: 0 2px; line-height: 1; }
+  #final .say { translate: -118px 0; } /* ポイントの札が1行長いので、吹き出しをよける */
+  :is(#title nav .go, #chars .who):disabled .fullOnly::before { content: '🔒'; font-size: 11px; line-height: 1.5; }
+}

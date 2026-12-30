@@ -1,3 +1,4 @@
+import { TRIAL, WORDS } from '../edition.js';
 import { save } from './save.js';
 
 const STRINGS = {
@@ -266,6 +267,6 @@ const STRINGS = {
 // ?lang=en / ?lang=ja → 設定画面で選んだ言語 → ブラウザの言語、の順に見る
 const wanted = String(new URLSearchParams(location.search).get('lang') ?? save.lang ?? navigator.language);
 export const LANG = wanted.startsWith('ja') ? 'ja' : 'en';
-export const T = STRINGS[LANG];
+export const T = TRIAL ? { ...STRINGS[LANG], ...WORDS[LANG] } : STRINGS[LANG];
 export const foulName = (kind) => T.fouls_[kind][0];
 export const foulNote = (kind) => T.fouls_[kind][1];

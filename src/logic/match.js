@@ -5,13 +5,13 @@ import { STAGES } from './stages.js';
 import { createWorld } from './world.js';
 
 // firstOniId: 前のプレイの最後に予告した鬼（続けて遊ぶとき）
-// stageId: 3ラウンドとも同じステージで遊ぶ
-export function createMatch({ mode, playerId, stageId = 'schoolyard', firstOniId = null, rng = Math.random }) {
+// stageId: どのラウンドも同じステージで遊ぶ / rounds: 1プレイのラウンド数（変えるのは体験版だけ）
+export function createMatch({ mode, playerId, stageId = 'schoolyard', firstOniId = null, rounds = SPEC.rounds, rng = Math.random }) {
   // 顔ぶれは1プレイ（3ラウンド）の間は変えない。うらみが次のラウンドへ続くため
   const others = CHARACTER_IDS.filter((id) => id !== playerId);
   for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
   const cast = castOf([playerId, mode === 'run' ? firstOniId : null], others);
-  const match = { mode, playerId, stageId, rng, cast, results: [], grudges: {}, nextOniId: null };
+  const match = { mode, playerId, stageId, rounds, rng, cast, results: [], grudges: {}, nextOniId: null };
   if (mode === 'run' && firstOniId && firstOniId !== playerId) match.nextOniId = firstOniId;
   else drawOni(match);
   return match;
@@ -27,7 +27,7 @@ function drawOni(match) {
   match.nextOniId = pool[Math.floor(match.rng() * pool.length)];
 }
 
-export const isMatchOver = (match) => match.results.length >= SPEC.rounds;
+export const isMatchOver = (match) => match.results.length >= match.rounds;
 
 export function startRound(match, common, perks) {
   const world = createWorld({
@@ -35,6 +35,7 @@ export function startRound(match, common, perks) {
     oniId: match.nextOniId, cast: match.cast, common, perks, grudges: match.grudges, stage: STAGES[match.stageId],
   });
   world.round = match.results.length + 1;
+  world.rounds = match.rounds;
   return world;
 }
 
