@@ -92,6 +92,16 @@ local function path(at)
 end
 local function boot(file, services)
 	local e = Engine.new(services, {
+		task = {
+			spawn = function(fn, ...)
+				local t = coroutine.create(fn)
+				assert(coroutine.resume(t, ...))
+			end,
+			wait = function()
+				coroutine.yield() -- 自動保存の待ちは、ここで止めておく
+			end,
+			delay = function() end,
+		},
 		os = setmetatable(clock, { __index = os }),
 		Random = {
 			new = function()
@@ -99,6 +109,9 @@ local function boot(file, services)
 				return {
 					NextNumber = function()
 						return r()
+					end,
+					NextInteger = function()
+						return 1
 					end,
 				}
 			end,
@@ -137,6 +150,21 @@ local function boot(file, services)
 end
 
 local heartbeat = signal()
+-- 保存の代わり。JSON のように、値を写して覚える
+local shelf = {}
+local DataStoreService = {
+	GetDataStore = function()
+		return {
+			UpdateAsync = function(_, name, change)
+				local new = change(shelf[name] and send(shelf[name]))
+				if new ~= nil then
+					shelf[name] = send(new)
+				end
+				return new
+			end,
+		}
+	end,
+}
 local serverPlayers = service({ PlayerRemoving = signal() })
 local function count(name, v)
 	counts[name] = counts[name] or { n = 0, most = 0 }
@@ -161,7 +189,13 @@ end
 local remotes = service({ Tell = outlet("Tell"), Ask = outlet("Ask"), Snap = outlet("Snap"), Keys = outlet("Keys") })
 boot("server/Main.server", {
 	Players = serverPlayers,
-	RunService = { Heartbeat = heartbeat },
+	DataStoreService = DataStoreService,
+	RunService = {
+		Heartbeat = heartbeat,
+		IsStudio = function()
+			return false
+		end,
+	},
 	ReplicatedStorage = service({ Shared = path("shared"), Remotes = remotes }),
 })
 
@@ -351,6 +385,9 @@ elseif part == "match" then
 	ok("操作、一時停止、再開")
 	others.player.Parent = nil
 	serverPlayers.PlayerRemoving.fire(others.player)
+	assert(shelf.u2 and shelf.u2.job == nil and shelf.u2.save.volume == 3, "抜けた人の記録が保存されていない")
+	assert(shelf.u1.job, "遊んでいる人の印がない")
+	ok("抜けると記録が保存される")
 	table.remove(clients, 2)
 	local was, shown = "play", { "play" }
 	every = 4

@@ -47,6 +47,7 @@ function Menus.create(gui, renderer, api)
 	local info = nil -- いまのラウンドの様子
 	local news = nil -- 前のラウンドの結果
 	local volume = 3
+	local kept = false -- 記録が、抜けたあとも残るか
 	local how = "keys"
 	local looks = {}
 	local screen = nil
@@ -1069,7 +1070,10 @@ function Menus.create(gui, renderer, api)
 				)
 			end
 			s.text(T.seasonNote, { size = 14, wrap = true, plain = true, alpha = 0.85 })
-			s.text(T.serverNote, { size = 13, wrap = true, plain = true, color = RED })
+			s.text(
+				if kept then T.keptNote else T.serverNote,
+				{ size = 13, wrap = true, plain = true, color = if kept then Kit.GREEN else RED }
+			)
 		end)
 		local f = strip(stripH, tone.paper)
 		local w = (at.W - 40) / #TRACK
@@ -1813,10 +1817,14 @@ function Menus.create(gui, renderer, api)
 		local first = save == nil
 		save = next
 		if first then
+			volume = next.volume
 			menus.show(menus.state)
 		elseif menus.state ~= "play" and menus.state ~= "pause" then
 			render()
 		end
+	end
+	function menus.setKept(on: boolean)
+		kept = on
 	end
 	function menus.setRound(next)
 		info = next

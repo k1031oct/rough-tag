@@ -58,6 +58,8 @@ function Engine.new(services, extra)
 	local globals = {
 		workspace = place:GetService("Workspace"),
 		game = {
+			JobId = "test",
+			BindToClose = function() end,
 			GetService = function(_, name)
 				return (services and services[name]) or place:GetService(name)
 			end,
