@@ -72,6 +72,37 @@ function List.flatMap(t, f)
 	return out
 end
 
+-- 次の3つは、番号 i を 0 から数えて渡す
+function List.forEach(t, f)
+	for i, v in t do
+		f(v, i - 1)
+	end
+end
+function List.map0(t, f)
+	local out = table.create(#t)
+	for i, v in t do
+		out[i] = f(v, i - 1)
+	end
+	return out
+end
+function List.flatMap0(t, f)
+	return List.flatMap(t, function(v, i)
+		return f(v, i - 1)
+	end)
+end
+
+function List.from(shape, f)
+	local out = table.create(shape.length)
+	for i = 1, shape.length do
+		out[i] = f(nil, i - 1)
+	end
+	return out
+end
+
+function List.isArray(t)
+	return type(t) == "table" and (t[1] ~= nil or next(t) == nil)
+end
+
 function List.includes(t, value)
 	return table.find(t, value) ~= nil
 end
