@@ -107,6 +107,7 @@ function Menus.create(gui, renderer, api)
 	end
 	local function begin()
 		local old, was = screen, slots
+		Kit.stop()
 		page:clear()
 		slots, floating, logo = {}, {}, nil
 		screen = Kit.box(nil, 0, 0, { w = at.W, h = at.H, name = menus.state })
@@ -438,6 +439,7 @@ function Menus.create(gui, renderer, api)
 	local function render(focus: string?)
 		local state = menus.state
 		if state == "play" or not save then
+			Kit.stop()
 			if screen then
 				screen:Destroy()
 				screen = nil
@@ -1781,7 +1783,7 @@ function Menus.create(gui, renderer, api)
 			focus = `step/{seen}`
 		end
 		menus.from = if name == "char" then menus.state else menus.from
-		menus.show(name, focus or name)
+		menus.show(name, focus or (if name ~= "char" then name else nil))
 	end
 	local function toTitle(focus: string)
 		return function()

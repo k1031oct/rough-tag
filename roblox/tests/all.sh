@@ -12,6 +12,9 @@ tests/session net
 tests/session menu
 tests/session crowd
 tests/music
+tests/smoke menu
+tests/smoke match
+tests/smoke pad
 LIST
 wait
 bad=0

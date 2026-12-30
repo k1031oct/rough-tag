@@ -30,10 +30,11 @@ function Mirror.new()
 	return setmetatable({ snaps = {}, sent = {}, seq = 0, offset = nil, off = { x = 0, y = 0, z = 0 } }, Mirror)
 end
 
--- ラウンドの始まり。info: { id, stage（Stages の1つ）, me = 自分のキャラ or nil, perks, loadout }
+-- ラウンドの始まり。info: { id, stage（Stages の1つ）, me = 自分のキャラ or nil, perks, loadout, auto = AI が代わっているか }
 function Mirror:start(info)
 	self.info = info
 	self.snaps, self.sent, self.offset = {}, {}, nil
+	self.off = { x = 0, y = 0, z = 0 }
 	self.me = nil
 	self.pending = {} -- まだ見せていない知らせ { tick, list }
 	self.base = info.stage.obstacles
@@ -46,6 +47,14 @@ function Mirror:reseat(me, perks, loadout)
 	if self.info then
 		self.info.me, self.info.perks, self.info.loadout = me, perks, loadout
 		self.me, self.sent = nil, {}
+	end
+end
+
+-- AI が代わりに動かし始めた・本人に戻った。代わっている間は先読みせず、ほかのキャラと同じに見せる
+function Mirror:drive(auto: boolean)
+	if self.info and self.info.auto ~= auto then
+		self.info.auto = auto
+		self.off = { x = 0, y = 0, z = 0 }
 	end
 end
 
@@ -186,7 +195,7 @@ function Mirror:step(input)
 	while #self.sent > KEEP do
 		table.remove(self.sent, 1)
 	end
-	if snap.phase == "over" then
+	if snap.phase == "over" or self.info.auto then
 		return {}
 	end
 	local clock = snap.clock + #self.sent * STEP
@@ -289,8 +298,9 @@ function Mirror:view(now: number, dt: number)
 	local mine = self.info.me and find(w.actors, self.info.me)
 	if mine then
 		local a = self.me
-		if a and not LED[a.lock and a.lock.kind] then
+		if a and not self.info.auto and not LED[a.lock and a.lock.kind] then
 			a = table.clone(a)
+			a.role = mine.role -- 鬼の交代は、ほかのキャラと同じ時刻に見せる
 			a.x += o.x
 			a.y += o.y
 			a.z += o.z
@@ -310,7 +320,7 @@ function Mirror:view(now: number, dt: number)
 	local due = {}
 	while self.pending[1] and self.pending[1].tick <= tick do
 		for _, e in table.remove(self.pending, 1).list do
-			local own = e.id == self.info.me and self.me ~= nil
+			local own = e.id == self.info.me and self.me ~= nil and not self.info.auto
 			if not (own and (EARLY[e.type] or e.type == "foul" and MOVES[e.kind])) then
 				table.insert(due, e)
 			end

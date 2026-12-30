@@ -323,12 +323,15 @@ function Kit.animate(time: number, fn: (number) -> (), done: (() -> ())?, delay:
 	table.insert(moves, { age = -(delay or 0), time = time, fn = fn, done = done })
 	fn(0)
 end
+-- 画面を作り直すとき、前の画面の動きを打ち切る
+function Kit.stop()
+	table.clear(moves)
+end
 function Kit.step(dt: number)
-	for i = #moves, 1, -1 do
-		local m = moves[i]
+	for _, m in table.clone(moves) do
 		m.age += dt
 		if m.age >= m.time then
-			table.remove(moves, i)
+			table.remove(moves, table.find(moves, m))
 			m.fn(1)
 			if m.done then
 				m.done()

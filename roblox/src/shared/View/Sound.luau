@@ -2,6 +2,7 @@
 -- 元のゲームは波形をその場で合成していた。Roblox では、
 --   1. SoundFiles に番号があれば、元の音を書き出したファイルを鳴らす
 --   2. なければ、Roblox に入っている短い音の高さを変えて、同じ音程と長さで鳴らす
+local ContentProvider = game:GetService("ContentProvider")
 local SoundService = game:GetService("SoundService")
 local Files = require("./SoundFiles")
 local Music = require("./Music")
@@ -16,6 +17,26 @@ local SAMPLE = {
 	tick = { id = "rbxasset://sounds/clickfast.wav", hz = 1700, gain = 5 },
 }
 local MAX = 40 -- 同時に鳴らす数
+-- Roblox の版によって拡張子が違うことがあるので、読めなかったら、もう一方に替える
+task.spawn(function()
+	local asked = {}
+	for _, o in SAMPLE do
+		if asked[o.id] == nil then
+			asked[o.id] = o.id
+			local probe = Instance.new("Sound")
+			probe.SoundId = o.id
+			ContentProvider:PreloadAsync({ probe }, function(id: string, status: Enum.AssetFetchStatus)
+				if status == Enum.AssetFetchStatus.Failure and asked[id] then
+					asked[id] = string.gsub(id, "%.wav$", ".mp3")
+				end
+			end)
+			probe:Destroy()
+		end
+	end
+	for _, o in SAMPLE do
+		o.id = asked[o.id]
+	end
+end)
 
 local Sound = {}
 local folder = Instance.new("Folder")
@@ -71,7 +92,7 @@ local function sprite(name: string, k: number?): boolean
 	s.SoundId = Files.sfx
 	s.PlaybackRegionsEnabled = true
 	s.PlaybackRegion = NumberRange.new(span[1], span[2])
-	s.Volume = LEVELS[volume + 1] * (k or 1)
+	s.Volume = LEVELS[volume + 1] / Files.GAIN * (k or 1)
 	s.PlayOnRemove = false
 	s.Parent = folder
 	s:Play()
@@ -177,6 +198,7 @@ local wanted: string | false = false
 local quiet = 0 -- 前の曲が消えてから、次の曲を始めるまで
 local kept = { name = nil, bar = 0 }
 local file: Sound? = nil
+local stopped = { name = "", at = 0 } -- ファイルの曲を止めた所
 
 function Sound.scene(state: string)
 	wanted = Music.songFor(state)
@@ -185,6 +207,7 @@ end
 local function playFile(name: string | false): boolean
 	local id = name and (Files :: any)[name] or ""
 	if file and file.Name ~= name then
+		stopped = { name = file.Name, at = file.TimePosition }
 		file:Destroy()
 		file = nil
 	end
@@ -196,11 +219,12 @@ local function playFile(name: string | false): boolean
 		s.Name = name :: string
 		s.SoundId = id
 		s.Looped = true
+		s.TimePosition = if stopped.name == name then stopped.at else 0
 		s.Parent = folder
 		s:Play()
 		file = s
 	end
-	(file :: Sound).Volume = LEVELS[volume + 1]
+	(file :: Sound).Volume = LEVELS[volume + 1] / Files.GAIN
 	return true
 end
 

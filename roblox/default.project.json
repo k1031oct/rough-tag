@@ -3,31 +3,50 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": { "$path": "src/shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "Tell": { "$className": "RemoteEvent" },
+        "Ask": { "$className": "RemoteEvent" },
+        "Snap": { "$className": "UnreliableRemoteEvent" },
+        "Keys": { "$className": "UnreliableRemoteEvent" }
+      }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
     },
+    "StarterGui": {
+      "$properties": { "ScreenOrientation": "LandscapeSensor" }
+    },
     "StarterPlayer": {
       "$properties": {
-        "CameraMode": "Classic",
-        "CameraMinZoomDistance": 8,
-        "CameraMaxZoomDistance": 28,
         "EnableMouseLockOption": false,
-        "CharacterUseJumpPower": false
+        "DevComputerMovementMode": "Scriptable",
+        "DevTouchMovementMode": "Scriptable"
       },
       "StarterPlayerScripts": {
-        "Client": { "$path": "src/client" }
+        "Client": { "$path": "src/client" },
+        "PlayerModule": { "$path": "src/player/PlayerModule.luau" }
       }
     },
     "Players": {
       "$properties": { "CharacterAutoLoads": false }
     },
     "Lighting": {
-      "$properties": { "ClockTime": 15, "Brightness": 2 }
+      "$properties": {
+        "Technology": "ShadowMap",
+        "ClockTime": 13.6,
+        "GeographicLatitude": 15,
+        "Brightness": 2.4,
+        "Ambient": [0.52, 0.5, 0.55],
+        "OutdoorAmbient": [0.62, 0.6, 0.64],
+        "ShadowSoftness": 0.35,
+        "EnvironmentDiffuseScale": 0,
+        "EnvironmentSpecularScale": 0
+      }
     },
     "Workspace": {
-      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -100 }
+      "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -50000 }
     }
   }
 }

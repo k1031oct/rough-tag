@@ -1,344 +1,415 @@
--- できあがった place ファイルを読み、サーバーと端末のスクリプトを Lune の Roblox 互換の部品の上で動かす試験。
---   rojo build -o build/RoughTag.rbxlx && lune run tests/smoke
--- 名前や型の間違い、席の入れ替わりの抜けを見つけるためのもの。物理・通信・操作・見た目は代用品なので、
--- Studio での確認の代わりにはならない。
+-- サーバーと端末の入口（Main）を、代用の通信でつなぎ、キーを押して全部の画面を通す試験。
+--   lune run tests/smoke [menu|match|pad]   部分ごとに分けて、同時に走らせられる
+-- 物理・見た目・本物の通信は代用品なので、Studio での確認の代わりにはならない。
+local Engine = require("./lib/engine")
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
-local process = require("@lune/process")
 local roblox = require("@lune/roblox")
-local serde = require("@lune/serde")
+local part = require("@lune/process").args[1] or "menu"
+local Enum, Instance, Vector2, Vector3 = roblox.Enum, roblox.Instance, roblox.Vector2, roblox.Vector3
+local signal = Engine.signal
 
-local Vector3, CFrame = roblox.Vector3, roblox.CFrame
-local place = roblox.deserializePlace(fs.readFile("build/RoughTag.rbxlx"))
-local workspace = place:GetService("Workspace")
-local storage = place:GetService("ReplicatedStorage")
-
-local function signal()
-	local list = {}
-	return {
-		Connect = function(_, fn)
-			table.insert(list, fn)
-		end,
-		fire = function(...)
-			for _, fn in list do
-				fn(...)
-			end
-		end,
-	}
+local function ok(text)
+	print("ok   " .. text)
 end
 
--- Lune にない機能の代用
-local moves, owners, speeds, wires = {}, {}, {}, {}
-local human -- 今操作している人
-local function wire(name)
-	wires[name] = wires[name] or { server = signal(), client = signal() }
-	return wires[name]
-end
-local function slotOf(inst)
-	return inst:GetAttribute("Slot") or inst.Parent:GetAttribute("Slot")
-end
-roblox.implementMethod("Humanoid", "Move", function(self, dir)
-	moves[slotOf(self)] = dir
-end)
-roblox.implementMethod("Humanoid", "SetStateEnabled", function() end)
-roblox.implementMethod("BasePart", "SetNetworkOwner", function(self, player)
-	assert(self:IsDescendantOf(workspace), "workspace に入れる前に持ち主を決めている")
-	owners[slotOf(self)] = player or "server"
-	self.AssemblyLinearVelocity = Vector3.zero -- Lune は、書く前の速度を読めない
-end)
-roblox.implementMethod("PVInstance", "PivotTo", function(self, cframe)
-	local back = self.PrimaryPart.CFrame:Inverse()
-	for _, p in self:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.CFrame = cframe * (back * p.CFrame)
-		end
+-- ---- 本物と同じ決まりで値を写す通信。関数、混ざった表、数でない数は送れない
+local function send(v, depth)
+	depth = depth or 0
+	assert(depth < 12, "表が深すぎる（輪になっている）")
+	local kind = typeof(v)
+	if kind == "number" then
+		assert(v == v, "NaN を送った")
+		return v
+	elseif kind ~= "table" then
+		assert(kind ~= "function" and kind ~= "thread", kind .. " は送れない")
+		return v
 	end
-end)
-roblox.implementMethod("Instance", "WaitForChild", function(self, name)
-	return assert(self:FindFirstChild(name), name .. " がない")
-end)
-roblox.implementMethod("RemoteEvent", "FireAllClients", function(self, ...)
-	wire(self.Name).client.fire(...)
-end)
-roblox.implementMethod("RemoteEvent", "FireServer", function(self, ...)
-	wire(self.Name).server.fire(human, ...)
-end)
-roblox.implementProperty("RemoteEvent", "OnServerEvent", function(self)
-	return wire(self.Name).server
-end, function() end)
-roblox.implementProperty("RemoteEvent", "OnClientEvent", function(self)
-	return wire(self.Name).client
-end, function() end)
-
-local heartbeat, render, added, removing = signal(), signal(), signal(), signal()
-local people, actions = {}, {}
-local pressedAny = signal()
-local clock = 0
-local gui = roblox.Instance.new("Folder")
-
-local services = {
-	RunService = { Heartbeat = heartbeat, RenderStepped = render },
-	PhysicsService = { RegisterCollisionGroup = function() end, CollisionGroupSetCollidable = function() end },
-	Players = {
-		PlayerAdded = added,
-		PlayerRemoving = removing,
-		GetPlayers = function()
-			return {}
-		end,
-		GetPlayerByUserId = function(_, id)
-			return people[id]
-		end,
-	},
-	ContextActionService = {
-		BindAction = function(_, name, fn)
-			actions[name] = fn
-		end,
-		SetTitle = function() end,
-		SetPosition = function() end,
-	},
-	UserInputService = {
-		InputBegan = pressedAny,
-		InputChanged = signal(),
-		GetKeysPressed = function()
-			return {}
-		end,
-	},
-	StarterGui = { SetCore = function() end },
-}
-
-local globals = {
-	workspace = workspace,
-	game = {
-		GetService = function(_, name)
-			return services[name] or place:GetService(name)
-		end,
-	},
-	os = {
-		clock = function()
-			return clock
-		end,
-	},
-	task = {
-		spawn = function(fn)
-			fn()
-		end,
-		wait = function() end,
-	},
-	Random = {
-		new = function()
-			local s = 4242
-			return {
-				NextNumber = function()
-					s = (s * 16807) % 2147483647
-					return s / 2147483647
-				end,
-			}
-		end,
-	},
-}
-for _, name in { "Instance", "Vector3", "Vector2", "CFrame", "Color3", "UDim", "UDim2", "Enum" } do
-	globals[name] = roblox[name]
-end
-
-local loaded = {}
-local function run(script)
-	local env = table.clone(globals) :: any
-	env.script = script
-	env.require = function(target)
-		local module = if type(target) == "string" then script.Parent:FindFirstChild(target:sub(3)) else target
-		local key = module:GetFullName()
-		loaded[key] = loaded[key] or run(module)
-		return loaded[key]
+	if v.UserId then
+		return v -- Player
 	end
-	return luau.load(script.Source, { debugName = script:GetFullName(), environment = env })()
-end
-
-local function newPlayer(id)
-	return {
-		UserId = id,
-		DisplayName = "人" .. id,
-		WaitForChild = function()
-			return gui
-		end,
-	}
-end
-local function join(id)
-	people[id] = newPlayer(id)
-	added.fire(people[id])
-	return people[id]
-end
-local function leave(id)
-	-- 本物と同じく、抜けた人の体は先に消えることがある
-	local player = people[id]
-	people[id] = nil
-	if player.Character then
-		player.Character.Parent = nil
-	end
-	removing.fire(player)
-end
-
-run(place:GetService("ServerScriptService").Server.Main)
-local bodies = workspace.Bodies
-local state = storage.MatchState
-
-local Stage = loaded["ReplicatedStorage.Shared.Stage"]
-local Geometry = loaded["ReplicatedStorage.Shared.Geometry"]
-local steer = {} -- 席 → 人が押している向き
-local tags, rounds = 0, 0
-wire("Feed").client:Connect(function(kind)
-	tags += if kind == "tag" then 1 else 0
-	rounds += if kind == "roundEnd" then 1 else 0
-end)
-
--- 物理の代用：向きと WalkSpeed のとおりに芯を動かす
-local function physics(dt)
-	for _, model in bodies:GetChildren() do
-		local id, root = model:GetAttribute("Slot"), model.PrimaryPart
-		local speed = model:FindFirstChildOfClass("Humanoid").WalkSpeed
-		local dir = if owners[id] ~= "server" then steer[id] else moves[id]
-		local v = (dir or Vector3.zero) * speed
-		local at = root.CFrame.Position
-		local next = { x = at.X + v.X * dt, z = at.Z + v.Z * dt }
-		if v.Magnitude > 0 and Geometry.isFree(Stage, next, 1.2) then
-			model:PivotTo(CFrame.new(next.x, at.Y, next.z))
-			root.AssemblyLinearVelocity = v
+	local out, n, named = {}, 0, false
+	for k, x in v do
+		if type(k) == "number" then
+			n += 1
 		else
-			root.AssemblyLinearVelocity = Vector3.zero
+			assert(type(k) == "string", "名前が文字でない")
+			named = true
 		end
-		speeds[id] = speed
+		out[k] = send(x, depth + 1)
 	end
+	assert(not (named and n > 0), "番号と名前が混ざった表は、届くと欠ける")
+	assert(n == #v, "抜けのある並びは、届くと欠ける")
+	return out
+end
+local now = 100
+local clock = {
+	clock = function()
+		return now
+	end,
+	time = function()
+		return 1798600000 + math.floor(now)
+	end,
+}
+local wires, mail = {}, {}
+local counts = {}
+for _, name in { "Tell", "Ask", "Snap", "Keys" } do
+	wires[name] = signal()
+end
+local function post(fn)
+	table.insert(mail, { at = now + 0.05, fn = fn })
 end
 
-local function check()
-	local children = bodies:GetChildren()
-	assert(#children == 6, "体の数 " .. #children)
-	local oni = 0
-	for _, model in children do
-		oni += if model:GetAttribute("Role") == "oni" then 1 else 0
+-- ---- 代用のサービス
+roblox.implementMethod("Instance", "GetPropertyChangedSignal", signal)
+roblox.implementMethod("Lighting", "GetSunDirection", function(self)
+	local a, b = (self.ClockTime - 12) / 12 * math.pi, math.rad(self.GeographicLatitude)
+	return Vector3.new(-math.sin(a) * math.cos(b), math.cos(a) * math.cos(b), math.sin(b))
+end)
+roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+	return clock.time()
+end)
+roblox.implementMethod("Sound", "Play", function() end)
+roblox.implementMethod("Sound", "Stop", function() end)
+
+local function service(o)
+	o.GetService = nil
+	function o:WaitForChild(name)
+		return assert(self[name], name .. " がない")
 	end
-	assert(oni == 1, "鬼の数 " .. oni)
+	function o:GetPropertyChangedSignal()
+		return signal()
+	end
+	return o
+end
+-- 道筋だけを持つ、モジュールの代わり
+local function path(at)
+	return setmetatable({}, {
+		__index = function(_, k)
+			return if k == "path_" then at else path(`{at}/{k}`)
+		end,
+	})
+end
+local function boot(file, services)
+	local e = Engine.new(services, {
+		os = setmetatable(clock, { __index = os }),
+		Random = {
+			new = function()
+				local r = Engine.new().load("shared/Logic/Rng").createRng(11)
+				return {
+					NextNumber = function()
+						return r()
+					end,
+				}
+			end,
+		},
+		typeof = typeof,
+	})
+	local light = e.place:GetService("Lighting")
+	light.ClockTime, light.GeographicLatitude = 14, 40
+	local camera = Instance.new("Camera")
+	camera.Parent = e.workspace
+	e.workspace.CurrentCamera = camera
+	local env = table.clone(e.globals)
+	env.script = { Parent = path(string.match(file, "^(.*)/")) }
+	env.Instance = {
+		new = function(class)
+			local o = Instance.new(class)
+			if class == "ScreenGui" then
+				o.AbsoluteSize, o.AbsolutePosition = Vector2.new(1280, 720), Vector2.new(0, -58)
+			end
+			return o
+		end,
+	}
+	local own = {}
+	env.require = function(m)
+		local at = m.path_
+		if string.sub(at, 1, 6) == "shared" then
+			return e.load(at)
+		end
+		if own[at] == nil then
+			own[at] = luau.load(fs.readFile(`src/{at}.luau`), { debugName = at, environment = env, injectGlobals = true })()
+		end
+		return own[at]
+	end
+	luau.load(fs.readFile(`src/{file}.luau`), { debugName = file, environment = env, injectGlobals = true })()
+	return e
 end
 
-local client = false
-local function play(seconds)
-	for _ = 1, seconds * 20 do
-		clock += 0.05
-		physics(0.05)
-		heartbeat.fire(0.05)
-		check()
-		if client then
-			render.fire(0.05)
+local heartbeat = signal()
+local serverPlayers = service({ PlayerRemoving = signal() })
+local function count(name, v)
+	counts[name] = counts[name] or { n = 0, most = 0 }
+	local c = counts[name]
+	c.n += 1
+	c.most = math.max(c.most, if typeof(v) == "buffer" then buffer.len(v) else 0)
+end
+local function outlet(name)
+	return {
+		FireClient = function(_, player, ...)
+			local pack = send({ ... })
+			count(name, (...))
+			post(function()
+				if player.Parent then
+					player.wires[name].fire(table.unpack(pack))
+				end
+			end)
+		end,
+		OnServerEvent = wires[name],
+	}
+end
+local remotes = service({ Tell = outlet("Tell"), Ask = outlet("Ask"), Snap = outlet("Snap"), Keys = outlet("Keys") })
+boot("server/Main.server", {
+	Players = serverPlayers,
+	RunService = { Heartbeat = heartbeat },
+	ReplicatedStorage = service({ Shared = path("shared"), Remotes = remotes }),
+})
+
+local clients = {}
+local function join(id, name, devices)
+	local player = { UserId = id, DisplayName = name, Parent = serverPlayers, wires = {} }
+	for n in wires do
+		player.wires[n] = signal()
+	end
+	local gui = Instance.new("Folder")
+	local function toServer(n)
+		return {
+			FireServer = function(_, ...)
+				local pack = send({ ... })
+				count(n .. "↑", (...))
+				post(function()
+					wires[n].fire(player, table.unpack(pack))
+				end)
+			end,
+			OnClientEvent = player.wires[n],
+		}
+	end
+	local uis = service({
+		InputBegan = signal(),
+		InputChanged = signal(),
+		InputEnded = signal(),
+		GamepadDisconnected = signal(),
+		WindowFocusReleased = signal(),
+		TouchEnabled = devices == "touch",
+		MouseEnabled = devices ~= "touch",
+		KeyboardEnabled = devices == nil,
+		GamepadEnabled = devices == "pad",
+	})
+	local render = signal()
+	local c = { player = player, uis = uis, render = render, gui = gui }
+	c.engine = boot("client/Main.client", {
+		GuiService = service({ TopbarInset = { Min = Vector2.new(104, 0), Height = 58 }, MenuOpened = signal() }),
+		LocalizationService = { RobloxLocaleId = if devices then "en-us" else "ja-jp" },
+		Players = { LocalPlayer = service({ PlayerGui = gui }) },
+		RunService = { RenderStepped = render },
+		StarterGui = { SetCoreGuiEnabled = function() end, SetCore = function() end },
+		UserInputService = uis,
+		ReplicatedStorage = service({
+			Shared = path("shared"),
+			Remotes = service({
+				Tell = toServer("Tell"),
+				Ask = toServer("Ask"),
+				Snap = toServer("Snap"),
+				Keys = toServer("Keys"),
+			}),
+		}),
+	})
+	table.insert(clients, c)
+	return c
+end
+
+local slow, frames = 0, 0
+local every = 1 -- 端末が何コマに1回描くか（長く回すときは間引く）
+local function run(seconds, each)
+	for _ = 1, math.ceil(seconds * 60) do
+		now += 1 / 60
+		local due = {}
+		for i = #mail, 1, -1 do
+			if mail[i].at <= now then
+				table.insert(due, 1, table.remove(mail, i))
+			end
+		end
+		for _, m in due do
+			m.fn()
+		end
+		heartbeat.fire(1 / 60)
+		local t = os.clock()
+		if math.round(now * 60) % every == 0 then
+			for _, c in clients do
+				c.render.fire(every / 60)
+			end
+			frames += 1
+		end
+		slow += os.clock() - t
+		if each and each() then
+			return true
 		end
 	end
+	return false
 end
-local function humans()
-	local n = 0
-	for _, model in bodies:GetChildren() do
-		n += if model:GetAttribute("Human") then 1 else 0
+-- いまの画面の名前。試合中はメニューの板が空になる
+local function screen(c)
+	local root = c.gui.Rough.Menus
+	for _, f in root:GetChildren() do
+		if f:IsA("Frame") and f.Name ~= "Hints" then
+			return f.Name
+		end
 	end
-	return n
+	return "play"
 end
-
-play(1)
-assert(humans() == 0, "人の数")
-print("ok   サーバー：AI 6体で始まる")
-
-human = join(1)
-services.Players.LocalPlayer = human
-play(1)
-assert(humans() == 1 and human.Character and human.Character.Parent == bodies, "席に着いていない")
-local mySlot = human.Character:GetAttribute("Slot")
-assert(owners[mySlot] == human, "体の持ち主が本人でない")
-run(place:GetService("StarterPlayer").StarterPlayerScripts.Client.Main)
-client = true
-print("ok   途中参加：AI の席に入り、体の持ち主になる")
-
-play(4)
-steer[mySlot] = Vector3.new(0, 0, 1)
-local pressed = { Begin = roblox.Enum.UserInputState.Begin, End = roblox.Enum.UserInputState.End }
-actions.Run("Run", pressed.Begin)
-play(0.5)
-assert(human.Character:GetAttribute("Role") == "oni" or speeds[mySlot] == 24, "走れない " .. speeds[mySlot])
-actions.Run("Run", pressed.End)
-play(0.5)
-assert(speeds[mySlot] <= 16 * 1.04 + 0.01, "歩きに戻らない")
-print("ok   入力：走るボタンで速さが変わり、離すと戻る")
-
-play(2) -- 直前の確認が済むのを待つ
-local before = human.Character.PrimaryPart.CFrame.Position
-human.Character:PivotTo(CFrame.new(-before.X + 5, 1.6, -35)) -- 瞬間移動の改造のつもり
-steer[mySlot] = nil
-play(1.2)
-local after = human.Character.PrimaryPart.CFrame.Position
-assert((after - before).Magnitude < 30, "瞬間移動が通った")
-print("ok   移動の確認：瞬間移動は、サーバーが元の場所へ戻す")
-
-play(110)
-assert(rounds >= 1 and tags >= 1, `ラウンド {rounds}、捕獲 {tags}`)
-print(`ok   循環：{state:GetAttribute("Round")}ラウンド目に入り、捕獲は{tags}回`)
-
--- 何も押さずにいる。鬼になって10秒たつと、AI が代わる
-local function autopilot()
-	return human.Character:GetAttribute("Autopilot") == true
+local function key(c, name, up)
+	local input = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode[name], Position = Vector3.zero }
+	c.uis[if up then "InputEnded" else "InputBegan"].fire(input, false)
 end
-local waited = 0
-while not autopilot() do
-	play(0.5)
-	waited += 0.5
-	assert(waited < 600, "代行が始まらない")
-end
-assert(human.Character:GetAttribute("Role") == "oni", "鬼でないのに代行")
-assert(owners[mySlot] == "server", "代行中の持ち主")
-local idleSpot = human.Character.PrimaryPart.CFrame.Position
-play(2)
-assert(autopilot(), "代行がすぐ終わった")
-assert((human.Character.PrimaryPart.CFrame.Position - idleSpot).Magnitude > 5, "AI が動かしていない")
-pressedAny.fire()
-play(0.1)
-assert(not autopilot() and owners[mySlot] == human, "操作しても戻らない")
-local kept = human.Character
-play(1)
-assert(human.Character == kept, "体が作り直された")
-print("ok   代行：動かない鬼を AI が代わり、何か押すと本人に戻る")
-
-local spot = human.Character.PrimaryPart.CFrame.Position
-leave(1)
-heartbeat.fire(0.001)
-assert(humans() == 0, "人の数")
-for _, model in bodies:GetChildren() do
-	if model:GetAttribute("Slot") == mySlot then
-		assert((model.PrimaryPart.CFrame.Position - spot).Magnitude < 1, "別の場所から引き継いだ")
-		assert(owners[mySlot] == "server", "AI の体の持ち主がサーバーでない")
+local function tap(c, ...)
+	for _, name in { ... } do
+		key(c, name)
+		run(0.05)
+		key(c, name, true)
 	end
 end
-print("ok   途中離脱：同じ場所で AI が引き継ぐ")
-
-for id = 2, 8 do
-	join(id)
+local function pad(c, name)
+	local input = { UserInputType = Enum.UserInputType.Gamepad1, KeyCode = Enum.KeyCode[name], Position = Vector3.zero }
+	c.uis.InputBegan.fire(input, false)
+	run(0.05)
+	c.uis.InputEnded.fire(input, false)
 end
-play(1)
-assert(humans() == 6 and people[8].Character == nil, "満員の扱い")
-leave(3)
-play(1)
-assert(humans() == 6 and people[8].Character, "待っていた人が入れない")
-print("ok   満員：7人目からは待ち、空くと入る")
+local function expect(c, name, wait)
+	run(wait or 0.5, function()
+		return screen(c) == name
+	end)
+	assert(screen(c) == name, `画面が {name} でなく {screen(c)}`)
+end
 
-if process.args[1] == "dump" then
-	-- 見た目を外で描くための書き出し
-	local parts = {}
-	for _, p in workspace:GetDescendants() do
-		if p:IsA("BasePart") and p.Transparency < 1 then
-			local mesh = p:FindFirstChildOfClass("SpecialMesh")
-			local ball = mesh or (p.ClassName == "Part" and p.Shape == roblox.Enum.PartType.Ball)
-			table.insert(parts, {
-				kind = if ball then "ball" elseif p.ClassName == "WedgePart" then "wedge" else "box",
-				size = { p.Size.X, p.Size.Y, p.Size.Z },
-				cframe = { p.CFrame:GetComponents() },
-				color = { p.Color.R, p.Color.G, p.Color.B },
-				alpha = 1 - p.Transparency,
+if part == "menu" then
+	local c = join(1, "ひとり")
+	expect(c, "title")
+	assert(not c.gui.Rough.Hud.Play.Visible, "タイトルで HUD が出ている")
+	ok("入るとタイトルが出る")
+	-- 矢印・決定・もどるを、でたらめに押し続ける
+	local random = Engine.new().load("shared/Logic/Rng").createRng(3)
+	local seen = {}
+	local KEYS = { "Up", "Down", "Left", "Right", "Down", "Right", "Return", "Return", "Return", "Backspace" }
+	for lap = 1, 900 do
+		tap(c, if screen(c) == "play" then "P" else KEYS[math.floor(random() * #KEYS) + 1])
+		seen[screen(c)] = true
+		if lap % 40 == 0 then
+			c.uis.InputChanged.fire({
+				UserInputType = Enum.UserInputType.Gamepad1,
+				KeyCode = Enum.KeyCode.Thumbstick2,
+				Position = Vector3.new(0, random() - 0.5, 0),
 			})
+			pad(c, ({ "ButtonL1", "ButtonR1", "ButtonL2", "ButtonR2" })[lap // 40 % 4 + 1])
 		end
 	end
-	fs.writeFile(process.args[2], serde.encode("json", parts))
+	for _, name in { "title", "settings", "custom", "shop", "season", "char", "play", "pause" } do
+		assert(seen[name], name .. " を通っていない")
+	end
+	print(
+		"     通った画面：",
+		table.concat(
+			(function()
+				local l = {}
+				for k in seen do
+					table.insert(l, k)
+				end
+				return l
+			end)(),
+			" "
+		)
+	)
+	tap(c, "P")
+	for _ = 1, 3 do
+		if screen(c) ~= "title" then
+			tap(c, "Backspace")
+		end
+		if screen(c) == "play" then
+			tap(c, "P", "Down", "Return")
+		end
+	end
+	expect(c, "title")
+	ok("矢印・決定・もどるだけで、どの画面でも止まらない")
+elseif part == "match" then
+	local c = join(1, "ひとり")
+	expect(c, "title")
+	tap(c, "Return")
+	expect(c, "char")
+	tap(c, "Return")
+	expect(c, "play", 1)
+	ok("あそぶ → キャラを選ぶ → 試合に入る")
+	key(c, "W")
+	run(2)
+	local others = join(2, "ふたり")
+	run(1)
+	assert(others and screen(others) == "title")
+	tap(c, "Z", "E", "Q", "F", "G", "Space", "R", "X", "C")
+	run(1)
+	tap(c, "P")
+	expect(c, "pause")
+	tap(c, "Return")
+	expect(c, "play")
+	ok("操作、一時停止、再開")
+	others.player.Parent = nil
+	serverPlayers.PlayerRemoving.fire(others.player)
+	table.remove(clients, 2)
+	local was, shown = "play", { "play" }
+	every = 4
+	local ended = run(360, function()
+		if math.random() < 0.02 then
+			key(c, ({ "W", "A", "S", "D" })[math.random(4)], math.random() < 0.5)
+		end
+		local at = screen(c)
+		if at ~= was then
+			was = at
+			table.insert(shown, at)
+		end
+		return #shown >= 7 and at == "play"
+	end)
+	print("     画面の移り変わり：" .. table.concat(shown, " → "))
+	assert(ended and table.find(shown, "final"), "3ラウンドを通せない")
+	ok("ラウンドの合間と、3ラウンドの結果を通り、次の試合に自動で入る")
+elseif part == "pad" then
+	local c = join(1, "Pad", "pad")
+	expect(c, "title")
+	pad(c, "ButtonA")
+	expect(c, "char")
+	pad(c, "ButtonA")
+	expect(c, "play", 1)
+	c.uis.GamepadDisconnected.fire()
+	expect(c, "pause")
+	pad(c, "ButtonB")
+	expect(c, "play")
+	ok("コントローラーで遊べる。切れたら一時停止")
+	c.player.Parent = nil
+	serverPlayers.PlayerRemoving.fire(c.player)
+	clients = {}
+	local t = join(2, "Touch", "touch")
+	expect(t, "title")
+	key(t, "Return")
+	expect(t, "char")
+	key(t, "Return")
+	expect(t, "play", 1)
+	local function touch(kind, id, x, y)
+		id.UserInputType, id.KeyCode, id.Position = Enum.UserInputType.Touch, { Name = "Unknown" }, Vector3.new(x, y - 58, 0)
+		t.uis[kind].fire(id, false)
+	end
+	local a, b, d = {}, {}, {}
+	touch("InputBegan", a, 150, 560)
+	run(0.2)
+	assert(t.gui.Rough.Touch.Visible, "タッチのボタンが出ない")
+	touch("InputChanged", a, 190, 520)
+	touch("InputBegan", b, 700, 300)
+	touch("InputChanged", b, 800, 300)
+	run(1)
+	touch("InputEnded", b, 800, 300)
+	touch("InputEnded", a, 190, 520)
+	touch("InputBegan", d, 1280 - 14 * 1.7 - 68, 720 - 14 * 1.7 - 68)
+	run(0.05)
+	touch("InputEnded", d, 1200, 620)
+	run(0.3)
+	ok("タッチの移動・カメラ・ボタン")
 end
-print("\nすべて成功")
+print(string.format("     端末の計算 1コマ %.1f ミリ秒", slow / frames * 1000))
+for name, c in counts do
+	print(`     {name} {c.n} 回{if c.most > 0 then `、最大 {c.most} バイト` else ""}`)
+end

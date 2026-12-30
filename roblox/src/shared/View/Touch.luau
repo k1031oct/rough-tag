@@ -70,6 +70,10 @@ function Touch.create(gui)
 	local function on(x: number, y: number)
 		return (x - at.left) / at.scale, y / at.scale
 	end
+	-- 入力の位置と板の位置の差（ノッチや上の帯の分）
+	function api.origin(): (number, number)
+		return gui.AbsolutePosition.X, gui.AbsolutePosition.Y
+	end
 	function api.width(): number
 		return at.full
 	end

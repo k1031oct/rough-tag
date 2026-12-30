@@ -1,5 +1,4 @@
 -- マウス・キーボード・タッチ・コントローラーを、1ステップ分の入力と、メニューの操作にまとめる（元の input.js と gamepad.js）。
-local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Hints = require(Shared.View.Hints)
@@ -85,8 +84,8 @@ function Input.create(menu, touch)
 	end
 	-- 画面の左上を (0, 0) とする位置
 	local function spot(input: InputObject): (number, number)
-		local inset = GuiService:GetGuiInset()
-		return input.Position.X + inset.X, input.Position.Y + inset.Y
+		local x, y = touch.origin()
+		return input.Position.X - x, input.Position.Y - y
 	end
 
 	local function key(name: string)

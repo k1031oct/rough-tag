@@ -542,13 +542,10 @@ function Hud.create(gui)
 			local pad = how == "pad"
 			local slots = {}
 			for i, _ in me.loadout[me.role] or {} do
-				table.insert(
-					slots,
-					{
-						`foul{i - 1}`,
-						if pad then Hints.PAD_KEY[`foul{i - 1}`] else KEYS[i][if how == "keys" then #KEYS[i] else 1],
-					}
-				)
+				table.insert(slots, {
+					`foul{i - 1}`,
+					if pad then Hints.PAD_KEY[`foul{i - 1}`] else KEYS[i][if how == "keys" then #KEYS[i] else 1],
+				})
 			end
 			table.insert(slots, { "special", if pad then "RB" else "E" })
 			table.insert(slots, { "taunt", if pad then "LB" else "F" })

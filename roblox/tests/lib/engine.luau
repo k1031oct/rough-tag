@@ -39,6 +39,7 @@ roblox.implementMethod("Instance", "WaitForChild", function(self, name)
 	return assert(self:FindFirstChild(name), name .. " がない")
 end)
 
+roblox.implementMethod("ContentProvider", "PreloadAsync", function() end)
 -- 画面の部品の知らせ。Lune には無いので、つないでも何も起きない代用にする（押すのは Kit の page から）
 local quiet = Engine.signal()
 for _, name in { "MouseEnter", "MouseLeave" } do
@@ -86,6 +87,14 @@ function Engine.new(services, extra)
 	do
 		globals[name] = roblox[name]
 	end
+	-- 待つ物はない。始めた仕事は、その場で最後まで進める
+	globals.task = {
+		spawn = function(fn)
+			fn()
+		end,
+		wait = function() end,
+		delay = function() end,
+	}
 	for k, v in extra or {} do
 		globals[k] = v
 	end
