@@ -625,7 +625,7 @@ function go() {
 }
 
 function showFinal() {
-  const e = evaluate(match);
+  const e = evaluate(match, TRIAL ? LIMIT.stars : undefined);
   // ポイントを足してから、シーズンを進める（報酬のポイントも同じ残高に入る）
   const paid = payout(e, gainsOf(save));
   const pass = !TRIAL && advance({ ...save, points: save.points + paid.total }, e.stars, Date.now());

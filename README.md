@@ -65,9 +65,9 @@ npm run sim     # 方針・キャラ・犯則ごとの成績を計測（npm run 
 配布物は2つです。src を変えたら、両方をビルドし直します（ずれているとテストが失敗します）。
 
 - `dist/index.html`：通常版（exe 用）
-- `dist/trial/index.html`：体験版。「にげろ」・3体・校庭・1ラウンドだけで、何も保存しません。itch.io には、この `index.html` を上げます
+- `dist/trial/index.html`：体験版。「にげろ」・3体・校庭・1ラウンドだけで、保存するのは音量と言語だけです（ポイントや記録は残りません）。itch.io には、この `index.html` を上げます
 
-体験版の制限と文言は `src/edition.trial.js`、見た目の追加は `src/trial.css` にあります。
+体験版の制限、星の基準、文言は `src/edition.trial.js`、見た目の追加は `src/trial.css` にあります。
 
 - `src/logic/` ゲームロジック。DOM・描画・音に依存しない。数値は `config.js` に集約
 - `src/meta/` ポイントの計算、ショップの品ぞろえと購入、シーズン報酬。画面にも試合のロジックにも依存しない

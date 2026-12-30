@@ -45,7 +45,8 @@ export function endRound(match, result) {
   drawOni(match);
 }
 
-export function evaluate(match) {
+// marks: 星の基準（変えるのは体験版だけ）
+export function evaluate(match, marks = SCORE) {
   const sum = (k) => match.results.reduce((n, r) => n + r[k], 0);
   const t = { fouls: sum('fouls'), unseenFouls: sum('unseenFouls'), penalties: sum('penalties') };
   const run = match.mode === 'run';
@@ -54,7 +55,7 @@ export function evaluate(match) {
   const rounds = run ? won : match.results.reduce((n, r) => n + r.caught / r.runners, 0);
   const value = rounds * SCORE.roundWeight + Math.min(t.fouls, SCORE.foulCap) * SCORE.foul
     + Math.min(t.unseenFouls, SCORE.foulCap) * SCORE.unseen - t.penalties * SCORE.penalty;
-  const stars = value >= SCORE.star3 ? 3 : value >= SCORE.star2 ? 2 : 1;
+  const stars = value >= marks.star3 ? 3 : value >= marks.star2 ? 2 : 1;
   const base = run
     ? won * SCORE.escapePoints + sum('survived') * SCORE.perSecond
     : caught * SCORE.catchPoints + won * SCORE.sweepPoints + sum('timeLeft') * SCORE.perSecond;

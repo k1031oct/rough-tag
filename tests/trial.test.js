@@ -1,4 +1,4 @@
-// 体験版：制限の中身、1ラウンドで終わること、何も保存しないこと、通常版に影響しないこと。
+// 体験版：制限の中身、1ラウンドで終わること、星の基準、音量と言語だけを保存すること、通常版に影響しないこと。
 // 体験版だけの差し替え（tools/build.mjs）を通した物を、実際に動かして確かめる
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { bundle, page } from '../tools/build.mjs';
 import * as normal from '../src/edition.js';
 import * as trial from '../src/edition.trial.js';
-import { SPEC } from '../src/logic/config.js';
+import { SCORE, SPEC } from '../src/logic/config.js';
 import { CHARACTER_IDS } from '../src/logic/characters.js';
 import { STAGES } from '../src/logic/stages.js';
 import { createMatch, endRound, evaluate, isMatchOver, startRound } from '../src/logic/match.js';
@@ -38,7 +38,7 @@ function playAll(match) {
 
 test('体験版：選べるのは、にげろ・3体・校庭だけで、1ラウンド', () => {
   assert.equal(trial.TRIAL, true);
-  assert.deepEqual(trial.LIMIT, { modes: ['run'], characters: ['pyoko', 'dogu', 'wafuru'], stages: ['schoolyard'], rounds: 1 });
+  assert.deepEqual(trial.LIMIT, { modes: ['run'], characters: ['pyoko', 'dogu', 'wafuru'], stages: ['schoolyard'], rounds: 1, stars: { star2: 2, star3: 4 } });
   assert.ok(trial.LIMIT.characters.every((id) => CHARACTER_IDS.includes(id)));
   assert.ok(trial.LIMIT.stages.every((id) => STAGES[id]));
   assert.ok(read('../src/index.html').includes('data-mode="run"'));
@@ -55,11 +55,28 @@ test('体験版：1ラウンドで終わる。通常版は3ラウンドのまま
     assert.equal(playAll(one), 1);
     assert.equal(playAll(three), SPEC.rounds);
     assert.deepEqual(one.results[0], three.results[0], '1ラウンド目の中身は、通常版とまったく同じ');
-    assert.ok([1, 2, 3].includes(evaluate(one).stars));
+    assert.ok([1, 2, 3].includes(evaluate(one, trial.LIMIT.stars).stars));
   }
 });
 
-test('体験版：端末に何も書かず、通常版の保存も読まない。通常版は今までどおり保存する', async () => {
+test('体験版：反則なしで逃げ切れば星2。つかまると星3には届かない。通常版の星の基準は変わらない', () => {
+  const result = (o) => ({ outcome: 'escaped', fouls: 0, unseenFouls: 0, penalties: 0, caught: 0, survived: 90, timeLeft: 0, ...o });
+  const stars = (marks, ...results) => evaluate({ mode: 'run', results: results.map(result) }, marks).stars;
+  const demo = (o) => stars(trial.LIMIT.stars, o);
+  const caught = { outcome: 'caught', survived: 30 };
+  assert.equal(demo({}), 2);
+  assert.equal(demo({ penalties: 1 }), 1);
+  assert.equal(demo({ fouls: 3, unseenFouls: 3 }), 2);
+  assert.equal(demo({ fouls: 4, unseenFouls: 4 }), 3);
+  assert.equal(demo(caught), 1);
+  assert.equal(demo({ ...caught, fouls: 3, unseenFouls: 3 }), 1);
+  assert.equal(demo({ ...caught, fouls: 99, unseenFouls: 99 }), 2);
+  assert.deepEqual([SCORE.star2, SCORE.star3], [3, 5.5]);
+  assert.deepEqual([stars(undefined, {}), stars(undefined, {}, {}, caught), stars(undefined, {}, {}, {})], [1, 2, 3], '通常版');
+  assert.match(read('../src/main.js'), /evaluate\(match, TRIAL \? LIMIT\.stars : undefined\)/);
+});
+
+test('体験版：ポイント・記録・選んだキャラは端末に書かず、通常版の保存も読まない。通常版は今までどおり保存する', async () => {
   const mine = JSON.stringify({ format: 2, points: 900, lastChar: 'kuroe', lastStage: 'pool', cleared: { run: true } });
   for (const isTrial of [true, false]) {
     const localStorage = shelf(mine);
@@ -70,8 +87,31 @@ test('体験版：端末に何も書かず、通常版の保存も読まない�
       record('run', 'dogu', { score: 10, stars: 1, won: 1 }, { points: 5 });
       assert.equal(save.lastChar, 'dogu', '遊んでいる間は、選んだキャラを覚えている');
     });
-    assert.deepEqual(localStorage.calls.map(([k]) => k), isTrial ? [] : ['get', 'set', 'set']);
+    assert.deepEqual(localStorage.calls.map(([k]) => k), isTrial ? ['get'] : ['get', 'set', 'set']);
+    assert.ok(localStorage.calls.every(([, k]) => k === (isTrial ? 'rough-tag/trial' : 'rough-tag/v1')), '保存の場所は版ごとに分ける');
   }
+});
+
+test('体験版：音量と言語だけは残り、開き直すと戻る。壊れた値や、使えない保存先でも始められる', async () => {
+  const open = (localStorage, run = (m) => m.save) => within({ localStorage }, async () => run(await load('src/view/save.js', { trial: true })));
+  const first = shelf(null);
+  await open(first, ({ save, remember, record }) => {
+    assert.deepEqual([save.volume, save.lang], [3, null]);
+    remember({ lastChar: 'dogu' });
+    record('run', 'dogu', { score: 10, stars: 2, won: 1 }, { points: 5 });
+    remember({ volume: 0 });
+    remember({ lang: 'en' });
+  });
+  const written = first.calls.filter(([k]) => k === 'set').map(([, , v]) => JSON.parse(v));
+  assert.deepEqual(written, [{ volume: 0, lang: null }, { volume: 0, lang: 'en' }], 'ほかの物は混ざらない');
+  const again = await open(shelf(JSON.stringify({ ...written[1], points: 900, lastChar: 'kuroe', owned: { 'skill/medal': true } })));
+  assert.deepEqual([again.volume, again.lang, again.points, again.lastChar, again.owned], [0, 'en', 0, 'pyoko', {}]);
+  for (const bad of ['{', 'null', '{"volume":9,"lang":"xx"}']) {
+    const s = await open(shelf(bad));
+    assert.deepEqual([s.volume, s.lang], [3, null], bad);
+  }
+  const shut = () => { throw new Error('denied'); };
+  await open({ getItem: shut, setItem: shut }, ({ save, remember }) => { remember({ volume: 1 }); assert.equal(save.volume, 1); });
 });
 
 test('体験版：差し替える文言が日英ともそろい、「保存されています」とは書かない。通常版の文言は変わらない', async () => {

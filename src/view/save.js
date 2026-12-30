@@ -3,6 +3,7 @@ import { TRIAL } from '../edition.js';
 import { cleanEquip } from '../meta/shop.js';
 
 const KEY = 'rough-tag/v1';
+const TRIAL_KEY = 'rough-tag/trial'; // 体験版が残すのは、操作の好み（音量と言語）だけ
 // 保存の形式。2: ポイントが今の換算（meta/economy.js）になった。
 // 番号のない保存は、スコアがそのまま貯まっていた頃の残高を含むので、読むときに残高だけ0に直す（REPORT.md の Q30）
 const FORMAT = 2;
@@ -10,8 +11,19 @@ const FORMAT = 2;
 // owned: 手に入れた物 { 'skill/…' | 'emote/…' | 'skin/キャラ/スキン': true } / season: { no, xp }
 const EMPTY = { format: FORMAT, points: 0, owned: {}, equip: cleanEquip({ owned: {} }), season: null, best: {}, cleared: {}, lastChar: 'pyoko', lastStage: 'schoolyard', lastCommon: {}, looks: {}, volume: 3, lang: null };
 
+// 体験版：音量と言語だけを読む。通常版の保存は読まない
+function loadTrial() {
+  const data = structuredClone(EMPTY);
+  try {
+    const d = JSON.parse(localStorage.getItem(TRIAL_KEY)) ?? {};
+    if ([0, 1, 2, 3].includes(d.volume)) data.volume = d.volume;
+    if (['ja', 'en'].includes(d.lang)) data.lang = d.lang;
+  } catch { /* 読めなければ、初期の設定で始める */ }
+  return data;
+}
+
 function load() {
-  if (TRIAL) return structuredClone(EMPTY); // 体験版は端末に何も残さず、通常版の保存も読まない
+  if (TRIAL) return loadTrial();
   try {
     const d = JSON.parse(localStorage.getItem(KEY)) ?? {};
     const obj = (v) => (v && typeof v === 'object' ? v : {});
@@ -31,16 +43,17 @@ function load() {
 
 export const save = load();
 
-function store() {
-  if (TRIAL) return;
+function store(change) {
+  if (TRIAL && !('volume' in change || 'lang' in change)) return; // ポイント・持ち物・記録・選んだキャラは残さない
   try {
-    localStorage.setItem(KEY, JSON.stringify(save));
+    if (TRIAL) localStorage.setItem(TRIAL_KEY, JSON.stringify({ volume: save.volume, lang: save.lang }));
+    else localStorage.setItem(KEY, JSON.stringify(save));
   } catch { /* 保存できなくても遊べる */ }
 }
 
 export function remember(change) {
   Object.assign(save, change);
-  store();
+  store(change);
 }
 
 // 1プレイの結果を残す。ポイントとシーズンの進みは change にまとめて渡す。最高記録（キャラ×モード）を更新したら true
@@ -50,6 +63,6 @@ export function record(mode, id, { score, stars, won }, change = {}) {
   Object.assign(save, change);
   if (better) save.best[key] = { points: score, stars };
   if (won > 0) save.cleared[mode] = true; // クリア＝1ラウンドでも逃げ切り／全員捕獲
-  store();
+  store(change);
   return better;
 }
